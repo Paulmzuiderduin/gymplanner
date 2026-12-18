@@ -398,8 +398,9 @@ const PlannerTab = ({
           className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
             showOverzicht ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
           }`}
+          title="Toont een preview van de overzichtstekening zoals die in de PDF-export komt: plattegrond + legenda + materialenlijst"
         >
-          {showOverzicht ? 'Verberg overzicht' : 'Toon overzicht'}
+          {showOverzicht ? 'Verberg preview' : 'Preview overzichtstekening'}
         </button>
       </div>
 

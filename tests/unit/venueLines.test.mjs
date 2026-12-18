@@ -342,10 +342,15 @@ describe('court geometry — NISAV standard met fit-validatie', () => {
     assert.ok(rects.length >= 4);
   });
 
-  it('athletics track heeft 8 banen', () => {
+  it('athletics track heeft ovale baan met 8 banen', () => {
     const venue = venueLookup['atletiek-standard'];
     const elements = venue.buildLineLayers(venue.defaultDimensions);
-    const laneRects = elements.filter((e) => e.type === 'rect' && e.rx > 0);
-    assert.ok(laneRects.length >= 8);
+    // Nieuwe implementatie gebruikt paths voor ovale baanlijnen
+    const paths = elements.filter((e) => e.type === 'path');
+    // Buitenlijn + 8 baanlijnen + infield = minimaal 9 paths
+    assert.ok(paths.length >= 9, `verwacht >=9 paden, kreeg ${paths.length}`);
+    // Start/finish lijnen
+    const lines = elements.filter((e) => e.type === 'line');
+    assert.ok(lines.length >= 2, 'start/finish lijnen aanwezig');
   });
 });

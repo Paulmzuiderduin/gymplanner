@@ -209,42 +209,47 @@ const buildHandballGeometry = (x0, y0, lengthM, widthM, color) => {
   // Middenlijn
   el.push(line(cx, y0, cx, y0 + widthM, { stroke: color, strokeWidth: lw }));
 
-  // Doelgebied: 6m D-vorm. Doel is 3m breed.
-  const goalAreaR = 6 * s;
+  // Doelgebied: 6m D-vorm volgens IHF
+  // Twee kwartcirkels (straal 6m) gecentreerd op de doelpalen,
+  // verbonden door een 3m recht stuk evenwijdig aan de doellijn.
   const goalW = 3 * s;
   const goalHalf = goalW / 2;
-  // De D-vorm: 3m recht stuk evenwijdig aan de achterlijn, dan een kwartcirkel
-  // Links: van (x0, cy-goalHalf-3s) horizontaal naar (x0+3s, cy-goalHalf-3s),
-  // dan boog van 6m straal om het doelpunt (x0, cy) naar (x0+3s, cy+goalHalf+3s),
-  // dan horizontaal terug naar (x0, cy+goalHalf+3s)
-  const dOffset = 3 * s; // afstand waar de rechte stukken eindigen
+  const areaR = 6 * s;
 
+  // Linker doelgebied (D-vorm)
+  // Start op doellijn, 6m boven de bovenste paal
+  // Kwartcirkel om de bovenste paal → recht stuk → kwartcirkel om de onderste paal → terug op doellijn
   el.push(path(
-    `M ${r(x0)} ${r(cy - goalHalf - dOffset)} ` +
-    `L ${r(x0 + dOffset)} ${r(cy - goalHalf - dOffset)} ` +
-    `A ${r(goalAreaR)} ${r(goalAreaR)} 0 0 1 ${r(x0 + dOffset)} ${r(cy + goalHalf + dOffset)} ` +
-    `L ${r(x0)} ${r(cy + goalHalf + dOffset)}`,
-    { stroke: color, strokeWidth: lw }
-  ));
-  el.push(path(
-    `M ${r(x0 + lengthM)} ${r(cy - goalHalf - dOffset)} ` +
-    `L ${r(x0 + lengthM - dOffset)} ${r(cy - goalHalf - dOffset)} ` +
-    `A ${r(goalAreaR)} ${r(goalAreaR)} 0 0 0 ${r(x0 + lengthM - dOffset)} ${r(cy + goalHalf + dOffset)} ` +
-    `L ${r(x0 + lengthM)} ${r(cy + goalHalf + dOffset)}`,
+    `M ${r(x0)} ${r(cy - goalHalf - areaR)} ` +
+    `A ${r(areaR)} ${r(areaR)} 0 0 1 ${r(x0 + areaR)} ${r(cy - goalHalf)} ` +
+    `L ${r(x0 + areaR)} ${r(cy + goalHalf)} ` +
+    `A ${r(areaR)} ${r(areaR)} 0 0 1 ${r(x0)} ${r(cy + goalHalf + areaR)}`,
     { stroke: color, strokeWidth: lw }
   ));
 
-  // Vrije-worplijn: 9m, gestippeld
+  // Rechter doelgebied (gespiegeld)
+  el.push(path(
+    `M ${r(x0 + lengthM)} ${r(cy - goalHalf - areaR)} ` +
+    `A ${r(areaR)} ${r(areaR)} 0 0 0 ${r(x0 + lengthM - areaR)} ${r(cy - goalHalf)} ` +
+    `L ${r(x0 + lengthM - areaR)} ${r(cy + goalHalf)} ` +
+    `A ${r(areaR)} ${r(areaR)} 0 0 0 ${r(x0 + lengthM)} ${r(cy + goalHalf + areaR)}`,
+    { stroke: color, strokeWidth: lw }
+  ));
+
+  // Vrije-worplijn: 9m D-vorm, gestippeld (zelfde structuur, straal 9m)
   const freeR = 9 * s;
-  const freeOffset = 3 * s;
   el.push(path(
-    `M ${r(x0 + freeOffset)} ${r(cy - goalHalf - 6 * s)} ` +
-    `A ${r(freeR)} ${r(freeR)} 0 0 1 ${r(x0 + freeOffset)} ${r(cy + goalHalf + 6 * s)}`,
+    `M ${r(x0)} ${r(cy - goalHalf - freeR)} ` +
+    `A ${r(freeR)} ${r(freeR)} 0 0 1 ${r(x0 + freeR)} ${r(cy - goalHalf)} ` +
+    `L ${r(x0 + freeR)} ${r(cy + goalHalf)} ` +
+    `A ${r(freeR)} ${r(freeR)} 0 0 1 ${r(x0)} ${r(cy + goalHalf + freeR)}`,
     { stroke: color, strokeWidth: lw, dash: '0.15 0.12' }
   ));
   el.push(path(
-    `M ${r(x0 + lengthM - freeOffset)} ${r(cy - goalHalf - 6 * s)} ` +
-    `A ${r(freeR)} ${r(freeR)} 0 0 0 ${r(x0 + lengthM - freeOffset)} ${r(cy + goalHalf + 6 * s)}`,
+    `M ${r(x0 + lengthM)} ${r(cy - goalHalf - freeR)} ` +
+    `A ${r(freeR)} ${r(freeR)} 0 0 0 ${r(x0 + lengthM - freeR)} ${r(cy - goalHalf)} ` +
+    `L ${r(x0 + lengthM - freeR)} ${r(cy + goalHalf)} ` +
+    `A ${r(freeR)} ${r(freeR)} 0 0 0 ${r(x0 + lengthM)} ${r(cy + goalHalf + freeR)}`,
     { stroke: color, strokeWidth: lw, dash: '0.15 0.12' }
   ));
 
@@ -303,18 +308,32 @@ const buildKorfballGeometry = (x0, y0, lengthM, widthM, color) => {
   const cx = x0 + lengthM / 2;
   const cy = y0 + widthM / 2;
   const lw = LINE_WIDTH;
+  const s = lengthM / 40; // schaal t.o.v. officieel 40×20m
 
+  // Veldgrens
   el.push(rect(x0, y0, lengthM, widthM, { stroke: color, strokeWidth: lw }));
+
+  // Middenlijn
   el.push(line(cx, y0, cx, y0 + widthM, { stroke: color, strokeWidth: lw }));
 
-  // Korf-stippen op 1/3 en 2/3 van de veldlengte
-  const korfOffset = lengthM / 3;
-  el.push(circle(x0 + korfOffset, cy, 0.15, { fill: color, stroke: color, strokeWidth: lw }));
-  el.push(circle(x0 + lengthM - korfOffset, cy, 0.15, { fill: color, stroke: color, strokeWidth: lw }));
+  // Korfbal veldindeling (KNKV):
+  // - Korf staat op 1/5 van de veldlengte van de achterlijn
+  // - Zone-lijn loopt op dezelfde hoogte als de korf (over de volle breedte)
+  // - Strafworpstip op 2.5m van de korf, richting middenlijn
+  const korfOffset = lengthM / 5;
+  const penaltyOffset = 2.5 * s;
 
-  // Strafworpstip 2.5m voor de korf
-  el.push(circle(x0 + korfOffset + 2.5, cy, 0.15, { fill: color, stroke: color, strokeWidth: lw }));
-  el.push(circle(x0 + lengthM - korfOffset - 2.5, cy, 0.15, { fill: color, stroke: color, strokeWidth: lw }));
+  // Zone-lijnen (op korf-hoogte, volle breedte)
+  el.push(line(x0 + korfOffset, y0, x0 + korfOffset, y0 + widthM, { stroke: color, strokeWidth: lw }));
+  el.push(line(x0 + lengthM - korfOffset, y0, x0 + lengthM - korfOffset, y0 + widthM, { stroke: color, strokeWidth: lw }));
+
+  // Korf-posities (stippen op de zone-lijn, midden van het veld)
+  el.push(circle(x0 + korfOffset, cy, 0.2, { fill: color, stroke: color, strokeWidth: lw }));
+  el.push(circle(x0 + lengthM - korfOffset, cy, 0.2, { fill: color, stroke: color, strokeWidth: lw }));
+
+  // Strafworpstippen (2.5m van de korf, richting middenlijn)
+  el.push(circle(x0 + korfOffset + penaltyOffset, cy, 0.15, { fill: color, stroke: color, strokeWidth: lw }));
+  el.push(circle(x0 + lengthM - korfOffset - penaltyOffset, cy, 0.15, { fill: color, stroke: color, strokeWidth: lw }));
 
   return el;
 };
@@ -332,20 +351,33 @@ const buildZaalhockeyGeometry = (x0, y0, lengthM, widthM, color) => {
   el.push(rect(x0, y0, lengthM, widthM, { stroke: color, strokeWidth: lw }));
   el.push(line(cx, y0, cx, y0 + widthM, { stroke: color, strokeWidth: lw }));
 
-  // Schietcirkel: 9m straal D-vorm bij elk doel
+  // Schietcirkel: D-vorm volgens FIH (kwartcirkels + recht stuk)
+  // Zaalhockey gebruikt een kleinere cirkel dan veldhockey (14.63m)
   const circleR = Math.min(9, lengthM / 3);
+  const goalW = Math.min(3, widthM * 0.25);
+  const goalHalf = goalW / 2;
+
+  // Linker schietcirkel
   el.push(path(
-    `M ${r(x0)} ${r(cy - circleR * 0.7)} ` +
-    `A ${r(circleR)} ${r(circleR)} 0 0 1 ${r(x0 + circleR * 0.85)} ${r(cy)} ` +
-    `A ${r(circleR)} ${r(circleR)} 0 0 1 ${r(x0)} ${r(cy + circleR * 0.7)}`,
+    `M ${r(x0)} ${r(cy - goalHalf - circleR)} ` +
+    `A ${r(circleR)} ${r(circleR)} 0 0 1 ${r(x0 + circleR)} ${r(cy - goalHalf)} ` +
+    `L ${r(x0 + circleR)} ${r(cy + goalHalf)} ` +
+    `A ${r(circleR)} ${r(circleR)} 0 0 1 ${r(x0)} ${r(cy + goalHalf + circleR)}`,
     { stroke: color, strokeWidth: lw }
   ));
+
+  // Rechter schietcirkel (gespiegeld)
   el.push(path(
-    `M ${r(x0 + lengthM)} ${r(cy - circleR * 0.7)} ` +
-    `A ${r(circleR)} ${r(circleR)} 0 0 0 ${r(x0 + lengthM - circleR * 0.85)} ${r(cy)} ` +
-    `A ${r(circleR)} ${r(circleR)} 0 0 0 ${r(x0 + lengthM)} ${r(cy + circleR * 0.7)}`,
+    `M ${r(x0 + lengthM)} ${r(cy - goalHalf - circleR)} ` +
+    `A ${r(circleR)} ${r(circleR)} 0 0 0 ${r(x0 + lengthM - circleR)} ${r(cy - goalHalf)} ` +
+    `L ${r(x0 + lengthM - circleR)} ${r(cy + goalHalf)} ` +
+    `A ${r(circleR)} ${r(circleR)} 0 0 0 ${r(x0 + lengthM)} ${r(cy + goalHalf + circleR)}`,
     { stroke: color, strokeWidth: lw }
   ));
+
+  // Doelen
+  el.push(rect(x0 - 0.5, cy - goalHalf, 0.5, goalW, { stroke: color, strokeWidth: lw, fill: 'rgba(0,0,0,0.15)' }));
+  el.push(rect(x0 + lengthM, cy - goalHalf, 0.5, goalW, { stroke: color, strokeWidth: lw, fill: 'rgba(0,0,0,0.15)' }));
 
   return el;
 };

@@ -157,19 +157,39 @@ const buildHockeyLines = ({ width, height }) => {
 
   elements.push(circle(cx, cy, 0.15, { fill: color, stroke: color }));
 
+  // Schietcirkel (striking circle / D): FIHofficial
+  // Twee kwartcirkels van 14.63m straal, gecentreerd op de doelpalen,
+  // verbonden door een 3.66m recht stuk (gelijk aan doelbreedte).
   const circleR = 14.63 * scale;
+  const goalW = 3.66 * scale;
+  const goalHalf = goalW / 2;
+
+  // Linker schietcirkel
   elements.push(path(
-    `M 0 ${round(cy - circleR * 0.7)} A ${round(circleR)} ${round(circleR)} 0 0 1 ${round(circleR * 0.85)} ${round(cy)} A ${round(circleR)} ${round(circleR)} 0 0 1 0 ${round(cy + circleR * 0.7)}`,
-    { stroke: color, strokeWidth: LINE_WIDTH }
-  ));
-  elements.push(path(
-    `M ${round(width)} ${round(cy - circleR * 0.7)} A ${round(circleR)} ${round(circleR)} 0 0 0 ${round(width - circleR * 0.85)} ${round(cy)} A ${round(circleR)} ${round(circleR)} 0 0 0 ${round(width)} ${round(cy + circleR * 0.7)}`,
+    `M 0 ${round(cy - goalHalf - circleR)} ` +
+    `A ${round(circleR)} ${round(circleR)} 0 0 1 ${round(circleR)} ${round(cy - goalHalf)} ` +
+    `L ${round(circleR)} ${round(cy + goalHalf)} ` +
+    `A ${round(circleR)} ${round(circleR)} 0 0 1 0 ${round(cy + goalHalf + circleR)}`,
     { stroke: color, strokeWidth: LINE_WIDTH }
   ));
 
-  const goalWidth = 3.66 * scale;
-  elements.push(rect(-1.5, cy - goalWidth / 2, 1.5, goalWidth, { stroke: color, strokeWidth: LINE_WIDTH, fill: 'rgba(255,255,255,0.2)' }));
-  elements.push(rect(width, cy - goalWidth / 2, 1.5, goalWidth, { stroke: color, strokeWidth: LINE_WIDTH, fill: 'rgba(255,255,255,0.2)' }));
+  // Rechter schietcirkel (gespiegeld)
+  elements.push(path(
+    `M ${round(width)} ${round(cy - goalHalf - circleR)} ` +
+    `A ${round(circleR)} ${round(circleR)} 0 0 0 ${round(width - circleR)} ${round(cy - goalHalf)} ` +
+    `L ${round(width - circleR)} ${round(cy + goalHalf)} ` +
+    `A ${round(circleR)} ${round(circleR)} 0 0 0 ${round(width)} ${round(cy + goalHalf + circleR)}`,
+    { stroke: color, strokeWidth: LINE_WIDTH }
+  ));
+
+  // Strafbalkstip (penalty stroke): 6.4m van de doellijn, gecentreerd
+  const penaltySpot = 6.4 * scale;
+  elements.push(circle(penaltySpot, cy, 0.15, { fill: color, stroke: color }));
+  elements.push(circle(width - penaltySpot, cy, 0.15, { fill: color, stroke: color }));
+
+  // Doelen
+  elements.push(rect(-1.5, cy - goalHalf, 1.5, goalW, { stroke: color, strokeWidth: LINE_WIDTH, fill: 'rgba(255,255,255,0.2)' }));
+  elements.push(rect(width, cy - goalHalf, 1.5, goalW, { stroke: color, strokeWidth: LINE_WIDTH, fill: 'rgba(255,255,255,0.2)' }));
 
   return elements;
 };
@@ -211,22 +231,71 @@ const buildAthleticsLines = ({ width, height }) => {
   const laneCount = 8;
   const color = '#FFFFFF';
 
-  const insetX = Math.max(5, width * 0.08);
-  const insetY = Math.max(5, height * 0.08);
-  const trackW = width - insetX * 2;
-  const trackH = height - insetY * 2;
-  const outerRadius = Math.min(trackH / 2, trackW * 0.3);
+  // Ovale atletiekbaan: twee rechten + twee halve cirkels
+  // De baan past binnen de venue dimensies met marge
+  const margin = Math.max(3, Math.min(width, height) * 0.06);
+  const trackW = width - margin * 2;
+  const trackH = height - margin * 2;
 
-  elements.push(rect(insetX, insetY, trackW, trackH, { stroke: color, strokeWidth: 0.1, rx: outerRadius }));
+  // Straal van de bochten = halve hoogte van de baan
+  const curveR = trackH / 2;
+  // Lengte van de rechten = totale breedte - 2x straal
+  const straightLen = Math.max(0, trackW - curveR * 2);
+  const x0 = margin;
+  const y0 = margin;
+  const cy = y0 + curveR; // middenlijn van de baan (Y)
 
-  for (let lane = 1; lane < laneCount; lane++) {
-    const laneInset = lane * laneWidth;
-    const laneRadius = Math.max(0, outerRadius - laneInset);
-    elements.push(rect(
-      insetX + laneInset, insetY + laneInset,
-      trackW - laneInset * 2, trackH - laneInset * 2,
-      { stroke: color, strokeWidth: LINE_WIDTH * 0.6, rx: laneRadius }
-    ));
+  // Helper: teken een ovale baanlijn op gegeven inset
+  const ovalPath = (inset) => {
+    const r = curveR - inset;
+    if (r <= 0) return null;
+    const leftCurveX = x0 + inset + curveR - r; // x waar linker bocht begint
+    const rightCurveX = x0 + trackW - inset - curveR + r; // x waar rechter bocht begint
+    const topY = y0 + inset;
+    const botY = y0 + trackH - inset;
+    const midY = cy;
+
+    // Start linksboven, ga met de klok mee
+    return `M ${round(leftCurveX)} ${round(topY)} ` +
+      `L ${round(rightCurveX)} ${round(topY)} ` +
+      `A ${round(r)} ${round(r)} 0 0 1 ${round(rightCurveX)} ${round(botY)} ` +
+      `L ${round(leftCurveX)} ${round(botY)} ` +
+      `A ${round(r)} ${round(r)} 0 0 1 ${round(leftCurveX)} ${round(topY)}`;
+  };
+
+  // Buitenlijn van de baan (dikke lijn)
+  const outerPath = ovalPath(0);
+  if (outerPath) {
+    elements.push(path(outerPath, { stroke: color, strokeWidth: 0.1 }));
+  }
+
+  // Binnenlijn + baanlijnen
+  for (let lane = 1; lane <= laneCount; lane++) {
+    const lanePath = ovalPath(lane * laneWidth);
+    if (lanePath) {
+      elements.push(path(lanePath, {
+        stroke: color,
+        strokeWidth: lane === laneCount ? 0.08 : LINE_WIDTH * 0.6,
+      }));
+    }
+  }
+
+  // Start/finishlijn: verticale lijn op de rechter rechte stuk
+  const finishX = x0 + trackW - curveR;
+  elements.push(line(finishX, y0, finishX, y0 + trackH, { stroke: color, strokeWidth: 0.08 }));
+
+  // 100m startlijn: verticale lijn op de linker rechte stuk  
+  const startX = x0 + curveR;
+  elements.push(line(startX, y0, startX, y0 + trackH, { stroke: color, strokeWidth: LINE_WIDTH * 0.6, dash: '0.3 0.2' }));
+
+  // Infield: middengebied met gras (lichtere vulling)
+  const infieldPath = ovalPath(laneCount * laneWidth);
+  if (infieldPath) {
+    elements.push(path(infieldPath, {
+      stroke: color,
+      strokeWidth: LINE_WIDTH * 0.6,
+      fill: 'rgba(255,255,255,0.08)',
+    }));
   }
 
   return elements;

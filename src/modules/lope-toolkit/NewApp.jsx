@@ -10,6 +10,7 @@ import LvfWorkflow from './lvf/LvfWorkflow';
 import { exportLvfAsPdf } from './lvf/lvfExport';
 import { createEmptyData, createLesson, createSampleData } from './dataModel';
 import { storage } from './storage';
+import { venuePreferences } from './venuePreferences';
 import { venueLookup } from './plattegrond/venueLines';
 import { formatLessonDate } from './calculations';
 
@@ -82,11 +83,26 @@ const App = () => {
       if (!lesson) return;
       updater(lesson);
       lesson.updatedAt = new Date().toISOString();
+
+      // Sla zaalinstellingen op als voorkeuren voor nieuwe lessen
+      venuePreferences.save({
+        venueTemplateId: lesson.venueTemplateId,
+        venueDimensions: lesson.venueDimensions,
+        activeLineModes: lesson.activeLineModes,
+      });
     });
   };
 
   const createNewLesson = () => {
-    const lesson = createLesson();
+    // Laad opgeslagen zaalvoorkeuren als default voor nieuwe lessen
+    const prefs = venuePreferences.load();
+    const overrides = {};
+    if (prefs?.venueTemplateId && venueLookup[prefs.venueTemplateId]) {
+      overrides.venueTemplateId = prefs.venueTemplateId;
+      if (prefs.venueDimensions) overrides.venueDimensions = prefs.venueDimensions;
+      if (prefs.activeLineModes) overrides.activeLineModes = prefs.activeLineModes;
+    }
+    const lesson = createLesson(overrides);
     setData((current) => ({
       ...clone(current),
       lessons: [lesson, ...current.lessons],
@@ -94,7 +110,7 @@ const App = () => {
     }));
     setActiveLessonId(lesson.id);
     setActiveTab('planner');
-    showToast('Nieuwe les gestart');
+    showToast(prefs ? 'Nieuwe les gestart (met jouw zaalvoorkeuren)' : 'Nieuwe les gestart');
   };
 
   const loadSample = () => {
