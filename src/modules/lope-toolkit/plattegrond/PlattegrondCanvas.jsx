@@ -19,8 +19,17 @@ import { getVenueBackground, getDefaultActiveLineModes } from './venueLines';
  */
 
 const SNAP_GRID = 0.25; // meters
-const MIN_SYMBOL_SIZE = 0.6; // meters — minimum visual size for symbol items
 const ROTATE_HANDLE_RADIUS = 0.4; // meters
+
+/**
+ * Minimum symboolgrootte, relatief aan de zaalafmetingen.
+ * Bij grote zalen (buitennvelden, atletiekbaan) schalen pictogrammen mee
+ * zodat ze zichtbaar blijven. Voor een standaard gymzaal (24×14m) is dit 0.6m.
+ */
+const getMinSymbolSize = (venueDimensions) => {
+  const minDim = Math.min(venueDimensions.width, venueDimensions.height);
+  return Math.max(0.6, minDim * 0.045);
+};
 
 const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
 const snap = (v, grid = SNAP_GRID) => Math.round(v / grid) * grid;
@@ -65,6 +74,7 @@ const PlacementElement = ({
   item,
   isSelected,
   onPointerDown,
+  minSymbolSize = 0.6,
 }) => {
   if (!item) return null;
 
@@ -119,7 +129,7 @@ const PlacementElement = ({
   }
 
   // Symbol: fixed visual size centered on the placement point
-  const symbolSize = Math.max(MIN_SYMBOL_SIZE, placement.widthM);
+  const symbolSize = Math.max(minSymbolSize, placement.widthM);
   const halfSize = symbolSize / 2;
   const symbolX = centerX - halfSize;
   const symbolY = centerY - halfSize;
@@ -169,7 +179,7 @@ const SelectionOverlay = ({ placement, item, venueDimensions, onRotate, onDelete
   // Position of the rotate handle (above the item)
   const handleDistance = isFootprint
     ? Math.max(placement.widthM, placement.heightM) / 2 + 0.8
-    : Math.max(MIN_SYMBOL_SIZE, placement.widthM) / 2 + 0.8;
+    : Math.max(getMinSymbolSize(venueDimensions), placement.widthM) / 2 + 0.8;
 
   const rad = ((placement.rotation - 90) * Math.PI) / 180;
   const handleX = centerX + Math.cos(rad) * handleDistance;
@@ -482,6 +492,7 @@ export const PlattegrondCanvas = ({
             item={inventoryLookup[placement.inventoryItemId]}
             isSelected={placement.id === selectedPlacementId}
             onPointerDown={handlePlacementPointerDown}
+            minSymbolSize={getMinSymbolSize(venueDimensions)}
           />
         ))}
 

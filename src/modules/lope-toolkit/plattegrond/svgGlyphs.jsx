@@ -446,6 +446,31 @@ const SymbolGlyphs = {
       <line x1="42" y1="48" x2="22" y2="85" strokeWidth={STROKE_WIDTH * 1.2} />
     </g>
   ),
+  // --- Doelen en baskets ---
+  basket: (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Backboard */}
+      <rect x="15" y="10" width="70" height="45" rx="3" />
+      {/* Ring */}
+      <ellipse cx="50" cy="62" rx="18" ry="6" />
+      {/* Net */}
+      <path d="M32 62 L38 82 M50 68 L50 86 M68 62 L62 82" strokeWidth={STROKE_WIDTH * 0.5} />
+      <path d="M36 72 L64 72 M38 80 L62 80" strokeWidth={STROKE_WIDTH * 0.4} />
+      {/* Bevestiging aan muur */}
+      <line x1="15" y1="32" x2="5" y2="32" strokeWidth={STROKE_WIDTH * 0.8} />
+    </g>
+  ),
+  korf: (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Paal */}
+      <line x1="50" y1="95" x2="50" y2="40" strokeWidth={STROKE_WIDTH * 1.2} />
+      {/* Korf (mand) */}
+      <path d="M30 40 L35 15 L65 15 L70 40 Z" />
+      <ellipse cx="50" cy="15" rx="15" ry="5" />
+      {/* Vlechtwerk detail */}
+      <path d="M33 30 L67 30 M35 22 L65 22" strokeWidth={STROKE_WIDTH * 0.4} />
+    </g>
+  ),
   // --- Leerlingen en personen ---
   leerling: (color) => (
     <g stroke={color} {...STROKE_PROPS}>

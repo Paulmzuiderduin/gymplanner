@@ -68,6 +68,8 @@ export const INVENTORY_ITEMS = [
   footprintItem('wandrek', 'Wandrek', 'toestellen', '#588157', 0.35, 2.5, ['indoor'], 'ladder'),
   footprintItem('rekstok', 'Rekstok', 'toestellen', '#3a5a40', 2.4, 0.4, ['indoor'], 'bar'),
   footprintItem('handbaldoel', 'Handbaldoel', 'toestellen', '#1d3557', 3, 2, ['indoor'], 'goal'),
+  iconItem('basket', 'Basket (basketbal)', 'toestellen', '#d62828', ['indoor'], 'basket'),
+  iconItem('korf', 'Korf (korfbal)', 'toestellen', '#e9c46a', ['indoor', 'outdoor'], 'korf'),
   footprintItem('voetbaldoel-klein', 'Klein voetbaldoel', 'toestellen', '#457b9d', 2, 1, ['indoor', 'outdoor'], 'goal'),
   footprintItem('volleybalnet', 'Volleybalnet', 'toestellen', '#4895ef', 9.5, 1, ['indoor'], 'net'),
   footprintItem('badmintonnet', 'Badmintonnet', 'toestellen', '#4cc9f0', 6.1, 0.9, ['indoor'], 'net'),

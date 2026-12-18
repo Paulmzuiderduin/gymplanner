@@ -236,6 +236,18 @@ const SymbolStrings = {
   paddle: (c) => `
     <circle cx="55" cy="32" r="20" stroke="${c}" ${STROKE}/>
     <line x1="42" y1="48" x2="22" y2="85" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round"/>`,
+  // --- Doelen en baskets ---
+  basket: (c) => `
+    <rect x="15" y="10" width="70" height="45" rx="3" stroke="${c}" ${STROKE}/>
+    <ellipse cx="50" cy="62" rx="18" ry="6" stroke="${c}" ${STROKE}/>
+    <path d="M32 62 L38 82 M50 68 L50 86 M68 62 L62 82" stroke="${c}" stroke-width="${SW * 0.5}" fill="none" stroke-linecap="round"/>
+    <path d="M36 72 L64 72 M38 80 L62 80" stroke="${c}" stroke-width="${SW * 0.4}" fill="none" stroke-linecap="round"/>
+    <line x1="15" y1="32" x2="5" y2="32" stroke="${c}" stroke-width="${SW * 0.8}" fill="none" stroke-linecap="round"/>`,
+  korf: (c) => `
+    <line x1="50" y1="95" x2="50" y2="40" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round"/>
+    <path d="M30 40 L35 15 L65 15 L70 40 Z" stroke="${c}" ${STROKE}/>
+    <ellipse cx="50" cy="15" rx="15" ry="5" stroke="${c}" ${STROKE}/>
+    <path d="M33 30 L67 30 M35 22 L65 22" stroke="${c}" stroke-width="${SW * 0.4}" fill="none" stroke-linecap="round"/>`,
   // --- Leerlingen en personen ---
   leerling: (c) => `
     <circle cx="50" cy="22" r="12" stroke="${c}" ${STROKE}/>

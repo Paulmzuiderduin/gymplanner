@@ -11,7 +11,14 @@ import { getVenueBackground, getDefaultActiveLineModes } from './venueLines';
  * Used by lvfExport.js to embed overzichtstekening images in the PDF.
  */
 
-const MIN_SYMBOL_SIZE = 0.6;
+/**
+ * Minimum symboolgrootte, relatief aan de zaalafmetingen.
+ * Zelfde logica als PlattegrondCanvas: bij grote zalen schalen pictogrammen mee.
+ */
+const getMinSymbolSize = (venueDimensions) => {
+  const minDim = Math.min(venueDimensions.width, venueDimensions.height);
+  return Math.max(0.6, minDim * 0.045);
+};
 
 // ---------------------------------------------------------------------------
 // Build a standalone SVG string for a plattegrond
@@ -86,7 +93,7 @@ export const buildPlattegrondSvgString = ({
       }
 
       // Symbol: fixed visual size centered on placement
-      const symbolSize = Math.max(MIN_SYMBOL_SIZE, placement.widthM);
+      const symbolSize = Math.max(getMinSymbolSize(venueDimensions), placement.widthM);
       const halfSize = symbolSize / 2;
       return itemGlyphToSvgString(item, {
         x: centerX - halfSize,
