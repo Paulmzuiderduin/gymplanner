@@ -1,20 +1,42 @@
 /**
- * LVF Hoofdfase-2 N3 — data model for HAN year-3 lesson preparation form.
+ * LVF data model — supports all 4 HAN ALO study year formats.
  *
- * Corrected based on user feedback and HAN ALO sources:
+ * Format configs are defined in lvfFormats.js. This module provides
+ * factory functions that create the correct data structure based on
+ * the selected format.
+ *
+ * Shared dropdown values (HAN ALO):
  * - Didactische rollen: Animator, Instructeur, Coach, Scheidsrechter, Organisator, Docent
  * - Verschijningsvormen: Wedstrijd, Show, Spel, Avontuur, Gezondheid, Recreatie
  * - Doeldomeinen VO: Doelspellen, Netspelen, Tikspelen, Slagspelen, Atletiek,
  *   Turnen, Bewegen op muziek, Zelfverdediging
  * - STROM: Spelers, Tijd, Regels, Opdracht, Organisatie, Materialen
- * - SVS Hoofdfase-2: 9 beroepsbekwaamheden with assessment criteria
- *
- * Each phase (inleiding/kern/afsluiting) has its own independent placements
- * array for separate plattegronden.
  */
 
+import {
+  LVF_FORMATS,
+  lvfFormatLookup,
+  getFormatConfig,
+  getSvsCriteria,
+} from './lvfFormats.js';
+
+export {
+  LVF_FORMATS,
+  lvfFormatLookup,
+  getFormatConfig,
+  getSvsCriteria,
+};
+
+// Re-export SVS sets for convenience
+export {
+  SVS_PROPEDEUSE,
+  SVS_HOOFDFASE_1,
+  SVS_HOOFDFASE_2,
+  SVS_HOOFDFASE_3,
+} from './lvfFormats.js';
+
 // ---------------------------------------------------------------------------
-// Dropdown options — corrected HAN ALO values
+// Shared dropdown options (HAN ALO values)
 // ---------------------------------------------------------------------------
 
 export const VERSCHIJNINGSVORMEN = [
@@ -76,8 +98,6 @@ export const REFLECTIE_MODELLEN = [
   'PDCA',
 ];
 
-// STROM differentiation — corrected from HAN ALO WhatsApp reference
-// S=Spelers, T=Tijd, R=Regels, O=Opdracht, O=Organisatie, M=Materialen
 export const STROM_LETTERS = [
   { key: 'S', letter: 'S', label: 'Spelers', description: 'Je wijzigt het spelersaantal.' },
   { key: 'T', letter: 'T', label: 'Tijd', description: 'Je geeft de leerling meer of minder tijd.' },
@@ -86,159 +106,6 @@ export const STROM_LETTERS = [
   { key: 'O2', letter: 'O', label: 'Organisatie', description: 'Je past de organisatie aan.' },
   { key: 'M', letter: 'M', label: 'Materialen', description: 'Je past de materialen aan.' },
 ];
-
-// ---------------------------------------------------------------------------
-// SVS Hoofdfase-2 (N3) — Beroepsbekwaamheden with assessment criteria
-// Extracted from "SVS ALO DEELTIJD" Excel, sheet "Keuzestage Hoofdfase-2"
-// ---------------------------------------------------------------------------
-
-export const SVS_HOOFDFASE_2 = [
-  {
-    id: 'prof-houding',
-    naam: 'Professionele houding ontwikkelen',
-    dimensie: 'Brede professionele basis',
-    criteria: [
-      "Maakt afspraken met collega's en komt deze na",
-      'Handelt naar de normen en waarden van de organisatie op het vakgebied sport & bewegen',
-      "Stemt zijn voorbereiding op lessenreeksen af met collega's",
-      "Haalt regelmatig feedback op over zijn functioneren bij collega's",
-      'Maakt zichtbaar aan collega\'s op welke wijze (onderbouwd actieplan) hij werkt aan eigen professionele bekwaamheid',
-      'Neemt initiatief in de uitvoering van teamtaken op het gebied van sport & bewegen',
-    ],
-  },
-  {
-    id: 'omgang-leerlingen',
-    naam: 'Omgang met leerlingen: realiseren positief leerklimaat',
-    dimensie: 'Pedagogisch en vakdidactisch competent',
-    criteria: [
-      'Benadert leerlingen passend bij het gewenste pedagogisch klimaat van de organisatie',
-      'Stemt de begeleidingsstijl af op de doelgroep waardoor leerlingen met plezier bewegen',
-      'Uit positieve verwachtingen en geeft op positieve wijze feedback',
-      'Moedigt leerlingen aan om zelf over oplossingen na te denken',
-      'Kan aangeven welke leerlingen leidend of volgend zijn (ruimtenemers/ruimtegevers)',
-      'Bevordert dat leerlingen de les als een plezierige groepsgebeurtenis ervaren',
-    ],
-  },
-  {
-    id: 'organiseren',
-    naam: 'Organiseren van lessenreeksen: efficiënte lesorganisatie',
-    dimensie: 'Vakdidactisch, pedagogisch en vakinhoudelijk competent',
-    criteria: [
-      'Geeft lessenreeksen waarmee leerlingen de doelen van het vak kan halen (van lukken naar leren)',
-      'Controleert of leerlingen begrepen hebben wat ze moeten doen door het stellen van vragen',
-      'Richt activiteiten zo in dat de leerling zelfstandig kan werken aan persoonlijke doelen',
-      'Kan twee of meer activiteiten zo arrangeren dat de fysieke veiligheid gewaarborgd is',
-      'Houdt overzicht en treedt tijdig en passend op bij ordeverstoringen',
-      'Bevordert het beweeggedrag door breed motorisch op te leiden m.b.v. verschijningsvormen en coördinatieve vermogens',
-    ],
-  },
-  {
-    id: 'instructie',
-    naam: 'Instructie en aanwijzingen: verduidelijken doelen',
-    dimensie: 'Vakdidactisch, pedagogisch en vakinhoudelijk competent',
-    criteria: [
-      'Benoemt regelmatig het doel van de lessenreeks en doet voor hoe de leerling dit kan behalen (feed up)',
-      'Speelt tijdens de lessenreeks in op de beweegmotieven van de leerlingen',
-      'Stemt instructie en aanwijzingen af op het niveau van de doelgroep',
-      'Geeft feedback en feedforward op het leerproces, o.a. door gerichte aanwijzingen en door zelf mee te doen',
-      'Verleent zodanig hulp dat het beweegniveau van de leerling verbetert',
-    ],
-  },
-  {
-    id: 'analyseren',
-    naam: 'Analyseren: (terug)kijken op realisatie lesdoelen',
-    dimensie: 'Brede prof. basis, vakdidactisch en vakinhoudelijk competent',
-    criteria: [
-      'Geeft zichzelf tijdens de les de tijd en ruimte om de voortgang van het leerproces te analyseren',
-      'Kan aangeven welke vervolgstappen nodig zijn om het leerproces en leerresultaat te stimuleren',
-      'Gebruikt efficiënte middelen om het effect van de lessen(reeksen) te evalueren',
-      'Kan aangeven in welke mate de leerlingen zichzelf hebben verbeterd op basis van objectieve meetgegevens',
-      'Onderbouwt kritisch de invloed van eigen handelen op het leerresultaat en leerproces',
-    ],
-  },
-  {
-    id: 'activeren',
-    naam: 'Activeren: betrekken leerlingen',
-    dimensie: 'Vakdidactisch, pedagogisch en vakinhoudelijk competent',
-    criteria: [
-      'Is actief aanwezig en zorgt ervoor dat de leerling zichzelf blijft uitdagen',
-      'Geeft de leerling de ruimte om aanpassingen te bedenken om het doel van de les te behalen',
-      'Moedigt leerlingen aan om samen met elkaar tot oplossingen te komen',
-      'Nodigt leerlingen uit om keuzes te maken in wat zij willen leren binnen de lessenreeks',
-    ],
-  },
-  {
-    id: 'aanpassingen',
-    naam: 'Aanpassingen tijdens de les: realisatie lesdoelen',
-    dimensie: 'Vakdidactisch, pedagogisch en vakinhoudelijk competent',
-    criteria: [
-      'Doet aanpassingen in het arrangement om het leerproces van leerlingen te stimuleren',
-      'Checkt regelmatig het individuele leerproces van leerlingen',
-      'Doet aanpassingen die passen bij het doel van de lessenreeks',
-      'Onderneemt actie wanneer het leerproces van de leerlingen verstoord dreigt te raken',
-    ],
-  },
-  {
-    id: 'verantwoording',
-    naam: 'Verantwoording keuzes: onderbouwen van het handelen',
-    dimensie: 'Brede prof. basis, pedagogisch, vakdidactisch, vakinhoudelijk competent',
-    criteria: [
-      'Legt uit hoe zijn pedagogische aanpak het leerproces tijdens de lessenreeks stimuleert',
-      'Verklaart hoe zijn didactische aanpak leidt tot het behalen van het doel van de lessenreeks (organisatie en instructie)',
-      'Verklaart hoe zijn methodische aanpak leidt tot het behalen van het doel van de lessenreeks (aanpassingen)',
-      'Monitort en reflecteert zijn handelen in relatie met zijn eigen professionele ontwikkeling',
-    ],
-  },
-  {
-    id: 'samenwerken',
-    naam: 'Samenwerken en managen: professioneel samenwerken in een team',
-    dimensie: 'Brede professionele basis',
-    criteria: [
-      "Laat in de samenwerking zien rekening te kunnen houden met wederzijdse belangen van collega's",
-      'Uit zijn mening over de visie van de organisatie op het vakgebied sport en bewegen',
-      "Geeft zijn mening over het samenwerkingsproces met collega's en zijn eigen rol daarin",
-      'Bespreekt het leerproces en leerresultaat van eigen lessenreeksen met collega\'s',
-    ],
-  },
-];
-
-// ---------------------------------------------------------------------------
-// LVF Format Registry — architecture for supporting all HAN year formats.
-// ---------------------------------------------------------------------------
-
-export const LVF_FORMATS = [
-  {
-    id: 'hoofdfase-2-n3',
-    label: 'LVF Hoofdfase 2 — N3',
-    year: 3,
-    description: 'Lesvoorbereidingsformulier voor het derde jaar.',
-    available: true,
-  },
-  {
-    id: 'propedeuse-n1',
-    label: 'LVF Propedeuse — N1',
-    year: 1,
-    description: 'Nog niet beschikbaar — formaat wordt later toegevoegd.',
-    available: false,
-  },
-  {
-    id: 'hoofdfase-1-n2',
-    label: 'LVF Hoofdfase 1 — N2',
-    year: 2,
-    description: 'Nog niet beschikbaar — formaat wordt later toegevoegd.',
-    available: false,
-  },
-  {
-    id: 'hoofdfase-3-n4',
-    label: 'LVF Hoofdfase 3 — N4',
-    year: 4,
-    description: 'Nog niet beschikbaar — formaat wordt later toegevoegd.',
-    available: false,
-  },
-];
-
-export const lvfFormatLookup = Object.fromEntries(LVF_FORMATS.map((f) => [f.id, f]));
-export const getAvailableFormats = () => LVF_FORMATS.filter((f) => f.available);
 
 // ---------------------------------------------------------------------------
 // Factory functions
@@ -252,12 +119,7 @@ const generateId = () => {
 };
 
 export const createStromDifferentiation = () => ({
-  S: '',
-  T: '',
-  R: '',
-  O1: '',
-  O2: '',
-  M: '',
+  S: '', T: '', R: '', O1: '', O2: '', M: '',
 });
 
 export const createDidactiek = () => ({
@@ -280,12 +142,8 @@ export const createArrangement = (label = '') => ({
   spelregels: '',
 });
 
-/**
- * Organisatie per fase — each phase has its OWN independent placements array.
- * This allows separate plattegronden for inleiding, kern, and afsluiting.
- */
 export const createOrganisatie = () => ({
-  placements: [], // Independent placements for this phase
+  placements: [],
   notities: '',
 });
 
@@ -295,29 +153,11 @@ export const createInleiding = () => ({
   didactiek: createDidactiek(),
 });
 
-export const createInstructieKern = () => ({
-  arrangementen: [
-    createArrangement('Arrangement 1'),
-    createArrangement('Arrangement 2'),
-    createArrangement('Arrangement 3'),
-  ],
-  didactiek: createDidactiek(),
-});
-
 export const createBelevingsKern = (label = 'Belevingskern') => ({
   id: `bev_${generateId()}`,
   label,
   activiteitMethodiek: createActiviteitMethodiek(),
   didactiek: createDidactiek(),
-});
-
-export const createKern = () => ({
-  organisatie: createOrganisatie(),
-  instructiekern: createInstructieKern(),
-  belevingskernen: [
-    createBelevingsKern('Belevingskern 1'),
-    createBelevingsKern('Belevingskern 2'),
-  ],
 });
 
 export const createAfsluiting = () => ({
@@ -334,137 +174,242 @@ export const createLvfMeta = () => ({
   didactischeRol: '',
 });
 
-export const createLeerlijnEnBeweegdoel = () => ({
-  onderwijsType: ONDERWIJS_TYPES[1],
-  leerlijnPO: '',
-  leerlijnVO: '',
-  beweegdoel: {
-    onderGemiddelde: '',
-    gemiddelde: '',
-    bovenGemiddelde: '',
-  },
-  doelstellingDoeldomein: '',
-});
+/**
+ * Create leerlijnEnBeweegdoel based on format config.
+ * N1 has a single beweegdoel; N2/N3/N4 have differentiated goals.
+ */
+export const createLeerlijnEnBeweegdoel = (config) => {
+  const base = {
+    onderwijsType: ONDERWIJS_TYPES[1],
+    leerlijnPO: '',
+    leerlijnVO: '',
+    doelstellingDoeldomein: '',
+  };
 
-export const createPersoonlijkDoel = () => ({
-  beroepsbekwaamheidId: '', // References SVS_HOOFDFASE_2 id
-  criterion: '', // The specific criterion text chosen
+  if (config.beweegdoelDifferentiated) {
+    return {
+      ...base,
+      beweegdoel: {
+        onderGemiddelde: '',
+        gemiddelde: '',
+        bovenGemiddelde: '',
+      },
+    };
+  }
+
+  // N1: single beweegdoel
+  return {
+    ...base,
+    beweegdoel: '',
+  };
+};
+
+export const createPersoonlijkDoel = (config) => ({
+  beroepsbekwaamheidId: config.persoonlijkDoelPrefilled || '',
+  criterion: '',
   beschrijving: '',
 });
 
-export const createFeedback = () => ({
-  feedbackText: '',
+export const createVerantwoording = () => ({
+  doelen: '',
+  verschijningsvorm: '',
+  handelen: '',
+  opbouw: '',
 });
 
-export const createWeekreflectie = () => ({
-  reflectiemodel: '',
-  reflectieText: '',
-});
+export const createFeedback = () => ({ feedbackText: '' });
+export const createWeekreflectie = () => ({ reflectiemodel: '', reflectieText: '' });
+export const createBronnenlijst = () => ({ bronnen: [''] });
 
-export const createBronnenlijst = () => ({
-  bronnen: [''],
-});
+/**
+ * Create kern based on format config.
+ * N1: simple — just 3 arrangementen with didactiek
+ * N2/N3/N4: split — instructiekern (arrangementen) + belevingskernen
+ */
+export const createKern = (config) => {
+  const base = {
+    organisatie: createOrganisatie(),
+  };
+
+  if (config.kernType === 'simple') {
+    // N1: simple kern with just arrangementen
+    return {
+      ...base,
+      arrangementen: [
+        createArrangement('Arrangement 1'),
+        createArrangement('Arrangement 2'),
+        createArrangement('Arrangement 3'),
+      ],
+      didactiek: createDidactiek(),
+    };
+  }
+
+  // N2/N3/N4: split kern
+  return {
+    ...base,
+    instructiekern: {
+      arrangementen: [
+        createArrangement('Arrangement 1'),
+        createArrangement('Arrangement 2'),
+        createArrangement('Arrangement 3'),
+      ],
+      didactiek: createDidactiek(),
+    },
+    belevingskernen: [
+      createBelevingsKern('Belevingskern 1'),
+      createBelevingsKern('Belevingskern 2'),
+    ],
+  };
+};
 
 // ---------------------------------------------------------------------------
-// Main LVF factory
+// Main LVF factory — format-aware
 // ---------------------------------------------------------------------------
 
-export const createLvf = (overrides = {}) => ({
-  id: `lvf_${generateId()}`,
-  format: 'hoofdfase-2-n3',
-  formatLabel: 'LVF Hoofdfase 2 — N3 (jaar 3)',
-  meta: createLvfMeta(),
-  leerlijnEnBeweegdoel: createLeerlijnEnBeweegdoel(),
-  inleiding: createInleiding(),
-  kern: createKern(),
-  afsluiting: createAfsluiting(),
-  persoonlijkDoel: createPersoonlijkDoel(),
-  feedback: createFeedback(),
-  weekreflectie: createWeekreflectie(),
-  bronnenlijst: createBronnenlijst(),
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date().toISOString(),
-  ...overrides,
-});
+export const createLvf = (formatId = 'hoofdfase-2-n3', overrides = {}) => {
+  const config = getFormatConfig(formatId);
+
+  const lvf = {
+    id: `lvf_${generateId()}`,
+    format: config.id,
+    formatLabel: `${config.label} (jaar ${config.year})`,
+    meta: createLvfMeta(),
+    leerlijnEnBeweegdoel: createLeerlijnEnBeweegdoel(config),
+    inleiding: createInleiding(),
+    kern: createKern(config),
+    afsluiting: createAfsluiting(),
+    persoonlijkDoel: createPersoonlijkDoel(config),
+    feedback: createFeedback(),
+    weekreflectie: createWeekreflectie(),
+    bronnenlijst: createBronnenlijst(),
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+  };
+
+  // N4 only: verantwoording section
+  if (config.hasVerantwoording) {
+    lvf.verantwoording = createVerantwoording();
+  }
+
+  return { ...lvf, ...overrides };
+};
 
 // ---------------------------------------------------------------------------
-// Arrangement management — dynamic add/remove
+// Arrangement management — works with both simple and split kern types
 // ---------------------------------------------------------------------------
+
+const getArrangementenArray = (kern) => {
+  if (kern.arrangementen) return kern.arrangementen; // Simple (N1)
+  if (kern.instructiekern?.arrangementen) return kern.instructiekern.arrangementen; // Split
+  return null;
+};
 
 export const addArrangement = (kern) => {
-  const count = kern.instructiekern.arrangementen.length;
-  kern.instructiekern.arrangementen.push(
-    createArrangement(`Arrangement ${count + 1}`)
-  );
+  const arr = getArrangementenArray(kern);
+  if (!arr) return;
+  arr.push(createArrangement(`Arrangement ${arr.length + 1}`));
 };
 
 export const removeArrangement = (kern, arrangementId) => {
-  const arr = kern.instructiekern.arrangementen;
-  if (arr.length <= 1) return; // Keep at least one
-  kern.instructiekern.arrangementen = arr.filter((a) => a.id !== arrangementId);
-  // Re-label
-  kern.instructiekern.arrangementen.forEach((a, i) => {
-    a.label = `Arrangement ${i + 1}`;
-  });
+  const arr = getArrangementenArray(kern);
+  if (!arr || arr.length <= 1) return;
+
+  const filtered = arr.filter((a) => a.id !== arrangementId);
+  filtered.forEach((a, i) => { a.label = `Arrangement ${i + 1}`; });
+
+  if (kern.arrangementen) {
+    kern.arrangementen = filtered;
+  } else if (kern.instructiekern) {
+    kern.instructiekern.arrangementen = filtered;
+  }
+};
+
+export const getKernArrangementen = (kern) => {
+  return getArrangementenArray(kern) || [];
 };
 
 // ---------------------------------------------------------------------------
-// Validation / completion helpers
+// Validation / completion helpers — format-aware
 // ---------------------------------------------------------------------------
 
 export const getLvfCompletion = (lvf) => {
   if (!lvf) return { total: 0, completed: 0, percentage: 0, sections: [] };
 
-  const sections = [
-    {
-      id: 'meta',
-      label: 'Algemene gegevens',
-      fields: [
-        lvf.meta.studentName,
-        lvf.meta.classLabel,
-        lvf.meta.verschijningsvorm,
-        lvf.meta.didactischeRol,
-      ],
-    },
-    {
-      id: 'leerlijn',
-      label: 'Leerlijn en beweegdoel',
-      fields: [
-        lvf.leerlijnEnBeweegdoel.leerlijnVO || lvf.leerlijnEnBeweegdoel.leerlijnPO,
-        lvf.leerlijnEnBeweegdoel.beweegdoel.gemiddelde,
-        lvf.leerlijnEnBeweegdoel.doelstellingDoeldomein,
-      ],
-    },
-    {
-      id: 'inleiding',
-      label: 'Inleiding',
-      fields: [
-        lvf.inleiding.activiteitMethodiek.leertaak,
-        lvf.inleiding.didactiek.beweegaanwijzingen[0],
-      ],
-    },
-    {
-      id: 'kern',
-      label: 'Kern',
-      fields: [
-        lvf.kern.instructiekern.arrangementen[0]?.leertaak,
-        lvf.kern.belevingskernen[0]?.activiteitMethodiek?.leertaak,
-      ],
-    },
-    {
-      id: 'afsluiting',
-      label: 'Afsluiting',
-      fields: [lvf.afsluiting.activiteitMethodiek.leertaak],
-    },
-    {
-      id: 'persoonlijk',
-      label: 'Persoonlijk doel',
-      fields: [
-        lvf.persoonlijkDoel.beroepsbekwaamheidId,
-        lvf.persoonlijkDoel.beschrijving,
-      ],
-    },
+  const config = getFormatConfig(lvf.format);
+  const sections = [];
+
+  // Meta section (all formats)
+  sections.push({
+    id: 'meta',
+    label: 'Algemene gegevens',
+    fields: [
+      lvf.meta.studentName,
+      lvf.meta.classLabel,
+      lvf.meta.verschijningsvorm,
+      lvf.meta.didactischeRol,
+    ],
+  });
+
+  // Leerlijn section
+  const leerlijnFields = [
+    lvf.leerlijnEnBeweegdoel.leerlijnVO || lvf.leerlijnEnBeweegdoel.leerlijnPO,
   ];
+  if (config.beweegdoelDifferentiated) {
+    leerlijnFields.push(lvf.leerlijnEnBeweegdoel.beweegdoel?.gemiddelde);
+  } else {
+    leerlijnFields.push(lvf.leerlijnEnBeweegdoel.beweegdoel);
+  }
+  if (config.hasDoeldomein) {
+    leerlijnFields.push(lvf.leerlijnEnBeweegdoel.doelstellingDoeldomein);
+  }
+  sections.push({ id: 'leerlijn', label: 'Leerlijn en beweegdoel', fields: leerlijnFields });
+
+  // Verantwoording section (N4 only)
+  if (config.hasVerantwoording && lvf.verantwoording) {
+    sections.push({
+      id: 'verantwoording',
+      label: 'Verantwoording keuzes',
+      fields: [
+        lvf.verantwoording.doelen,
+        lvf.verantwoording.verschijningsvorm,
+      ],
+    });
+  }
+
+  // Inleiding
+  sections.push({
+    id: 'inleiding',
+    label: 'Inleiding',
+    fields: [
+      lvf.inleiding.activiteitMethodiek.leertaak,
+      lvf.inleiding.didactiek.beweegaanwijzingen[0],
+    ],
+  });
+
+  // Kern
+  const kernArrangementen = getKernArrangementen(lvf.kern);
+  const kernFields = [kernArrangementen[0]?.leertaak];
+  if (config.kernType === 'split' && lvf.kern.belevingskernen?.[0]) {
+    kernFields.push(lvf.kern.belevingskernen[0].activiteitMethodiek?.leertaak);
+  }
+  sections.push({ id: 'kern', label: 'Kern', fields: kernFields });
+
+  // Afsluiting
+  sections.push({
+    id: 'afsluiting',
+    label: 'Afsluiting',
+    fields: [lvf.afsluiting.activiteitMethodiek.leertaak],
+  });
+
+  // Persoonlijk doel
+  sections.push({
+    id: 'persoonlijk',
+    label: 'Persoonlijk doel',
+    fields: [
+      lvf.persoonlijkDoel.beroepsbekwaamheidId,
+      lvf.persoonlijkDoel.beschrijving,
+    ],
+  });
 
   let total = 0;
   let completed = 0;
@@ -490,8 +435,90 @@ export const getLvfCompletion = (lvf) => {
 };
 
 // ---------------------------------------------------------------------------
-// Get placements for a specific LVF phase
-// Each phase has its own independent placements array.
+// Format migration — restructure LVF data when switching formats
+// ---------------------------------------------------------------------------
+
+/**
+ * Migrates an existing LVF to a new format, preserving as much data as possible.
+ * Handles structural differences between formats (kern type, beweegdoel, etc.)
+ */
+export const migrateLvfFormat = (lvf, newFormatId) => {
+  const newConfig = getFormatConfig(newFormatId);
+  const oldConfig = getFormatConfig(lvf.format);
+
+  if (lvf.format === newFormatId) return lvf;
+
+  const migrated = {
+    ...lvf,
+    format: newFormatId,
+    formatLabel: `${newConfig.label} (jaar ${newConfig.year})`,
+    updatedAt: new Date().toISOString(),
+  };
+
+  // --- Beweegdoel migration ---
+  if (oldConfig.beweegdoelDifferentiated && !newConfig.beweegdoelDifferentiated) {
+    // Differentiated -> single: use the "gemiddelde" goal as the single goal
+    const diff = lvf.leerlijnEnBeweegdoel.beweegdoel;
+    migrated.leerlijnEnBeweegdoel = {
+      ...lvf.leerlijnEnBeweegdoel,
+      beweegdoel: typeof diff === 'object' ? diff.gemiddelde || '' : diff,
+    };
+  } else if (!oldConfig.beweegdoelDifferentiated && newConfig.beweegdoelDifferentiated) {
+    // Single -> differentiated: copy single goal to all three levels
+    const single = lvf.leerlijnEnBeweegdoel.beweegdoel;
+    migrated.leerlijnEnBeweegdoel = {
+      ...lvf.leerlijnEnBeweegdoel,
+      beweegdoel: {
+        onderGemiddelde: typeof single === 'string' ? single : '',
+        gemiddelde: typeof single === 'string' ? single : '',
+        bovenGemiddelde: '',
+      },
+    };
+  }
+
+  // --- Kern migration ---
+  if (oldConfig.kernType === 'split' && newConfig.kernType === 'simple') {
+    // Split -> simple: merge instructiekern arrangementen into direct arrangementen
+    const instrArr = lvf.kern.instructiekern?.arrangementen || [];
+    migrated.kern = {
+      organisatie: lvf.kern.organisatie,
+      arrangementen: instrArr,
+      didactiek: lvf.kern.instructiekern?.didactiek || createDidactiek(),
+    };
+  } else if (oldConfig.kernType === 'simple' && newConfig.kernType === 'split') {
+    // Simple -> split: wrap arrangementen in instructiekern
+    migrated.kern = {
+      organisatie: lvf.kern.organisatie,
+      instructiekern: {
+        arrangementen: lvf.kern.arrangementen || [createArrangement('Arrangement 1')],
+        didactiek: lvf.kern.didactiek || createDidactiek(),
+      },
+      belevingskernen: [
+        createBelevingsKern('Belevingskern 1'),
+        createBelevingsKern('Belevingskern 2'),
+      ],
+    };
+  }
+
+  // --- Verantwoording migration ---
+  if (newConfig.hasVerantwoording && !lvf.verantwoording) {
+    migrated.verantwoording = createVerantwoording();
+  }
+
+  // --- Persoonlijk doel: reset SVS selection if switching SVS sets ---
+  if (oldConfig.svsCriteria !== newConfig.svsCriteria) {
+    migrated.persoonlijkDoel = {
+      beroepsbekwaamheidId: newConfig.persoonlijkDoelPrefilled || '',
+      criterion: '',
+      beschrijving: lvf.persoonlijkDoel.beschrijving || '',
+    };
+  }
+
+  return migrated;
+};
+
+// ---------------------------------------------------------------------------
+// Phase placements helpers
 // ---------------------------------------------------------------------------
 
 export const getSectionPlacements = (lesson, sectionKey) => {
@@ -509,9 +536,6 @@ export const getSectionPlacements = (lesson, sectionKey) => {
   }
 };
 
-/**
- * Update placements for a specific phase.
- */
 export const setSectionPlacements = (lvf, sectionKey, placements) => {
   switch (sectionKey) {
     case 'inleiding':
@@ -524,18 +548,4 @@ export const setSectionPlacements = (lvf, sectionKey, placements) => {
       lvf.afsluiting.organisatie.placements = placements;
       break;
   }
-};
-
-/**
- * Copy placements from the general planner to a specific phase.
- * Useful as a starting point.
- */
-export const copyPlannerToPhase = (lesson, sectionKey) => {
-  if (!lesson?.lvf) return;
-  const plannerPlacements = lesson.layoutPlacements || [];
-  const copied = plannerPlacements.map((p) => ({
-    ...p,
-    id: `placement_${generateId()}`,
-  }));
-  setSectionPlacements(lesson.lvf, sectionKey, copied);
 };

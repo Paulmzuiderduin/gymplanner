@@ -11,9 +11,7 @@ import {
   Copy,
 } from 'lucide-react';
 import PlattegrondCanvas from '../plattegrond/PlattegrondCanvas';
-import Overzichtstekening from '../plattegrond/Overzichtstekening';
-import PlannerTab from '../plattegrond/PlannerTab';
-import { inventoryLookup, INVENTORY_ITEMS, INVENTORY_CATEGORIES } from '../inventory';
+import { inventoryLookup, INVENTORY_ITEMS } from '../inventory';
 import { venueLookup, VENUE_TEMPLATES } from '../plattegrond/venueLines';
 import {
   VERSCHIJNINGSVORMEN,
@@ -24,22 +22,26 @@ import {
   DOELDOMEINEN,
   REFLECTIE_MODELLEN,
   STROM_LETTERS,
-  SVS_HOOFDFASE_2,
   LVF_FORMATS,
+  getFormatConfig,
+  getSvsCriteria,
   getLvfCompletion,
   getSectionPlacements,
   setSectionPlacements,
-  copyPlannerToPhase,
   addArrangement,
   removeArrangement,
+  getKernArrangementen,
+  migrateLvfFormat,
 } from './lvfDataModel';
 
 /**
- * LvfWorkflow — structured lesson preparation form (LVF Hoofdfase-2 N3).
+ * LvfWorkflow — structured lesson preparation form supporting all 4 HAN formats.
  *
- * Each phase (inleiding/kern/afsluiting) has its own independent plattegrond editor.
- * Arrangementen can be dynamically added/removed.
- * Persoonlijk doel uses SVS Hoofdfase-2 beroepsbekwaamheden + criteria.
+ * Renders conditionally based on the format config:
+ * - N1 (Propedeuse): single beweegdoel, simple kern (3 arrangementen), no doeldomein
+ * - N2 (Hoofdfase-1): differentiated beweegdoel, split kern, no doeldomein
+ * - N3 (Hoofdfase-2): differentiated, split kern, doeldomein
+ * - N4 (Hoofdfase-3): same as N3 + verantwoording sectie
  */
 
 // ---------------------------------------------------------------------------
@@ -87,10 +89,6 @@ const Select = ({ value, onChange, options, placeholder = 'Kies een item...' }) 
   </select>
 );
 
-// ---------------------------------------------------------------------------
-// Collapsible section wrapper
-// ---------------------------------------------------------------------------
-
 const Section = ({ title, subtitle, isOpen, onToggle, isComplete, children }) => (
   <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
     <button
@@ -122,7 +120,7 @@ const Section = ({ title, subtitle, isOpen, onToggle, isComplete, children }) =>
 );
 
 // ---------------------------------------------------------------------------
-// STROM differentiation editor — corrected labels
+// STROM differentiation editor
 // ---------------------------------------------------------------------------
 
 const StromEditor = ({ value, onChange, label }) => (
@@ -146,10 +144,6 @@ const StromEditor = ({ value, onChange, label }) => (
     <p className="mt-1.5 text-[10px] text-slate-400">Omschrijf alleen de gebruikte letters</p>
   </div>
 );
-
-// ---------------------------------------------------------------------------
-// Didactiek editor
-// ---------------------------------------------------------------------------
 
 const DidactiekEditor = ({ value, onChange }) => {
   const updateAanwijzing = (index, text) => {
@@ -192,10 +186,6 @@ const DidactiekEditor = ({ value, onChange }) => {
   );
 };
 
-// ---------------------------------------------------------------------------
-// Activiteit & Methodiek editor
-// ---------------------------------------------------------------------------
-
 const ActiviteitEditor = ({ value, onChange }) => (
   <div className="space-y-3">
     <Field label="Leertaak">
@@ -226,7 +216,7 @@ const ActiviteitEditor = ({ value, onChange }) => (
 );
 
 // ---------------------------------------------------------------------------
-// Phase plattegrond editor — each phase has its own independent canvas
+// Phase plattegrond editor
 // ---------------------------------------------------------------------------
 
 const PhasePlattegrondEditor = ({
@@ -304,7 +294,6 @@ const PhasePlattegrondEditor = ({
 
   const copyFromPlanner = () => {
     onUpdateLvf((l) => {
-      // Copy from lesson.layoutPlacements via the parent lesson reference
       const plannerPlacements = lesson.layoutPlacements || [];
       const copied = plannerPlacements.map((p) => ({
         ...p,
@@ -319,7 +308,6 @@ const PhasePlattegrondEditor = ({
 
   return (
     <div className="space-y-3">
-      {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
@@ -346,7 +334,6 @@ const PhasePlattegrondEditor = ({
         </span>
       </div>
 
-      {/* Inventory picker */}
       {showInventory && (
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
           <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-4">
@@ -366,7 +353,6 @@ const PhasePlattegrondEditor = ({
         </div>
       )}
 
-      {/* Canvas */}
       {placements.length > 0 ? (
         <div className="overflow-hidden rounded-xl border border-slate-300 bg-white">
           <PlattegrondCanvas
@@ -390,7 +376,6 @@ const PhasePlattegrondEditor = ({
         </div>
       )}
 
-      {/* Selected placement properties */}
       {selectedPlacement && selectedItem && (
         <div className="flex flex-wrap items-center gap-3 rounded-xl bg-slate-50 p-3">
           <span className="text-xs font-semibold text-slate-700">{selectedItem.nameNl}</span>
@@ -428,7 +413,6 @@ const PhasePlattegrondEditor = ({
         </div>
       )}
 
-      {/* Organisatienotities */}
       <Field label="Organisatienotities (optioneel)">
         <TextArea
           value={organisatie.notities}
@@ -449,6 +433,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
   const [openSections, setOpenSections] = useState({
     meta: true,
     leerlijn: false,
+    verantwoording: false,
     inleiding: false,
     kern: false,
     afsluiting: false,
@@ -466,9 +451,12 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
     );
   }
 
+  const config = getFormatConfig(lvf.format);
+  const svsCriteria = getSvsCriteria(lvf.format);
   const venue = venueLookup[lesson.venueTemplateId] || VENUE_TEMPLATES[0];
   const venueDimensions = lesson.venueDimensions || venue.defaultDimensions;
   const completion = getLvfCompletion(lvf);
+  const kernArrangementen = getKernArrangementen(lvf.kern);
 
   const toggleSection = (id) => {
     setOpenSections((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -489,14 +477,21 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
     return completion.sections.find((s) => s.id === id)?.complete || false;
   };
 
-  // SVS perspektivisch doel helpers
-  const selectedBeroepsbekwaamheid = SVS_HOOFDFASE_2.find(
+  const selectedBeroepsbekwaamheid = svsCriteria.find(
     (b) => b.id === lvf.persoonlijkDoel.beroepsbekwaamheidId
   );
 
+  // Handle format change — migrate LVF data to the new format structure
+  const handleFormatChange = (formatId) => {
+    if (formatId === lvf.format) return;
+    onUpdateLesson((l) => {
+      l.lvf = migrateLvfFormat(l.lvf, formatId);
+    });
+  };
+
   return (
     <div className="space-y-4">
-      {/* Format selector */}
+      {/* Format selector — all 4 formats now available */}
       <div className="rounded-2xl border border-slate-200 bg-white px-5 py-4">
         <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">
           Kies je LVF-formaat
@@ -504,26 +499,15 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {LVF_FORMATS.map((format) => {
             const isActive = lvf.format === format.id;
-            const isAvailable = format.available;
             return (
               <button
                 key={format.id}
                 type="button"
-                disabled={!isAvailable}
-                onClick={() => {
-                  if (isAvailable && !isActive) {
-                    updateLvf((l) => {
-                      l.format = format.id;
-                      l.formatLabel = `${format.label} (jaar ${format.year})`;
-                    });
-                  }
-                }}
+                onClick={() => handleFormatChange(format.id)}
                 className={`rounded-xl border p-3 text-left transition ${
                   isActive
                     ? 'border-slate-900 bg-slate-900 text-white'
-                    : isAvailable
-                      ? 'border-slate-200 bg-white text-slate-700 hover:border-slate-400'
-                      : 'cursor-not-allowed border-slate-100 bg-slate-50 text-slate-300'
+                    : 'border-slate-200 bg-white text-slate-700 hover:border-slate-400'
                 }`}
                 title={format.description}
               >
@@ -531,8 +515,8 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
                   <span className="text-xs font-bold">{format.label}</span>
                   {isActive && <Check size={14} className="shrink-0" />}
                 </div>
-                <p className={`mt-1 text-[10px] ${isActive ? 'text-white/60' : isAvailable ? 'text-slate-400' : 'text-slate-300'}`}>
-                  Jaar {format.year} {isAvailable ? '' : '· binnenkort'}
+                <p className={`mt-1 text-[10px] ${isActive ? 'text-white/60' : 'text-slate-400'}`}>
+                  Jaar {format.year}
                 </p>
               </button>
             );
@@ -576,41 +560,19 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Naam student">
-            <TextInput
-              value={lvf.meta.studentName}
-              onChange={(v) => updateMeta('studentName', v)}
-              placeholder="Je naam"
-            />
+            <TextInput value={lvf.meta.studentName} onChange={(v) => updateMeta('studentName', v)} placeholder="Je naam" />
           </Field>
           <Field label="LVF voor klas">
-            <TextInput
-              value={lvf.meta.classLabel}
-              onChange={(v) => updateMeta('classLabel', v)}
-              placeholder="Bijvoorbeeld: 2 vwo"
-            />
+            <TextInput value={lvf.meta.classLabel} onChange={(v) => updateMeta('classLabel', v)} placeholder="Bijvoorbeeld: 2 vwo" />
           </Field>
           <Field label="Datum les">
-            <TextInput
-              type="date"
-              value={lvf.meta.lessonDate}
-              onChange={(v) => updateMeta('lessonDate', v)}
-            />
+            <TextInput type="date" value={lvf.meta.lessonDate} onChange={(v) => updateMeta('lessonDate', v)} />
           </Field>
           <Field label="Verschijningsvorm">
-            <Select
-              value={lvf.meta.verschijningsvorm}
-              onChange={(v) => updateMeta('verschijningsvorm', v)}
-              options={VERSCHIJNINGSVORMEN}
-              placeholder="Kies een VV"
-            />
+            <Select value={lvf.meta.verschijningsvorm} onChange={(v) => updateMeta('verschijningsvorm', v)} options={VERSCHIJNINGSVORMEN} placeholder="Kies een VV" />
           </Field>
           <Field label="Didactische rol">
-            <Select
-              value={lvf.meta.didactischeRol}
-              onChange={(v) => updateMeta('didactischeRol', v)}
-              options={DIDACTISCHE_ROLLEN}
-              placeholder="Kies een rol"
-            />
+            <Select value={lvf.meta.didactischeRol} onChange={(v) => updateMeta('didactischeRol', v)} options={DIDACTISCHE_ROLLEN} placeholder="Kies een rol" />
           </Field>
         </div>
       </Section>
@@ -618,7 +580,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
       {/* Section: Leerlijn en beweegdoel */}
       <Section
         title="Leerlijn en beweegdoel"
-        subtitle="Onderwijstype, leerlijn, gedifferentieerde beweegdoelen"
+        subtitle="Onderwijstype, leerlijn, beweegdoelen"
         isOpen={openSections.leerlijn}
         onToggle={() => toggleSection('leerlijn')}
         isComplete={sectionComplete('leerlijn')}
@@ -650,42 +612,98 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
             </Field>
           )}
 
-          <Field label="Doelstelling doeldomein">
-            <Select
-              value={lvf.leerlijnEnBeweegdoel.doelstellingDoeldomein}
-              onChange={(v) => updateLvf((l) => { l.leerlijnEnBeweegdoel.doelstellingDoeldomein = v; })}
-              options={DOELDOMEINEN}
-            />
-          </Field>
+          {config.hasDoeldomein && (
+            <Field label="Doelstelling doeldomein">
+              <Select
+                value={lvf.leerlijnEnBeweegdoel.doelstellingDoeldomein}
+                onChange={(v) => updateLvf((l) => { l.leerlijnEnBeweegdoel.doelstellingDoeldomein = v; })}
+                options={DOELDOMEINEN}
+              />
+            </Field>
+          )}
 
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-            <p className="mb-3 text-xs font-bold text-slate-700">Beweegdoel (gedifferentieerd)</p>
-            <div className="space-y-3">
-              <Field label="Onder gemiddelde beweger">
-                <TextArea
-                  value={lvf.leerlijnEnBeweegdoel.beweegdoel.onderGemiddelde}
-                  onChange={(v) => updateLvf((l) => { l.leerlijnEnBeweegdoel.beweegdoel.onderGemiddelde = v; })}
-                  rows={2}
-                />
-              </Field>
-              <Field label="Gemiddelde beweger">
-                <TextArea
-                  value={lvf.leerlijnEnBeweegdoel.beweegdoel.gemiddelde}
-                  onChange={(v) => updateLvf((l) => { l.leerlijnEnBeweegdoel.beweegdoel.gemiddelde = v; })}
-                  rows={2}
-                />
-              </Field>
-              <Field label="Boven gemiddelde beweger">
-                <TextArea
-                  value={lvf.leerlijnEnBeweegdoel.beweegdoel.bovenGemiddelde}
-                  onChange={(v) => updateLvf((l) => { l.leerlijnEnBeweegdoel.beweegdoel.bovenGemiddelde = v; })}
-                  rows={2}
-                />
-              </Field>
+          {/* Beweegdoel — differentiated or single based on format */}
+          {config.beweegdoelDifferentiated ? (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <p className="mb-3 text-xs font-bold text-slate-700">Beweegdoel (gedifferentieerd)</p>
+              <div className="space-y-3">
+                <Field label="Onder gemiddelde beweger">
+                  <TextArea
+                    value={lvf.leerlijnEnBeweegdoel.beweegdoel?.onderGemiddelde}
+                    onChange={(v) => updateLvf((l) => { l.leerlijnEnBeweegdoel.beweegdoel.onderGemiddelde = v; })}
+                    rows={2}
+                  />
+                </Field>
+                <Field label="Gemiddelde beweger">
+                  <TextArea
+                    value={lvf.leerlijnEnBeweegdoel.beweegdoel?.gemiddelde}
+                    onChange={(v) => updateLvf((l) => { l.leerlijnEnBeweegdoel.beweegdoel.gemiddelde = v; })}
+                    rows={2}
+                  />
+                </Field>
+                <Field label="Boven gemiddelde beweger">
+                  <TextArea
+                    value={lvf.leerlijnEnBeweegdoel.beweegdoel?.bovenGemiddelde}
+                    onChange={(v) => updateLvf((l) => { l.leerlijnEnBeweegdoel.beweegdoel.bovenGemiddelde = v; })}
+                    rows={2}
+                  />
+                </Field>
+              </div>
             </div>
-          </div>
+          ) : (
+            <Field label="Beweegdoel">
+              <TextArea
+                value={lvf.leerlijnEnBeweegdoel.beweegdoel}
+                onChange={(v) => updateLvf((l) => { l.leerlijnEnBeweegdoel.beweegdoel = v; })}
+                placeholder="Wat is het beweegdoel van deze les?"
+                rows={3}
+              />
+            </Field>
+          )}
         </div>
       </Section>
+
+      {/* Section: Verantwoording keuzes (N4 only) */}
+      {config.hasVerantwoording && lvf.verantwoording && (
+        <Section
+          title="Verantwoording keuzes"
+          subtitle="Schrijf per les 1 verantwoording"
+          isOpen={openSections.verantwoording}
+          onToggle={() => toggleSection('verantwoording')}
+          isComplete={sectionComplete('verantwoording')}
+        >
+          <div className="space-y-4">
+            <Field label="Verantwoording doelen">
+              <TextArea
+                value={lvf.verantwoording.doelen}
+                onChange={(v) => updateLvf((l) => { l.verantwoording.doelen = v; })}
+                rows={3}
+              />
+            </Field>
+            <Field label="Verantwoording verschijningsvorm">
+              <TextArea
+                value={lvf.verantwoording.verschijningsvorm}
+                onChange={(v) => updateLvf((l) => { l.verantwoording.verschijningsvorm = v; })}
+                rows={3}
+              />
+            </Field>
+            <Field label="Verantwoording handelen tijdens de les (pedagogisch/vakdidactisch/vakinhoudelijk)">
+              <TextArea
+                value={lvf.verantwoording.handelen}
+                onChange={(v) => updateLvf((l) => { l.verantwoording.handelen = v; })}
+                rows={3}
+              />
+            </Field>
+            <Field label="Verantwoording keuzes t.a.v. opbouw/samenhang lesonderdelen">
+              <TextArea
+                value={lvf.verantwoording.opbouw}
+                onChange={(v) => updateLvf((l) => { l.verantwoording.opbouw = v; })}
+                rows={3}
+              />
+            </Field>
+          </div>
+        </Section>
+      )}
 
       {/* Section: Inleiding */}
       <Section
@@ -697,9 +715,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
       >
         <div className="space-y-6">
           <div>
-            <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-              Organisatie — plattegrond inleiding
-            </h4>
+            <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">Organisatie — plattegrond inleiding</h4>
             <PhasePlattegrondEditor
               lesson={lesson}
               sectionKey="inleiding"
@@ -709,21 +725,15 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
               venueDimensions={venueDimensions}
             />
           </div>
-
           <div>
-            <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-              Activiteit en methodiek — Wat doet de leerling?
-            </h4>
+            <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">Activiteit en methodiek — Wat doet de leerling?</h4>
             <ActiviteitEditor
               value={lvf.inleiding.activiteitMethodiek}
               onChange={(v) => updateLvf((l) => { l.inleiding.activiteitMethodiek = v; })}
             />
           </div>
-
           <div>
-            <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-              Didactiek — Wat doet de docent?
-            </h4>
+            <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">Didactiek — Wat doet de docent?</h4>
             <DidactiekEditor
               value={lvf.inleiding.didactiek}
               onChange={(v) => updateLvf((l) => { l.inleiding.didactiek = v; })}
@@ -732,19 +742,17 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
         </div>
       </Section>
 
-      {/* Section: Kern */}
+      {/* Section: Kern — renders differently based on kernType */}
       <Section
         title="Kern"
-        subtitle="Eigen plattegrond, instructiekern met arrangementen, belevingskernen"
+        subtitle={config.kernType === 'simple' ? 'Eigen plattegrond, arrangementen' : 'Eigen plattegrond, instructiekern en belevingskernen'}
         isOpen={openSections.kern}
         onToggle={() => toggleSection('kern')}
         isComplete={sectionComplete('kern')}
       >
         <div className="space-y-6">
           <div>
-            <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-              Organisatie — plattegrond kern
-            </h4>
+            <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">Organisatie — plattegrond kern</h4>
             <PhasePlattegrondEditor
               lesson={lesson}
               sectionKey="kern"
@@ -755,11 +763,11 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
             />
           </div>
 
-          {/* Instructiekern with dynamic arrangementen */}
+          {/* Arrangementen — works for both simple and split kern */}
           <div>
             <div className="mb-3 flex items-center justify-between">
               <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                Instructiekern
+                {config.kernType === 'simple' ? 'Activiteit en methodiek' : 'Instructiekern'}
               </h4>
               <button
                 type="button"
@@ -771,11 +779,11 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
               </button>
             </div>
             <div className="space-y-4">
-              {lvf.kern.instructiekern.arrangementen.map((arr, idx) => (
+              {kernArrangementen.map((arr, idx) => (
                 <div key={arr.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                   <div className="mb-3 flex items-center justify-between">
                     <p className="text-xs font-bold text-slate-700">{arr.label}</p>
-                    {lvf.kern.instructiekern.arrangementen.length > 1 && (
+                    {kernArrangementen.length > 1 && (
                       <button
                         type="button"
                         onClick={() => updateLvf((l) => removeArrangement(l.kern, arr.id))}
@@ -789,27 +797,36 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
                   <ActiviteitEditor
                     value={arr}
                     onChange={(v) => updateLvf((l) => {
-                      Object.assign(l.kern.instructiekern.arrangementen[idx], v);
+                      const arrs = getKernArrangementen(l.kern);
+                      if (arrs[idx]) Object.assign(arrs[idx], v);
                     })}
                   />
                 </div>
               ))}
             </div>
+
+            {/* Didactiek for kern */}
             <div className="mt-4">
-              <p className="mb-2 text-xs font-bold text-slate-700">Didactiek instructiekern</p>
+              <p className="mb-2 text-xs font-bold text-slate-700">
+                {config.kernType === 'simple' ? 'Didactiek' : 'Didactiek instructiekern'}
+              </p>
               <DidactiekEditor
-                value={lvf.kern.instructiekern.didactiek}
-                onChange={(v) => updateLvf((l) => { l.kern.instructiekern.didactiek = v; })}
+                value={config.kernType === 'simple' ? lvf.kern.didactiek : lvf.kern.instructiekern.didactiek}
+                onChange={(v) => updateLvf((l) => {
+                  if (config.kernType === 'simple') {
+                    l.kern.didactiek = v;
+                  } else {
+                    l.kern.instructiekern.didactiek = v;
+                  }
+                })}
               />
             </div>
           </div>
 
-          {/* Belevingskernen */}
-          {lvf.kern.belevingskernen.map((bev, idx) => (
+          {/* Belevingskernen — only for split kern type (N2/N3/N4) */}
+          {config.kernType === 'split' && lvf.kern.belevingskernen?.map((bev, idx) => (
             <div key={bev.id}>
-              <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-                {bev.label}
-              </h4>
+              <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">{bev.label}</h4>
               <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
                 <ActiviteitEditor
                   value={bev.activiteitMethodiek}
@@ -842,9 +859,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
       >
         <div className="space-y-6">
           <div>
-            <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-              Organisatie — plattegrond afsluiting
-            </h4>
+            <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">Organisatie — plattegrond afsluiting</h4>
             <PhasePlattegrondEditor
               lesson={lesson}
               sectionKey="afsluiting"
@@ -854,21 +869,15 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
               venueDimensions={venueDimensions}
             />
           </div>
-
           <div>
-            <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-              Activiteit en methodiek — Wat doet de leerling?
-            </h4>
+            <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">Activiteit en methodiek — Wat doet de leerling?</h4>
             <ActiviteitEditor
               value={lvf.afsluiting.activiteitMethodiek}
               onChange={(v) => updateLvf((l) => { l.afsluiting.activiteitMethodiek = v; })}
             />
           </div>
-
           <div>
-            <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-              Didactiek — Wat doet de docent?
-            </h4>
+            <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">Didactiek — Wat doet de docent?</h4>
             <DidactiekEditor
               value={lvf.afsluiting.didactiek}
               onChange={(v) => updateLvf((l) => { l.afsluiting.didactiek = v; })}
@@ -877,26 +886,26 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
         </div>
       </Section>
 
-      {/* Section: Persoonlijk doel — SVS based */}
+      {/* Section: Persoonlijk doel — SVS based, format-specific criteria */}
       <Section
         title="Persoonlijk doel"
-        subtitle="Kies een beroepsbekwaamheid en criterion uit het SVS"
+        subtitle={`Kies een beroepsbekwaamheid uit het ${config.svsLabel}`}
         isOpen={openSections.persoonlijk}
         onToggle={() => toggleSection('persoonlijk')}
         isComplete={sectionComplete('persoonlijk')}
       >
         <div className="space-y-4">
-          <Field label="Beroepsbekwaamheid (SVS Hoofdfase-2)">
+          <Field label={`Beroepsbekwaamheid (${config.svsLabel})`}>
             <select
               value={lvf.persoonlijkDoel.beroepsbekwaamheidId}
               onChange={(e) => updateLvf((l) => {
                 l.persoonlijkDoel.beroepsbekwaamheidId = e.target.value;
-                l.persoonlijkDoel.criterion = ''; // Reset criterion when changing competency
+                l.persoonlijkDoel.criterion = '';
               })}
               className="w-full rounded-lg border-slate-200 text-sm shadow-sm focus:border-blue-400 focus:ring-blue-400"
             >
               <option value="">Kies een beroepsbekwaamheid...</option>
-              {SVS_HOOFDFASE_2.map((b) => (
+              {svsCriteria.map((b) => (
                 <option key={b.id} value={b.id}>{b.naam}</option>
               ))}
             </select>
@@ -904,12 +913,8 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
 
           {selectedBeroepsbekwaamheid && (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-              <p className="mb-1 text-xs font-bold text-slate-700">
-                {selectedBeroepsbekwaamheid.naam}
-              </p>
-              <p className="mb-3 text-[10px] text-slate-400">
-                {selectedBeroepsbekwaamheid.dimensie}
-              </p>
+              <p className="mb-1 text-xs font-bold text-slate-700">{selectedBeroepsbekwaamheid.naam}</p>
+              <p className="mb-3 text-[10px] text-slate-400">{selectedBeroepsbekwaamheid.dimensie}</p>
               <Field label="Criterion">
                 <select
                   value={lvf.persoonlijkDoel.criterion}

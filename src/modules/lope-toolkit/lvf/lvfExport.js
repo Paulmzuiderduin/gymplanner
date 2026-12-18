@@ -1,17 +1,18 @@
 import jsPDF from 'jspdf';
 import { renderPlattegrondToPng } from '../plattegrond/svgExport';
-import { getSectionPlacements, SVS_HOOFDFASE_2, STROM_LETTERS } from './lvfDataModel';
+import {
+  getSectionPlacements,
+  getFormatConfig,
+  getSvsCriteria,
+  getKernArrangementen,
+  STROM_LETTERS,
+} from './lvfDataModel';
 import { venueLookup, VENUE_TEMPLATES } from '../plattegrond/venueLines';
 import { inventoryLookup } from '../inventory';
 
 /**
- * LVF PDF export — generates a professional PDF using jsPDF native APIs.
- *
- * Updated for the corrected data model:
- * - No kenmerken (removed per user feedback)
- * - SVS-based persoonlijk doel
- * - Phase-specific placements for overzichtstekeningen
- * - Corrected STROM letters
+ * LVF PDF export — supports all 4 HAN ALO format variants.
+ * Renders conditionally based on format config.
  */
 
 const PAGE_WIDTH = 210;
@@ -27,10 +28,6 @@ const FONT_SIZE_SMALL = 8;
 const LINE_HEIGHT = 1.4;
 
 const cleanText = (v) => (v === null || v === undefined ? '' : String(v).trim());
-
-// ---------------------------------------------------------------------------
-// PDF helper class
-// ---------------------------------------------------------------------------
 
 class PdfLayout {
   constructor(pdf) {
@@ -105,9 +102,8 @@ class PdfLayout {
 
     const lines = this.pdf.splitTextToSize(clean, maxWidth);
     const lineHeightMm = size * 0.35 * LINE_HEIGHT;
-    const totalHeight = lines.length * lineHeightMm;
 
-    this.ensureSpace(totalHeight + 2);
+    this.ensureSpace(lines.length * lineHeightMm + 2);
 
     lines.forEach((line) => {
       this.pdf.text(line, MARGIN + indent, this.y);
@@ -186,22 +182,39 @@ const buildMetaSection = (layout, lvf) => {
   layout.addSpacer(4);
 };
 
-const buildLeerlijnSection = (layout, lvf) => {
+const buildLeerlijnSection = (layout, lvf, config) => {
   const l = lvf.leerlijnEnBeweegdoel;
   layout.addHeading('Leerlijn en beweegdoel');
   layout.addKeyValue('Onderwijstype', l.onderwijsType);
   layout.addKeyValue('Leerlijn', l.leerlijnVO || l.leerlijnPO);
-  layout.addKeyValue('Doeldomein', l.doelstellingDoeldomein);
+
+  if (config.hasDoeldomein) {
+    layout.addKeyValue('Doeldomein', l.doelstellingDoeldomein);
+  }
   layout.addSpacer(2);
 
-  layout.addText('Beweegdoel (gedifferentieerd):', { bold: true, size: FONT_SIZE_BODY });
-  layout.addSpacer(1);
-  layout.addText('Onder gemiddelde beweger:', { bold: true, size: FONT_SIZE_SMALL, color: [100, 116, 139], indent: 4 });
-  layout.addText(l.beweegdoel.onderGemiddelde || '—', { size: FONT_SIZE_SMALL, indent: 8 });
-  layout.addText('Gemiddelde beweger:', { bold: true, size: FONT_SIZE_SMALL, color: [100, 116, 139], indent: 4 });
-  layout.addText(l.beweegdoel.gemiddelde || '—', { size: FONT_SIZE_SMALL, indent: 8 });
-  layout.addText('Boven gemiddelde beweger:', { bold: true, size: FONT_SIZE_SMALL, color: [100, 116, 139], indent: 4 });
-  layout.addText(l.beweegdoel.bovenGemiddelde || '—', { size: FONT_SIZE_SMALL, indent: 8 });
+  if (config.beweegdoelDifferentiated) {
+    layout.addText('Beweegdoel (gedifferentieerd):', { bold: true, size: FONT_SIZE_BODY });
+    layout.addSpacer(1);
+    layout.addText('Onder gemiddelde beweger:', { bold: true, size: FONT_SIZE_SMALL, color: [100, 116, 139], indent: 4 });
+    layout.addText(l.beweegdoel?.onderGemiddelde || '—', { size: FONT_SIZE_SMALL, indent: 8 });
+    layout.addText('Gemiddelde beweger:', { bold: true, size: FONT_SIZE_SMALL, color: [100, 116, 139], indent: 4 });
+    layout.addText(l.beweegdoel?.gemiddelde || '—', { size: FONT_SIZE_SMALL, indent: 8 });
+    layout.addText('Boven gemiddelde beweger:', { bold: true, size: FONT_SIZE_SMALL, color: [100, 116, 139], indent: 4 });
+    layout.addText(l.beweegdoel?.bovenGemiddelde || '—', { size: FONT_SIZE_SMALL, indent: 8 });
+  } else {
+    layout.addKeyValue('Beweegdoel', l.beweegdoel);
+  }
+  layout.addSpacer(4);
+};
+
+const buildVerantwoordingSection = (layout, lvf) => {
+  if (!lvf.verantwoording) return;
+  layout.addHeading('Verantwoording keuzes');
+  layout.addKeyValue('Verantwoording doelen', lvf.verantwoording.doelen);
+  layout.addKeyValue('Verantwoording verschijningsvorm', lvf.verantwoording.verschijningsvorm);
+  layout.addKeyValue('Verantwoording handeln tijdens de les', lvf.verantwoording.handelen);
+  layout.addKeyValue('Verantwoording opbouw/samenhang', lvf.verantwoording.opbouw);
   layout.addSpacer(4);
 };
 
@@ -238,16 +251,7 @@ const buildActiviteitSection = (layout, activiteit) => {
   layout.addKeyValue('(Spel)regels', activiteit.spelregels);
 };
 
-// ---------------------------------------------------------------------------
-// Overzichtstekening renderer
-// ---------------------------------------------------------------------------
-
-const buildOverzichtstekening = async (layout, {
-  lesson,
-  sectionKey,
-  venue,
-  venueDimensions,
-}) => {
+const buildOverzichtstekening = async (layout, { lesson, sectionKey, venue, venueDimensions }) => {
   const placements = getSectionPlacements(lesson, sectionKey);
 
   if (placements.length === 0) {
@@ -280,7 +284,7 @@ const buildOverzichtstekening = async (layout, {
     });
   }
 
-  // Legenda + Materialen side by side
+  // Legenda + Materialen
   const usedItems = new Map();
   const aggregated = new Map();
 
@@ -337,10 +341,6 @@ const buildOverzichtstekening = async (layout, {
   );
 };
 
-// ---------------------------------------------------------------------------
-// Phase section builder
-// ---------------------------------------------------------------------------
-
 const buildPhaseSection = async (layout, { title, phase, lesson, sectionKey, venue, venueDimensions }) => {
   layout.addHeading(title);
 
@@ -360,38 +360,51 @@ const buildPhaseSection = async (layout, { title, phase, lesson, sectionKey, ven
   layout.addSpacer(4);
 };
 
-// ---------------------------------------------------------------------------
-// Kern section builder
-// ---------------------------------------------------------------------------
-
-const buildKernSection = async (layout, { kern, lesson, venue, venueDimensions }) => {
+const buildKernSection = async (layout, { kern, lesson, venue, venueDimensions, config }) => {
   layout.addHeading('Kern');
 
-  layout.addHeading('Organisatie (alle kernen)', 3);
+  layout.addHeading('Organisatie', 3);
   await buildOverzichtstekening(layout, { lesson, sectionKey: 'kern', venue, venueDimensions });
   layout.addSpacer(3);
 
-  layout.addHeading('Instructiekern', 3);
-  (kern.instructiekern.arrangementen || []).forEach((arr) => {
-    layout.ensureSpace(20);
-    layout.addText(arr.label, { bold: true, size: FONT_SIZE_BODY, color: [30, 41, 59] });
-    layout.addSpacer(1);
-    buildActiviteitSection(layout, arr);
-    layout.addSpacer(2);
-  });
+  const arrangementen = getKernArrangementen(kern);
 
-  layout.addText('Didactiek instructiekern:', { bold: true, size: FONT_SIZE_SMALL, color: [100, 116, 139] });
-  buildDidactiekSection(layout, kern.instructiekern.didactiek || {});
-  layout.addSpacer(4);
-
-  (kern.belevingskernen || []).forEach((bev) => {
-    layout.addHeading(bev.label, 3);
-    buildActiviteitSection(layout, bev.activiteitMethodiek || {});
-    layout.addSpacer(2);
+  if (config.kernType === 'simple') {
+    // N1: simple kern
+    layout.addHeading('Activiteit en methodiek', 3);
+    arrangementen.forEach((arr) => {
+      layout.ensureSpace(20);
+      layout.addText(arr.label, { bold: true, size: FONT_SIZE_BODY, color: [30, 41, 59] });
+      layout.addSpacer(1);
+      buildActiviteitSection(layout, arr);
+      layout.addSpacer(2);
+    });
     layout.addText('Didactiek:', { bold: true, size: FONT_SIZE_SMALL, color: [100, 116, 139] });
-    buildDidactiekSection(layout, bev.didactiek || {});
+    buildDidactiekSection(layout, kern.didactiek || {});
+  } else {
+    // N2/N3/N4: split kern
+    layout.addHeading('Instructiekern', 3);
+    arrangementen.forEach((arr) => {
+      layout.ensureSpace(20);
+      layout.addText(arr.label, { bold: true, size: FONT_SIZE_BODY, color: [30, 41, 59] });
+      layout.addSpacer(1);
+      buildActiviteitSection(layout, arr);
+      layout.addSpacer(2);
+    });
+
+    layout.addText('Didactiek instructiekern:', { bold: true, size: FONT_SIZE_SMALL, color: [100, 116, 139] });
+    buildDidactiekSection(layout, kern.instructiekern?.didactiek || {});
     layout.addSpacer(4);
-  });
+
+    (kern.belevingskernen || []).forEach((bev) => {
+      layout.addHeading(bev.label, 3);
+      buildActiviteitSection(layout, bev.activiteitMethodiek || {});
+      layout.addSpacer(2);
+      layout.addText('Didactiek:', { bold: true, size: FONT_SIZE_SMALL, color: [100, 116, 139] });
+      buildDidactiekSection(layout, bev.didactiek || {});
+      layout.addSpacer(4);
+    });
+  }
 };
 
 // ---------------------------------------------------------------------------
@@ -402,19 +415,25 @@ export const exportLvfAsPdf = async ({ lesson, lvf }) => {
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const layout = new PdfLayout(pdf);
 
+  const config = getFormatConfig(lvf.format);
+  const svsCriteria = getSvsCriteria(lvf.format);
   const venue = venueLookup[lesson.venueTemplateId] || VENUE_TEMPLATES[0];
   const venueDimensions = lesson.venueDimensions || venue.defaultDimensions;
 
   // --- Header ---
   layout.addTitle('Lesvoorbereidingsformulier');
-  layout.addSubtitle(lvf.formatLabel || 'LVF Hoofdfase 2 — N3 (jaar 3)');
+  layout.addSubtitle(lvf.formatLabel || config.label);
   layout.addText(lesson.title, { bold: true, size: FONT_SIZE_H3, color: [30, 41, 59] });
   layout.addDivider();
   layout.addSpacer(2);
 
   // --- Sections ---
   buildMetaSection(layout, lvf);
-  buildLeerlijnSection(layout, lvf);
+  buildLeerlijnSection(layout, lvf, config);
+
+  if (config.hasVerantwoording) {
+    buildVerantwoordingSection(layout, lvf);
+  }
 
   await buildPhaseSection(layout, {
     title: 'Inleiding',
@@ -430,6 +449,7 @@ export const exportLvfAsPdf = async ({ lesson, lvf }) => {
     lesson,
     venue,
     venueDimensions,
+    config,
   });
 
   await buildPhaseSection(layout, {
@@ -441,9 +461,9 @@ export const exportLvfAsPdf = async ({ lesson, lvf }) => {
     venueDimensions,
   });
 
-  // --- Persoonlijk doel (SVS-based) ---
+  // --- Persoonlijk doel ---
   layout.addHeading('Persoonlijk doel');
-  const beroepsbekwaamheid = SVS_HOOFDFASE_2.find(
+  const beroepsbekwaamheid = svsCriteria.find(
     (b) => b.id === lvf.persoonlijkDoel.beroepsbekwaamheidId
   );
   if (beroepsbekwaamheid) {
@@ -467,7 +487,7 @@ export const exportLvfAsPdf = async ({ lesson, lvf }) => {
     bronnen.forEach((b) => layout.addBullet(b));
   }
 
-  // --- Footer on each page ---
+  // --- Footer ---
   const totalPages = pdf.internal.getNumberOfPages();
   for (let i = 1; i <= totalPages; i++) {
     pdf.setPage(i);
@@ -487,10 +507,6 @@ export const exportLvfAsPdf = async ({ lesson, lvf }) => {
   const date = lvf.meta.lessonDate || 'concept';
   pdf.save(`LVF-${safeName}-${date}.pdf`);
 };
-
-// ---------------------------------------------------------------------------
-// Standalone overzichtstekening PNG export
-// ---------------------------------------------------------------------------
 
 export const exportOverzichtstekeningAsPng = async ({
   lesson,

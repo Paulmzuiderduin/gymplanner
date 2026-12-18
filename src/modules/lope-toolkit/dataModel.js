@@ -10,22 +10,26 @@ const generateId = () => {
   return Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
 };
 
-export const createLesson = (overrides = {}) => ({
-  id: `lesson_${generateId()}`,
-  title: 'Nieuwe les',
-  date: new Date().toISOString().slice(0, 10),
-  classLabel: '2 vwo',
-  activity: 'basketbal',
-  notes: '',
-  venueTemplateId: 'gymzaal-standard',
-  venueDimensions: null,
-  // General planner placements (used as starting point for phase plattegronden)
-  layoutPlacements: [],
-  lvf: createLvf(),
-  createdAt: new Date().toISOString(),
-  updatedAt: new Date().toISOString(),
-  ...overrides
-});
+export const createLesson = (overrides = {}) => {
+  const formatId = overrides.lvfFormat || 'hoofdfase-2-n3';
+  return {
+    id: `lesson_${generateId()}`,
+    title: 'Nieuwe les',
+    date: new Date().toISOString().slice(0, 10),
+    classLabel: '2 vwo',
+    activity: 'basketbal',
+    notes: '',
+    venueTemplateId: 'gymzaal-standard',
+    venueDimensions: null,
+    layoutPlacements: [],
+    lvf: createLvf(formatId),
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    ...overrides,
+    // Remove the helper field before storing
+    lvfFormat: undefined,
+  };
+};
 
 export const createEmptyData = () => ({
   version: 5,
@@ -43,7 +47,9 @@ const normalizePlacements = (placements, venueDimensions) => {
 const normalizeLesson = (lesson) => {
   const venue = venueLookup[lesson.venueTemplateId] || venueLookup['gymzaal-standard'];
   const venueDimensions = getVenueDimensions(lesson, venue);
-  const lvf = lesson.lvf ? { ...createLvf(), ...lesson.lvf } : createLvf();
+  // Use the stored format when creating the base LVF structure
+  const formatId = lesson.lvf?.format || 'hoofdfase-2-n3';
+  const lvf = lesson.lvf ? { ...createLvf(formatId), ...lesson.lvf } : createLvf(formatId);
 
   // Normalize phase placements
   ['inleiding', 'kern', 'afsluiting'].forEach((phase) => {
