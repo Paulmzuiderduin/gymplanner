@@ -30,8 +30,9 @@ const LINE_HEIGHT = 1.4;
 const cleanText = (v) => (v === null || v === undefined ? '' : String(v).trim());
 
 class PdfLayout {
-  constructor(pdf) {
+  constructor(pdf, config = null) {
     this.pdf = pdf;
+    this.config = config;
     this.y = MARGIN;
     this.pageNumber = 1;
   }
@@ -79,6 +80,29 @@ class PdfLayout {
       this.y += 3;
     }
     this.y += size * 0.4;
+  }
+
+  // Sectiekop met gekleurde achtergrondbalk (huisstijlkleur van het LVF-formaat)
+  addSectionHeader(text) {
+    this.ensureSpace(12);
+    this.y += 5;
+
+    const accent = this.config?.accentColorRgb || [30, 41, 59];
+    const textColor = this.config?.accentTextRgb || [255, 255, 255];
+    const barHeight = 8;
+    const barWidth = CONTENT_WIDTH;
+
+    // Gekleurde achtergrondbalk
+    this.pdf.setFillColor(accent[0], accent[1], accent[2]);
+    this.pdf.rect(MARGIN, this.y - 5.5, barWidth, barHeight, 'F');
+
+    // Tekst op de balk
+    this.pdf.setFont('helvetica', 'bold');
+    this.pdf.setFontSize(FONT_SIZE_H3);
+    this.pdf.setTextColor(textColor[0], textColor[1], textColor[2]);
+    this.pdf.text(text, MARGIN + 3, this.y);
+
+    this.y += barHeight - 3;
   }
 
   addText(text, options = {}) {
@@ -173,7 +197,7 @@ class PdfLayout {
 // ---------------------------------------------------------------------------
 
 const buildMetaSection = (layout, lvf) => {
-  layout.addHeading('Algemene gegevens');
+  layout.addSectionHeader('Algemene gegevens');
   layout.addKeyValue('Naam student', lvf.meta.studentName);
   layout.addKeyValue('Klas', lvf.meta.classLabel);
   layout.addKeyValue('Datum les', lvf.meta.lessonDate);
@@ -184,7 +208,7 @@ const buildMetaSection = (layout, lvf) => {
 
 const buildLeerlijnSection = (layout, lvf, config) => {
   const l = lvf.leerlijnEnBeweegdoel;
-  layout.addHeading('Leerlijn en beweegdoel');
+  layout.addSectionHeader('Leerlijn en beweegdoel');
   layout.addKeyValue('Onderwijstype', l.onderwijsType);
   layout.addKeyValue('Leerlijn', l.leerlijnVO || l.leerlijnPO);
 
@@ -210,7 +234,7 @@ const buildLeerlijnSection = (layout, lvf, config) => {
 
 const buildVerantwoordingSection = (layout, lvf) => {
   if (!lvf.verantwoording) return;
-  layout.addHeading('Verantwoording keuzes');
+  layout.addSectionHeader('Verantwoording keuzes');
   layout.addKeyValue('Verantwoording doelen', lvf.verantwoording.doelen);
   layout.addKeyValue('Verantwoording verschijningsvorm', lvf.verantwoording.verschijningsvorm);
   layout.addKeyValue('Verantwoording handeln tijdens de les', lvf.verantwoording.handelen);
@@ -343,7 +367,7 @@ const buildOverzichtstekening = async (layout, { lesson, sectionKey, venue, venu
 };
 
 const buildPhaseSection = async (layout, { title, phase, lesson, sectionKey, venue, venueDimensions }) => {
-  layout.addHeading(title);
+  layout.addSectionHeader(title);
 
   layout.addHeading('Organisatie', 3);
   await buildOverzichtstekening(layout, { lesson, sectionKey, venue, venueDimensions });
@@ -362,7 +386,7 @@ const buildPhaseSection = async (layout, { title, phase, lesson, sectionKey, ven
 };
 
 const buildKernSection = async (layout, { kern, lesson, venue, venueDimensions, config }) => {
-  layout.addHeading('Kern');
+  layout.addSectionHeader('Kern');
 
   layout.addHeading('Organisatie', 3);
   await buildOverzichtstekening(layout, { lesson, sectionKey: 'kern', venue, venueDimensions });
@@ -414,9 +438,9 @@ const buildKernSection = async (layout, { kern, lesson, venue, venueDimensions, 
 
 export const exportLvfAsPdf = async ({ lesson, lvf }) => {
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-  const layout = new PdfLayout(pdf);
-
   const config = getFormatConfig(lvf.format);
+  const layout = new PdfLayout(pdf, config);
+
   const svsCriteria = getSvsCriteria(lvf.format);
   const venue = venueLookup[lesson.venueTemplateId] || VENUE_TEMPLATES[0];
   const venueDimensions = lesson.venueDimensions || venue.defaultDimensions;
@@ -463,7 +487,7 @@ export const exportLvfAsPdf = async ({ lesson, lvf }) => {
   });
 
   // --- Persoonlijk doel ---
-  layout.addHeading('Persoonlijk doel');
+  layout.addSectionHeader('Persoonlijk doel');
   const beroepsbekwaamheid = svsCriteria.find(
     (b) => b.id === lvf.persoonlijkDoel.beroepsbekwaamheidId
   );
@@ -476,7 +500,7 @@ export const exportLvfAsPdf = async ({ lesson, lvf }) => {
   layout.addSpacer(4);
 
   // --- Feedback en reflectie ---
-  layout.addHeading('Feedback en reflectie');
+  layout.addSectionHeader('Feedback en reflectie');
   layout.addKeyValue('Feedback werkplekbegeleider', lvf.feedback.feedbackText);
   layout.addKeyValue('Reflectiemodel', lvf.weekreflectie.reflectiemodel);
   layout.addKeyValue('Weekreflectie', lvf.weekreflectie.reflectieText);

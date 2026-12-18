@@ -433,19 +433,21 @@ export const LVF_FORMAT_CONFIGS = {
     year: 1,
     description: 'Lesvoorbereidingsformulier voor het eerste jaar (propedeuse).',
     // Structural flags
-    beweegdoelDifferentiated: false, // Single beweegdoel, not onder/gemiddeld/boven
-    kernType: 'simple', // Just 3 arrangementen, no instructiekern/belevingskern split
+    beweegdoelDifferentiated: false,
+    kernType: 'simple',
     hasDoeldomein: false,
     hasVerantwoording: false,
     // SVS
     svsCriteria: SVS_PROPEDEUSE,
     svsLabel: 'SVS Propedeuse (N1)',
-    // Persoonlijk doel: N1 has "Omgang met leerlingen" pre-filled
     persoonlijkDoelPrefilled: 'omgang-leerlingen',
-    // Onderwijs labels (N1 document: eenvoudige labels)
     onderwijsOpties: ONDERWIJS_OPTIES_SIMPEL,
     leerlijnPOLabel: 'Leerlijn Primair onderwijs',
     leerlijnVOLabel: 'Leerlijn Voortgezet onderwijs',
+    // Huisstijlkleur (uit origineel docx: celachtergrond sectiekoppen)
+    accentColor: '#6EF62A',       // felgroen
+    accentColorRgb: [110, 246, 42],
+    accentTextRgb: [0, 0, 0],     // zwarte tekst op groen
   },
   'hoofdfase-1-n2': {
     id: 'hoofdfase-1-n2',
@@ -453,7 +455,7 @@ export const LVF_FORMAT_CONFIGS = {
     year: 2,
     description: 'Lesvoorbereidingsformulier voor het tweede jaar.',
     beweegdoelDifferentiated: true,
-    kernType: 'split', // Instructiekern + belevingskernen
+    kernType: 'split',
     hasDoeldomein: false,
     hasVerantwoording: false,
     svsCriteria: SVS_HOOFDFASE_1,
@@ -462,6 +464,9 @@ export const LVF_FORMAT_CONFIGS = {
     onderwijsOpties: ONDERWIJS_OPTIES_SIMPEL,
     leerlijnPOLabel: 'Leerlijn Primair onderwijs',
     leerlijnVOLabel: 'Leerlijn Voortgezet onderwijs',
+    accentColor: '#FFFF00',       // geel
+    accentColorRgb: [255, 255, 0],
+    accentTextRgb: [0, 0, 0],     // zwarte tekst op geel
   },
   'hoofdfase-2-n3': {
     id: 'hoofdfase-2-n3',
@@ -475,10 +480,12 @@ export const LVF_FORMAT_CONFIGS = {
     svsCriteria: SVS_HOOFDFASE_2,
     svsLabel: 'SVS Hoofdfase-2 (N3)',
     persoonlijkDoelPrefilled: null,
-    // N3 document gebruikt PO/SO en VO/MBO labels (zoals N4)
     onderwijsOpties: ONDERWIJS_OPTIES_UITGEBREID,
     leerlijnPOLabel: 'Leerlijn Primair / Speciaal onderwijs',
     leerlijnVOLabel: 'Leerlijn / activiteitgebied VO / MBO',
+    accentColor: '#E50056',       // pink/magenta
+    accentColorRgb: [229, 0, 86],
+    accentTextRgb: [255, 255, 255], // witte tekst op pink
   },
   'hoofdfase-3-n4': {
     id: 'hoofdfase-3-n4',
@@ -488,13 +495,16 @@ export const LVF_FORMAT_CONFIGS = {
     beweegdoelDifferentiated: true,
     kernType: 'split',
     hasDoeldomein: true,
-    hasVerantwoording: true, // Extra "Verantwoording keuzes" section
+    hasVerantwoording: true,
     svsCriteria: SVS_HOOFDFASE_3,
     svsLabel: 'SVS Hoofdfase-3 (N4)',
     persoonlijkDoelPrefilled: null,
     onderwijsOpties: ONDERWIJS_OPTIES_UITGEBREID,
     leerlijnPOLabel: 'Leerlijn Primair / Speciaal onderwijs',
-    leerlijnVOLabel: 'Leerlijn / activiteitgebied VO / MBO',
+    leerlijnVOLabel: 'Leerlijn / aktivitetgebied VO / MBO',
+    accentColor: '#00B0F0',       // cyaan
+    accentColorRgb: [0, 176, 240],
+    accentTextRgb: [0, 0, 0],     // zwarte tekst op cyaan
   },
 };
 
