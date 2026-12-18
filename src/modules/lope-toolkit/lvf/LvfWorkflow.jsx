@@ -6,31 +6,40 @@ import {
   FileText,
   Check,
   Circle,
+  Plus,
+  Trash2,
+  Copy,
 } from 'lucide-react';
+import PlattegrondCanvas from '../plattegrond/PlattegrondCanvas';
 import Overzichtstekening from '../plattegrond/Overzichtstekening';
-import { inventoryLookup } from '../inventory';
+import PlannerTab from '../plattegrond/PlannerTab';
+import { inventoryLookup, INVENTORY_ITEMS, INVENTORY_CATEGORIES } from '../inventory';
 import { venueLookup, VENUE_TEMPLATES } from '../plattegrond/venueLines';
 import {
   VERSCHIJNINGSVORMEN,
   DIDACTISCHE_ROLLEN,
-  KENMERKEN,
   ONDERWIJS_TYPES,
   LEERLIJNEN_PO,
   LEERLIJNEN_VO,
   DOELDOMEINEN,
   REFLECTIE_MODELLEN,
-  SVS_VAARDIGHEDEN,
   STROM_LETTERS,
+  SVS_HOOFDFASE_2,
   LVF_FORMATS,
   getLvfCompletion,
   getSectionPlacements,
+  setSectionPlacements,
+  copyPlannerToPhase,
+  addArrangement,
+  removeArrangement,
 } from './lvfDataModel';
 
 /**
  * LvfWorkflow — structured lesson preparation form (LVF Hoofdfase-2 N3).
  *
- * Maps each section of the HAN year-3 form to an editable module.
- * Sections with "Organisatie" include an Overzichtstekening (plattegrond + legenda + materialen).
+ * Each phase (inleiding/kern/afsluiting) has its own independent plattegrond editor.
+ * Arrangementen can be dynamically added/removed.
+ * Persoonlijk doel uses SVS Hoofdfase-2 beroepsbekwaamheden + criteria.
  */
 
 // ---------------------------------------------------------------------------
@@ -82,7 +91,7 @@ const Select = ({ value, onChange, options, placeholder = 'Kies een item...' }) 
 // Collapsible section wrapper
 // ---------------------------------------------------------------------------
 
-const Section = ({ id, title, subtitle, isOpen, onToggle, isComplete, children }) => (
+const Section = ({ title, subtitle, isOpen, onToggle, isComplete, children }) => (
   <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
     <button
       type="button"
@@ -113,36 +122,33 @@ const Section = ({ id, title, subtitle, isOpen, onToggle, isComplete, children }
 );
 
 // ---------------------------------------------------------------------------
-// STROM differentiation editor
+// STROM differentiation editor — corrected labels
 // ---------------------------------------------------------------------------
 
 const StromEditor = ({ value, onChange, label }) => (
   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
     <p className="mb-2 text-xs font-bold text-slate-700">{label}</p>
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-      {STROM_LETTERS.map(({ letter, label: letterLabel }, idx) => {
-        const key = letter === 'O' ? `O${idx === 3 ? '1' : '2'}` : letter;
-        return (
-          <label key={key} className="grid gap-1">
-            <span className="text-[10px] font-bold text-slate-500" title={letterLabel}>
-              {letter} — {letterLabel.split(' / ')[0]}
-            </span>
-            <input
-              value={value?.[key] || ''}
-              onChange={(e) => onChange({ ...value, [key]: e.target.value })}
-              className="rounded-md border-slate-200 text-xs"
-              placeholder="..."
-            />
-          </label>
-        );
-      })}
+      {STROM_LETTERS.map(({ key, letter, label: letterLabel, description }) => (
+        <label key={key} className="grid gap-1">
+          <span className="text-[10px] font-bold text-slate-500" title={description}>
+            {letter} — {letterLabel}
+          </span>
+          <input
+            value={value?.[key] || ''}
+            onChange={(e) => onChange({ ...value, [key]: e.target.value })}
+            className="rounded-md border-slate-200 text-xs"
+            placeholder="..."
+          />
+        </label>
+      ))}
     </div>
     <p className="mt-1.5 text-[10px] text-slate-400">Omschrijf alleen de gebruikte letters</p>
   </div>
 );
 
 // ---------------------------------------------------------------------------
-// Didactiek editor (beweegaanwijzingen + STROM)
+// Didactiek editor
 // ---------------------------------------------------------------------------
 
 const DidactiekEditor = ({ value, onChange }) => {
@@ -220,10 +226,10 @@ const ActiviteitEditor = ({ value, onChange }) => (
 );
 
 // ---------------------------------------------------------------------------
-// Organisatie editor (with Overzichtstekening)
+// Phase plattegrond editor — each phase has its own independent canvas
 // ---------------------------------------------------------------------------
 
-const OrganisatieEditor = ({
+const PhasePlattegrondEditor = ({
   lesson,
   sectionKey,
   lvf,
@@ -231,73 +237,203 @@ const OrganisatieEditor = ({
   venue,
   venueDimensions,
 }) => {
+  const [selectedPlacementId, setSelectedPlacementId] = useState('');
+  const [showInventory, setShowInventory] = useState(false);
+
   const placements = getSectionPlacements(lesson, sectionKey);
-  const organisatie = lvf[sectionKey]?.organisatie || { placementIds: [], notities: '' };
+  const organisatie = lvf[sectionKey]?.organisatie || { placements: [], notities: '' };
 
-  // Get all lesson placement IDs for the selector
-  const allPlacements = lesson.layoutPlacements || [];
-
-  const togglePlacement = (placementId) => {
-    const current = organisatie.placementIds || [];
-    const next = current.includes(placementId)
-      ? current.filter((id) => id !== placementId)
-      : [...current, placementId];
+  const updatePlacements = (updater) => {
     onUpdateLvf((l) => {
-      l[sectionKey].organisatie.placementIds = next;
+      const current = getSectionPlacements({ lvf: l }, sectionKey);
+      const next = updater([...current]);
+      setSectionPlacements(l, sectionKey, next);
     });
   };
 
+  const generateId = () => {
+    if (typeof crypto !== 'undefined' && crypto.randomUUID) return crypto.randomUUID();
+    return Math.random().toString(36).substring(2, 15);
+  };
+
+  const placeItem = (itemId) => {
+    const item = inventoryLookup[itemId];
+    if (!item) return;
+
+    const isFootprint = item.renderMode === 'footprint';
+    const widthM = isFootprint ? item.width : 0.5;
+    const heightM = isFootprint ? item.height : 0.5;
+
+    const count = placements.length;
+    const xM = Math.min(
+      Math.max(0.5, (venueDimensions.width * 0.2) + (count % 5) * 2),
+      venueDimensions.width - widthM - 0.5
+    );
+    const yM = Math.min(
+      Math.max(0.5, (venueDimensions.height * 0.2) + Math.floor(count / 5) * 2),
+      venueDimensions.height - heightM - 0.5
+    );
+
+    const placement = {
+      id: `placement_${generateId()}`,
+      inventoryItemId: item.id,
+      xM: Number(xM.toFixed(2)),
+      yM: Number(yM.toFixed(2)),
+      widthM,
+      heightM,
+      rotation: 0,
+      quantity: 1,
+      renderMode: item.renderMode,
+      zIndex: placements.length + 1,
+    };
+
+    updatePlacements((prev) => [...prev, placement]);
+    setSelectedPlacementId(placement.id);
+  };
+
+  const updatePlacement = (placementId, updates) => {
+    updatePlacements((prev) =>
+      prev.map((p) => (p.id === placementId ? { ...p, ...updates } : p))
+    );
+  };
+
+  const deletePlacement = (placementId) => {
+    updatePlacements((prev) => prev.filter((p) => p.id !== placementId));
+    if (selectedPlacementId === placementId) setSelectedPlacementId('');
+  };
+
+  const copyFromPlanner = () => {
+    onUpdateLvf((l) => {
+      // Copy from lesson.layoutPlacements via the parent lesson reference
+      const plannerPlacements = lesson.layoutPlacements || [];
+      const copied = plannerPlacements.map((p) => ({
+        ...p,
+        id: `placement_${generateId()}`,
+      }));
+      setSectionPlacements(l, sectionKey, copied);
+    });
+  };
+
+  const selectedPlacement = placements.find((p) => p.id === selectedPlacementId);
+  const selectedItem = selectedPlacement ? inventoryLookup[selectedPlacement.inventoryItemId] : null;
+
   return (
-    <div className="space-y-4">
-      {/* Placement selector */}
-      {allPlacements.length > 0 && (
+    <div className="space-y-3">
+      {/* Toolbar */}
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setShowInventory((v) => !v)}
+          className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
+            showInventory ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+          }`}
+        >
+          <Plus size={13} />
+          Materiaal toevoegen
+        </button>
+        {lesson.layoutPlacements?.length > 0 && (
+          <button
+            type="button"
+            onClick={copyFromPlanner}
+            className="flex items-center gap-1.5 rounded-full bg-blue-50 px-3 py-1.5 text-xs font-semibold text-blue-700 hover:bg-blue-100"
+          >
+            <Copy size={13} />
+            Kopieer vanuit planner
+          </button>
+        )}
+        <span className="text-xs text-slate-400">
+          {placements.length} materiaal{placements.length !== 1 ? 'en' : ''} geplaatst
+        </span>
+      </div>
+
+      {/* Inventory picker */}
+      {showInventory && (
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
-          <p className="mb-2 text-xs font-bold text-slate-700">
-            Materialen voor deze organisatie
-          </p>
-          <p className="mb-2 text-[10px] text-slate-400">
-            Selecteer welke materialen uit de plattegrond in deze fase worden gebruikt.
-            Lege selectie = alle materialen tonen.
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {allPlacements.map((p) => {
-              const item = inventoryLookup[p.inventoryItemId];
-              if (!item) return null;
-              const isSelected = !organisatie.placementIds?.length || organisatie.placementIds.includes(p.id);
-              return (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => togglePlacement(p.id)}
-                  className={`rounded-full px-2.5 py-1 text-[10px] font-semibold transition ${
-                    isSelected
-                      ? 'bg-slate-800 text-white'
-                      : 'bg-slate-200 text-slate-500 hover:bg-slate-300'
-                  }`}
-                >
-                  {item.nameNl}
-                  {p.quantity > 1 ? ` (${p.quantity}×)` : ''}
-                </button>
-              );
-            })}
+          <div className="grid grid-cols-2 gap-1 sm:grid-cols-3 lg:grid-cols-4">
+            {INVENTORY_ITEMS.filter((item) =>
+              item.allowedVenueKinds.includes(venue.kind)
+            ).map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => placeItem(item.id)}
+                className="rounded-lg border border-transparent bg-white px-2 py-1.5 text-left text-xs hover:border-slate-300"
+              >
+                {item.nameNl}
+              </button>
+            ))}
           </div>
         </div>
       )}
 
-      {/* Overzichtstekening preview */}
-      <Overzichtstekening
-        venue={venue}
-        venueDimensions={venueDimensions}
-        placements={placements}
-        inventoryLookup={inventoryLookup}
-        title={`Organisatie — ${sectionKey.charAt(0).toUpperCase() + sectionKey.slice(1)}`}
-      />
+      {/* Canvas */}
+      {placements.length > 0 ? (
+        <div className="overflow-hidden rounded-xl border border-slate-300 bg-white">
+          <PlattegrondCanvas
+            venue={venue}
+            venueDimensions={venueDimensions}
+            placements={placements}
+            inventoryLookup={inventoryLookup}
+            selectedPlacementId={selectedPlacementId}
+            onSelectPlacement={setSelectedPlacementId}
+            onUpdatePlacement={updatePlacement}
+            onDeletePlacement={deletePlacement}
+            showGrid={true}
+            snapToGrid={true}
+          />
+        </div>
+      ) : (
+        <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
+          <p className="text-xs text-slate-400">
+            Nog geen materialen geplaatst. Klik op "Materiaal toevoegen" of kopieer vanuit de planner.
+          </p>
+        </div>
+      )}
 
+      {/* Selected placement properties */}
+      {selectedPlacement && selectedItem && (
+        <div className="flex flex-wrap items-center gap-3 rounded-xl bg-slate-50 p-3">
+          <span className="text-xs font-semibold text-slate-700">{selectedItem.nameNl}</span>
+          <label className="flex items-center gap-1 text-xs text-slate-600">
+            Aantal
+            <input
+              type="number"
+              min="1"
+              max="99"
+              value={selectedPlacement.quantity || 1}
+              onChange={(e) => updatePlacement(selectedPlacement.id, { quantity: Number(e.target.value) || 1 })}
+              className="w-16 rounded-md border-slate-200 text-xs"
+            />
+          </label>
+          <label className="flex items-center gap-1 text-xs text-slate-600">
+            Rotatie
+            <input
+              type="number"
+              min="-180"
+              max="180"
+              step="15"
+              value={selectedPlacement.rotation}
+              onChange={(e) => updatePlacement(selectedPlacement.id, { rotation: Number(e.target.value) || 0 })}
+              className="w-16 rounded-md border-slate-200 text-xs"
+            />
+          </label>
+          <button
+            type="button"
+            onClick={() => deletePlacement(selectedPlacement.id)}
+            className="ml-auto flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-100"
+          >
+            <Trash2 size={12} />
+            Verwijder
+          </button>
+        </div>
+      )}
+
+      {/* Organisatienotities */}
       <Field label="Organisatienotities (optioneel)">
         <TextArea
           value={organisatie.notities}
           onChange={(v) => onUpdateLvf((l) => { l[sectionKey].organisatie.notities = v; })}
-          placeholder="Bijvoorbeeld: opstelling, looproutes, qruppindeling..."
+          placeholder="Bijvoorbeeld: opstelling, looproutes, groepsindeling..."
           rows={2}
         />
       </Field>
@@ -349,13 +485,14 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
     updateLvf((l) => { l.meta[field] = value; });
   };
 
-  const updateKenmerk = (key, value) => {
-    updateLvf((l) => { l.meta.kenmerken[key] = value; });
-  };
-
   const sectionComplete = (id) => {
     return completion.sections.find((s) => s.id === id)?.complete || false;
   };
+
+  // SVS perspektivisch doel helpers
+  const selectedBeroepsbekwaamheid = SVS_HOOFDFASE_2.find(
+    (b) => b.id === lvf.persoonlijkDoel.beroepsbekwaamheidId
+  );
 
   return (
     <div className="space-y-4">
@@ -412,7 +549,6 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
           </p>
         </div>
         <div className="flex items-center gap-3">
-          {/* Progress bar */}
           <div className="h-2 w-32 overflow-hidden rounded-full bg-slate-100">
             <div
               className="h-full rounded-full bg-green-500 transition-all"
@@ -432,7 +568,6 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
 
       {/* Section: Algemene gegevens */}
       <Section
-        id="meta"
         title="Algemene gegevens"
         subtitle="Student, klas, datum, verschijningsvorm en didactische rol"
         isOpen={openSections.meta}
@@ -478,27 +613,10 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
             />
           </Field>
         </div>
-
-        <div className="mt-4">
-          <p className="mb-2 text-xs font-bold text-slate-700">Kenmerken verschijningsvormen</p>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-            {VERSCHIJNINGSVORMEN.map((vv) => (
-              <Field key={vv} label={vv}>
-                <Select
-                  value={lvf.meta.kenmerken[vv] || ''}
-                  onChange={(v) => updateKenmerk(vv, v)}
-                  options={KENMERKEN}
-                  placeholder="Kies een kenmerk"
-                />
-              </Field>
-            ))}
-          </div>
-        </div>
       </Section>
 
       {/* Section: Leerlijn en beweegdoel */}
       <Section
-        id="leerlijn"
         title="Leerlijn en beweegdoel"
         subtitle="Onderwijstype, leerlijn, gedifferentieerde beweegdoelen"
         isOpen={openSections.leerlijn}
@@ -571,9 +689,8 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
 
       {/* Section: Inleiding */}
       <Section
-        id="inleiding"
         title="Inleiding"
-        subtitle="Organisatie, activiteit en methodiek, didactiek"
+        subtitle="Eigen plattegrond, activiteit en methodiek, didactiek"
         isOpen={openSections.inleiding}
         onToggle={() => toggleSection('inleiding')}
         isComplete={sectionComplete('inleiding')}
@@ -581,9 +698,9 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
         <div className="space-y-6">
           <div>
             <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-              Organisatie
+              Organisatie — plattegrond inleiding
             </h4>
-            <OrganisatieEditor
+            <PhasePlattegrondEditor
               lesson={lesson}
               sectionKey="inleiding"
               lvf={lvf}
@@ -617,9 +734,8 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
 
       {/* Section: Kern */}
       <Section
-        id="kern"
         title="Kern"
-        subtitle="Organisatie, instructiekern (3 arrangementen), belevingskernen"
+        subtitle="Eigen plattegrond, instructiekern met arrangementen, belevingskernen"
         isOpen={openSections.kern}
         onToggle={() => toggleSection('kern')}
         isComplete={sectionComplete('kern')}
@@ -627,9 +743,9 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
         <div className="space-y-6">
           <div>
             <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-              Organisatie — alle kernen
+              Organisatie — plattegrond kern
             </h4>
-            <OrganisatieEditor
+            <PhasePlattegrondEditor
               lesson={lesson}
               sectionKey="kern"
               lvf={lvf}
@@ -639,15 +755,37 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
             />
           </div>
 
-          {/* Instructiekern */}
+          {/* Instructiekern with dynamic arrangementen */}
           <div>
-            <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-              Instructiekern
-            </h4>
+            <div className="mb-3 flex items-center justify-between">
+              <h4 className="text-xs font-bold uppercase tracking-wider text-slate-500">
+                Instructiekern
+              </h4>
+              <button
+                type="button"
+                onClick={() => updateLvf((l) => addArrangement(l.kern))}
+                className="flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+              >
+                <Plus size={13} />
+                Arrangement toevoegen
+              </button>
+            </div>
             <div className="space-y-4">
               {lvf.kern.instructiekern.arrangementen.map((arr, idx) => (
                 <div key={arr.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                  <p className="mb-3 text-xs font-bold text-slate-700">{arr.label}</p>
+                  <div className="mb-3 flex items-center justify-between">
+                    <p className="text-xs font-bold text-slate-700">{arr.label}</p>
+                    {lvf.kern.instructiekern.arrangementen.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => updateLvf((l) => removeArrangement(l.kern, arr.id))}
+                        className="flex items-center gap-1 rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-600 hover:bg-rose-100"
+                      >
+                        <Trash2 size={12} />
+                        Verwijder
+                      </button>
+                    )}
+                  </div>
                   <ActiviteitEditor
                     value={arr}
                     onChange={(v) => updateLvf((l) => {
@@ -696,9 +834,8 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
 
       {/* Section: Afsluiting */}
       <Section
-        id="afsluiting"
         title="Afsluiting"
-        subtitle="Organisatie, activiteit en methodiek, didactiek"
+        subtitle="Eigen plattegrond, activiteit en methodiek, didactiek"
         isOpen={openSections.afsluiting}
         onToggle={() => toggleSection('afsluiting')}
         isComplete={sectionComplete('afsluiting')}
@@ -706,9 +843,9 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
         <div className="space-y-6">
           <div>
             <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-slate-500">
-              Organisatie
+              Organisatie — plattegrond afsluiting
             </h4>
-            <OrganisatieEditor
+            <PhasePlattegrondEditor
               lesson={lesson}
               sectionKey="afsluiting"
               lvf={lvf}
@@ -740,23 +877,54 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
         </div>
       </Section>
 
-      {/* Section: Persoonlijk doel */}
+      {/* Section: Persoonlijk doel — SVS based */}
       <Section
-        id="persoonlijk"
         title="Persoonlijk doel"
-        subtitle="Vaardigheid uit SVS of lesobservatieformulier"
+        subtitle="Kies een beroepsbekwaamheid en criterion uit het SVS"
         isOpen={openSections.persoonlijk}
         onToggle={() => toggleSection('persoonlijk')}
         isComplete={sectionComplete('persoonlijk')}
       >
         <div className="space-y-4">
-          <Field label="Vaardigheid (SVS / lesobservatieformulier)">
-            <Select
-              value={lvf.persoonlijkDoel.vaardigheid}
-              onChange={(v) => updateLvf((l) => { l.persoonlijkDoel.vaardigheid = v; })}
-              options={SVS_VAARDIGHEDEN}
-            />
+          <Field label="Beroepsbekwaamheid (SVS Hoofdfase-2)">
+            <select
+              value={lvf.persoonlijkDoel.beroepsbekwaamheidId}
+              onChange={(e) => updateLvf((l) => {
+                l.persoonlijkDoel.beroepsbekwaamheidId = e.target.value;
+                l.persoonlijkDoel.criterion = ''; // Reset criterion when changing competency
+              })}
+              className="w-full rounded-lg border-slate-200 text-sm shadow-sm focus:border-blue-400 focus:ring-blue-400"
+            >
+              <option value="">Kies een beroepsbekwaamheid...</option>
+              {SVS_HOOFDFASE_2.map((b) => (
+                <option key={b.id} value={b.id}>{b.naam}</option>
+              ))}
+            </select>
           </Field>
+
+          {selectedBeroepsbekwaamheid && (
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
+              <p className="mb-1 text-xs font-bold text-slate-700">
+                {selectedBeroepsbekwaamheid.naam}
+              </p>
+              <p className="mb-3 text-[10px] text-slate-400">
+                {selectedBeroepsbekwaamheid.dimensie}
+              </p>
+              <Field label="Criterion">
+                <select
+                  value={lvf.persoonlijkDoel.criterion}
+                  onChange={(e) => updateLvf((l) => { l.persoonlijkDoel.criterion = e.target.value; })}
+                  className="w-full rounded-lg border-slate-200 text-sm shadow-sm focus:border-blue-400 focus:ring-blue-400"
+                >
+                  <option value="">Kies een criterion...</option>
+                  {selectedBeroepsbekwaamheid.criteria.map((c, i) => (
+                    <option key={i} value={c}>{c}</option>
+                  ))}
+                </select>
+              </Field>
+            </div>
+          )}
+
           <Field label="Beschrijving van het persoonlijke doel">
             <TextArea
               value={lvf.persoonlijkDoel.beschrijving}
@@ -770,7 +938,6 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
 
       {/* Section: Feedback en reflectie */}
       <Section
-        id="reflectie"
         title="Feedback en weekreflectie"
         subtitle="Verwerking feedback en reflectie op persoonlijk doel"
         isOpen={openSections.reflectie}
@@ -782,7 +949,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
             <TextArea
               value={lvf.feedback.feedbackText}
               onChange={(v) => updateLvf((l) => { l.feedback.feedbackText = v; })}
-              placeholder=" Welke feedback is gegeven op jouw persoonlijke doel?"
+              placeholder="Welke feedback is gegeven op jouw persoonlijke doel?"
               rows={3}
             />
           </Field>

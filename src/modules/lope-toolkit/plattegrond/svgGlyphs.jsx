@@ -1,366 +1,450 @@
 import React from 'react';
 
 /**
- * SVG glyph system for plattegrond materials.
+ * SVG glyph system for plattegrond materials — moderne lijniconen style.
+ *
+ * Design principles (Lucide-inspired):
+ * - Stroke-based, not fill-based
+ * - Consistent stroke width with round caps/joins
+ * - Clean geometric shapes, minimal detail
+ * - Single accent color per item
+ * - Recognizable at small sizes
  *
  * Two rendering modes:
- * - 'footprint': drawn to scale in meters (banken, kasten, matten)
- * - 'symbol': drawn as a cartographic symbol at a fixed visual size (pionnen, ballen, shuttles)
+ * - 'footprint': outline showing the real-world footprint (banken, kasten, matten)
+ * - 'symbol': clean line icon at fixed visual size (pionnen, ballen, shuttles)
  *
- * All glyphs are drawn in a canonical 100x100 viewBox and scaled by the caller.
- * Footprint glyphs fill the entire 100x100 box (representing the item's real dimensions).
- * Symbol glyphs draw within the box with padding for visual clarity.
+ * All glyphs use a canonical 100x100 viewBox.
  */
 
-const GLYPH_STROKE = 'rgba(24, 53, 47, 0.85)';
-const GLYPH_STROKE_WIDTH = 2.5;
+const STROKE_WIDTH = 5;
+const STROKE_PROPS = {
+  strokeWidth: STROKE_WIDTH,
+  strokeLinecap: 'round',
+  strokeLinejoin: 'round',
+  fill: 'none',
+};
 
 // ---------------------------------------------------------------------------
-// Footprint glyphs — drawn to fill the 100x100 box (real-world scale)
+// Footprint glyphs — clean outlines showing real-world dimensions
 // ---------------------------------------------------------------------------
 
 const FootprintGlyphs = {
   bench: (color) => (
-    <>
-      <rect x="2" y="30" width="96" height="22" rx="4" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <rect x="6" y="56" width="88" height="8" rx="2" fill="rgba(255,255,255,0.35)" />
-      <rect x="10" y="68" width="6" height="28" rx="2" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <rect x="84" y="68" width="6" height="28" rx="2" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <rect x="35" y="68" width="6" height="28" rx="2" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <rect x="59" y="68" width="6" height="28" rx="2" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Bench top */}
+      <rect x="4" y="30" width="92" height="20" rx="3" />
+      {/* Legs */}
+      <line x1="14" y1="50" x2="14" y2="92" />
+      <line x1="86" y1="50" x2="86" y2="92" />
+      <line x1="38" y1="50" x2="38" y2="92" />
+      <line x1="62" y1="50" x2="62" y2="92" />
+      {/* Cross bar */}
+      <line x1="14" y1="72" x2="86" y2="72" />
+    </g>
   ),
   mat: (color) => (
-    <>
-      <rect x="2" y="2" width="96" height="96" rx="6" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <line x1="10" y1="35" x2="90" y2="35" stroke="rgba(255,255,255,0.4)" strokeWidth="2" strokeLinecap="round" />
-      <line x1="10" y1="65" x2="90" y2="65" stroke="rgba(255,255,255,0.4)" strokeWidth="2" strokeLinecap="round" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      <rect x="4" y="4" width="92" height="92" rx="8" />
+      {/* Corner marks for orientation */}
+      <path d="M20 20 L30 20 M20 20 L20 30" />
+      <path d="M80 80 L70 80 M80 80 L80 70" />
+    </g>
   ),
   box: (color) => (
-    <>
-      <rect x="5" y="5" width="90" height="90" rx="4" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <line x1="5" y1="35" x2="95" y2="35" stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <line x1="5" y1="65" x2="95" y2="65" stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <rect x="20" y="12" width="60" height="8" rx="2" fill="rgba(255,255,255,0.3)" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Vaulting box: front face + top */}
+      <rect x="10" y="20" width="80" height="70" rx="3" />
+      <line x1="10" y1="40" x2="90" y2="40" />
+      <line x1="10" y1="60" x2="90" y2="60" />
+      {/* Handle detail */}
+      <line x1="35" y1="30" x2="65" y2="30" />
+    </g>
   ),
   vault: (color) => (
-    <>
-      <path d="M10 40 Q50 10 90 40 L85 70 L15 70 Z" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} strokeLinejoin="round" />
-      <rect x="20" y="70" width="8" height="25" rx="2" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <rect x="72" y="70" width="8" height="25" rx="2" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <line x1="20" y1="50" x2="80" y2="50" stroke="rgba(255,255,255,0.4)" strokeWidth="2" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Vaulting horse body */}
+      <path d="M15 45 Q50 20 85 45 L80 65 L20 65 Z" />
+      {/* Legs */}
+      <line x1="25" y1="65" x2="25" y2="92" />
+      <line x1="75" y1="65" x2="75" y2="92" />
+      {/* Handles */}
+      <line x1="30" y1="40" x2="30" y2="30" />
+      <line x1="70" y1="40" x2="70" y2="30" />
+    </g>
   ),
   board: (color) => (
-    <>
-      <path d="M10 90 Q40 40 90 10 L95 25 Q50 55 25 95 Z" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} strokeLinejoin="round" />
-      <line x1="30" y1="70" x2="70" y2="30" stroke="rgba(255,255,255,0.4)" strokeWidth="2" strokeLinecap="round" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Springboard: angled top surface */}
+      <path d="M10 85 L85 15 L95 30 L25 95 Z" />
+      {/* Base */}
+      <line x1="25" y1="95" x2="15" y2="95" />
+      <line x1="85" y1="15" x2="95" y2="15" />
+    </g>
   ),
   trampoline: (color) => (
-    <>
-      <rect x="5" y="20" width="90" height="50" rx="12" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <rect x="15" y="28" width="70" height="34" rx="8" fill="rgba(255,255,255,0.3)" stroke="rgba(24,53,47,0.4)" strokeWidth="1.5" />
-      <line x1="15" y1="75" x2="15" y2="95" stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} strokeLinecap="round" />
-      <line x1="85" y1="75" x2="85" y2="95" stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} strokeLinecap="round" />
-      <line x1="35" y1="72" x2="35" y2="92" stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} strokeLinecap="round" />
-      <line x1="65" y1="72" x2="65" y2="92" stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} strokeLinecap="round" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Jump surface */}
+      <rect x="8" y="25" width="84" height="40" rx="10" />
+      {/* Inner jumping area */}
+      <rect x="20" y="33" width="60" height="24" rx="6" />
+      {/* Legs */}
+      <line x1="18" y1="65" x2="18" y2="92" />
+      <line x1="82" y1="65" x2="82" y2="92" />
+      <line x1="38" y1="65" x2="38" y2="88" />
+      <line x1="62" y1="65" x2="62" y2="88" />
+    </g>
   ),
   rope: (color) => (
-    <>
-      <circle cx="50" cy="50" r="40" fill="none" stroke={color} strokeWidth="8" />
-      <circle cx="50" cy="50" r="40" fill="none" stroke={GLYPH_STROKE} strokeWidth="2" strokeDasharray="4 4" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Climbing rope: vertical line with knots */}
+      <line x1="50" y1="5" x2="50" y2="95" />
+      <circle cx="50" cy="25" r="4" fill={color} />
+      <circle cx="50" cy="50" r="4" fill={color} />
+      <circle cx="50" cy="75" r="4" fill={color} />
+    </g>
   ),
   rings: (color) => (
-    <>
-      <line x1="30" y1="5" x2="30" y2="35" stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} strokeLinecap="round" />
-      <line x1="70" y1="5" x2="70" y2="35" stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} strokeLinecap="round" />
-      <circle cx="30" cy="55" r="18" fill="none" stroke={color} strokeWidth="6" />
-      <circle cx="30" cy="55" r="18" fill="none" stroke={GLYPH_STROKE} strokeWidth="1.5" />
-      <circle cx="70" cy="55" r="18" fill="none" stroke={color} strokeWidth="6" />
-      <circle cx="70" cy="55" r="18" fill="none" stroke={GLYPH_STROKE} strokeWidth="1.5" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Straps from ceiling */}
+      <line x1="30" y1="5" x2="30" y2="30" />
+      <line x1="70" y1="5" x2="70" y2="30" />
+      {/* Rings */}
+      <circle cx="30" cy="55" r="20" />
+      <circle cx="70" cy="55" r="20" />
+    </g>
   ),
   ladder: (color) => (
-    <>
-      <line x1="25" y1="5" x2="25" y2="95" stroke={color} strokeWidth="6" strokeLinecap="round" />
-      <line x1="75" y1="5" x2="75" y2="95" stroke={color} strokeWidth="6" strokeLinecap="round" />
-      <line x1="25" y1="20" x2="75" y2="20" stroke={color} strokeWidth="5" strokeLinecap="round" />
-      <line x1="25" y1="40" x2="75" y2="40" stroke={color} strokeWidth="5" strokeLinecap="round" />
-      <line x1="25" y1="60" x2="75" y2="60" stroke={color} strokeWidth="5" strokeLinecap="round" />
-      <line x1="25" y1="80" x2="75" y2="80" stroke={color} strokeWidth="5" strokeLinecap="round" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Wall bars */}
+      <line x1="25" y1="5" x2="25" y2="95" />
+      <line x1="75" y1="5" x2="75" y2="95" />
+      <line x1="25" y1="20" x2="75" y2="20" />
+      <line x1="25" y1="40" x2="75" y2="40" />
+      <line x1="25" y1="60" x2="75" y2="60" />
+      <line x1="25" y1="80" x2="75" y2="80" />
+    </g>
   ),
   bar: (color) => (
-    <>
-      <line x1="5" y1="30" x2="95" y2="30" stroke={color} strokeWidth="8" strokeLinecap="round" />
-      <line x1="20" y1="30" x2="20" y2="90" stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} strokeLinecap="round" />
-      <line x1="80" y1="30" x2="80" y2="90" stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} strokeLinecap="round" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Horizontal bar */}
+      <line x1="5" y1="30" x2="95" y2="30" />
+      {/* Uprights */}
+      <line x1="20" y1="30" x2="20" y2="92" />
+      <line x1="80" y1="30" x2="80" y2="92" />
+      {/* Base feet */}
+      <line x1="10" y1="92" x2="30" y2="92" />
+      <line x1="70" y1="92" x2="90" y2="92" />
+    </g>
   ),
   goal: (color) => (
-    <>
-      <path d="M10 90 L10 20 L90 20 L90 90" fill="none" stroke={color} strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-      <line x1="10" y1="90" x2="90" y2="90" stroke={color} strokeWidth="6" strokeLinecap="round" />
-      <line x1="30" y1="20" x2="30" y2="90" stroke="rgba(24,53,47,0.3)" strokeWidth="1.5" />
-      <line x1="50" y1="20" x2="50" y2="90" stroke="rgba(24,53,47,0.3)" strokeWidth="1.5" />
-      <line x1="70" y1="20" x2="70" y2="90" stroke="rgba(24,53,47,0.3)" strokeWidth="1.5" />
-      <line x1="10" y1="45" x2="90" y2="45" stroke="rgba(24,53,47,0.3)" strokeWidth="1.5" />
-      <line x1="10" y1="70" x2="90" y2="70" stroke="rgba(24,53,47,0.3)" strokeWidth="1.5" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Goal frame */}
+      <path d="M10 90 L10 15 L90 15 L90 90" />
+      <line x1="10" y1="90" x2="90" y2="90" />
+      {/* Net suggestion: diagonal cross */}
+      <line x1="10" y1="15" x2="90" y2="90" strokeWidth={STROKE_WIDTH * 0.5} opacity="0.4" />
+      <line x1="90" y1="15" x2="10" y2="90" strokeWidth={STROKE_WIDTH * 0.5} opacity="0.4" />
+    </g>
   ),
   net: (color) => (
-    <>
-      <line x1="5" y1="50" x2="95" y2="50" stroke={color} strokeWidth="6" strokeLinecap="round" />
-      <line x1="15" y1="10" x2="15" y2="90" stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} strokeLinecap="round" />
-      <line x1="85" y1="10" x2="85" y2="90" stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} strokeLinecap="round" />
-      <line x1="15" y1="25" x2="85" y2="25" stroke="rgba(24,53,47,0.3)" strokeWidth="1.5" />
-      <line x1="15" y1="75" x2="85" y2="75" stroke="rgba(24,53,47,0.3)" strokeWidth="1.5" />
-      <line x1="35" y1="10" x2="35" y2="90" stroke="rgba(24,53,47,0.2)" strokeWidth="1" />
-      <line x1="50" y1="10" x2="50" y2="90" stroke="rgba(24,53,47,0.2)" strokeWidth="1" />
-      <line x1="65" y1="10" x2="65" y2="90" stroke="rgba(24,53,47,0.2)" strokeWidth="1" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Net posts */}
+      <line x1="15" y1="10" x2="15" y2="90" />
+      <line x1="85" y1="10" x2="85" y2="90" />
+      {/* Net top cable */}
+      <line x1="15" y1="30" x2="85" y2="30" />
+      {/* Net mesh suggestion */}
+      <line x1="15" y1="50" x2="85" y2="50" strokeWidth={STROKE_WIDTH * 0.4} opacity="0.4" />
+      <line x1="15" y1="70" x2="85" y2="70" strokeWidth={STROKE_WIDTH * 0.4} opacity="0.4" />
+      <line x1="40" y1="30" x2="40" y2="90" strokeWidth={STROKE_WIDTH * 0.4} opacity="0.4" />
+      <line x1="60" y1="30" x2="60" y2="90" strokeWidth={STROKE_WIDTH * 0.4} opacity="0.4" />
+    </g>
   ),
   stick: (color) => (
-    <>
-      <line x1="10" y1="90" x2="85" y2="15" stroke={color} strokeWidth="8" strokeLinecap="round" />
-      <path d="M5 95 L15 85 L25 95" fill="none" stroke={color} strokeWidth="8" strokeLinecap="round" strokeLinejoin="round" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Gym stick: diagonal line with curved end */}
+      <line x1="15" y1="85" x2="80" y2="20" />
+      <path d="M80 20 Q90 15 85 30" />
+    </g>
   ),
   tape: (color) => (
-    <>
-      <line x1="5" y1="50" x2="95" y2="50" stroke={color} strokeWidth="6" strokeLinecap="round" strokeDasharray="10 6" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Tape line on floor */}
+      <line x1="5" y1="50" x2="95" y2="50" strokeDasharray="12 8" />
+    </g>
   ),
   cart: (color) => (
-    <>
-      <rect x="10" y="15" width="80" height="50" rx="4" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <circle cx="30" cy="80" r="10" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <circle cx="70" cy="80" r="10" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <line x1="20" y1="30" x2="80" y2="30" stroke="rgba(255,255,255,0.3)" strokeWidth="2" />
-      <line x1="20" y1="45" x2="80" y2="45" stroke="rgba(255,255,255,0.3)" strokeWidth="2" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Ball cart body */}
+      <rect x="12" y="20" width="76" height="45" rx="4" />
+      {/* Wheels */}
+      <circle cx="30" cy="80" r="8" />
+      <circle cx="70" cy="80" r="8" />
+      {/* Handle */}
+      <line x1="88" y1="30" x2="98" y2="30" />
+    </g>
   ),
   cabinet: (color) => (
-    <>
-      <rect x="10" y="5" width="80" height="90" rx="4" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <line x1="50" y1="5" x2="50" y2="95" stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <circle cx="42" cy="50" r="3" fill={GLYPH_STROKE} />
-      <circle cx="58" cy="50" r="3" fill={GLYPH_STROKE} />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Storage cabinet */}
+      <rect x="15" y="8" width="70" height="84" rx="3" />
+      {/* Door split */}
+      <line x1="50" y1="8" x2="50" y2="92" />
+      {/* Handles */}
+      <circle cx="42" cy="50" r="2" fill={color} />
+      <circle cx="58" cy="50" r="2" fill={color} />
+    </g>
   ),
   rack: (color) => (
-    <>
-      <line x1="20" y1="90" x2="20" y2="20" stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} strokeLinecap="round" />
-      <line x1="80" y1="90" x2="80" y2="20" stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} strokeLinecap="round" />
-      <line x1="20" y1="90" x2="80" y2="90" stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} strokeLinecap="round" />
-      <circle cx="50" cy="30" r="15" fill="none" stroke={color} strokeWidth="6" />
-      <circle cx="50" cy="60" r="15" fill="none" stroke={color} strokeWidth="6" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Equipment rack frame */}
+      <line x1="20" y1="92" x2="20" y2="15" />
+      <line x1="80" y1="92" x2="80" y2="15" />
+      <line x1="20" y1="92" x2="80" y2="92" />
+      <line x1="20" y1="15" x2="80" y2="15" />
+      {/* Hoops on rack */}
+      <circle cx="50" cy="35" r="12" />
+      <circle cx="50" cy="65" r="12" />
+    </g>
   ),
   whiteboard: (color) => (
-    <>
-      <rect x="5" y="10" width="90" height="60" rx="4" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <line x1="25" y1="70" x2="25" y2="95" stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} strokeLinecap="round" />
-      <line x1="75" y1="70" x2="75" y2="95" stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} strokeLinecap="round" />
-      <line x1="15" y1="25" x2="60" y2="25" stroke="rgba(24,53,47,0.3)" strokeWidth="2" strokeLinecap="round" />
-      <line x1="15" y1="40" x2="70" y2="40" stroke="rgba(24,53,47,0.3)" strokeWidth="2" strokeLinecap="round" />
-      <line x1="15" y1="55" x2="50" y2="55" stroke="rgba(24,53,47,0.3)" strokeWidth="2" strokeLinecap="round" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Whiteboard on wheels */}
+      <rect x="8" y="12" width="84" height="55" rx="3" />
+      {/* Legs with wheels */}
+      <line x1="25" y1="67" x2="25" y2="88" />
+      <line x1="75" y1="67" x2="75" y2="88" />
+      <circle cx="25" cy="92" r="4" />
+      <circle cx="75" cy="92" r="4" />
+    </g>
   ),
   tray: (color) => (
-    <>
-      <rect x="5" y="25" width="90" height="50" rx="6" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <ellipse cx="50" cy="50" rx="30" ry="15" fill="rgba(255,255,255,0.3)" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Magnesium tray */}
+      <path d="M10 35 L90 35 L80 75 L20 75 Z" />
+      <ellipse cx="50" cy="35" rx="40" ry="8" />
+    </g>
   ),
   scoreboard: (color) => (
-    <>
-      <rect x="5" y="10" width="90" height="55" rx="4" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <rect x="15" y="20" width="30" height="20" rx="2" fill="rgba(255,255,255,0.2)" />
-      <rect x="55" y="20" width="30" height="20" rx="2" fill="rgba(255,255,255,0.2)" />
-      <line x1="30" y1="65" x2="30" y2="95" stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} strokeLinecap="round" />
-      <line x1="70" y1="65" x2="70" y2="95" stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} strokeLinecap="round" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Scoreboard on stand */}
+      <rect x="10" y="10" width="80" height="50" rx="3" />
+      {/* Display segments */}
+      <line x1="50" y1="10" x2="50" y2="60" />
+      <line x1="10" y1="35" x2="90" y2="35" />
+      {/* Stand */}
+      <line x1="50" y1="60" x2="50" y2="92" />
+      <line x1="30" y1="92" x2="70" y2="92" />
+    </g>
   ),
 };
 
 // ---------------------------------------------------------------------------
-// Symbol glyphs — drawn within 100x100 box with padding, fixed visual size
+// Symbol glyphs — clean line icons at fixed visual size
 // ---------------------------------------------------------------------------
 
 const SymbolGlyphs = {
   ball: (color) => (
-    <>
-      <circle cx="50" cy="50" r="38" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <path d="M18 38 Q50 50 82 38" fill="none" stroke={GLYPH_STROKE} strokeWidth="2" strokeLinecap="round" />
-      <path d="M25 70 Q50 55 75 70" fill="none" stroke={GLYPH_STROKE} strokeWidth="2" strokeLinecap="round" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      <circle cx="50" cy="50" r="36" />
+      <path d="M20 35 Q50 45 80 35" strokeWidth={STROKE_WIDTH * 0.6} />
+      <path d="M25 70 Q50 60 75 70" strokeWidth={STROKE_WIDTH * 0.6} />
+    </g>
   ),
   basketball: (color) => (
-    <>
-      <circle cx="50" cy="50" r="38" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <line x1="12" y1="50" x2="88" y2="50" stroke={GLYPH_STROKE} strokeWidth="2" />
-      <line x1="50" y1="12" x2="50" y2="88" stroke={GLYPH_STROKE} strokeWidth="2" />
-      <path d="M25 20 Q35 50 25 80" fill="none" stroke={GLYPH_STROKE} strokeWidth="2" />
-      <path d="M75 20 Q65 50 75 80" fill="none" stroke={GLYPH_STROKE} strokeWidth="2" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      <circle cx="50" cy="50" r="36" />
+      <line x1="14" y1="50" x2="86" y2="50" strokeWidth={STROKE_WIDTH * 0.6} />
+      <line x1="50" y1="14" x2="50" y2="86" strokeWidth={STROKE_WIDTH * 0.6} />
+      <path d="M28 22 Q38 50 28 78" strokeWidth={STROKE_WIDTH * 0.6} />
+      <path d="M72 22 Q62 50 72 78" strokeWidth={STROKE_WIDTH * 0.6} />
+    </g>
   ),
   soccerball: (color) => (
-    <>
-      <circle cx="50" cy="50" r="38" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <polygon points="50,35 60,42 56,55 44,55 40,42" fill="rgba(255,255,255,0.5)" stroke={GLYPH_STROKE} strokeWidth="1.5" />
-      <line x1="50" y1="35" x2="50" y2="15" stroke={GLYPH_STROKE} strokeWidth="1.5" />
-      <line x1="60" y1="42" x2="80" y2="35" stroke={GLYPH_STROKE} strokeWidth="1.5" />
-      <line x1="56" y1="55" x2="70" y2="75" stroke={GLYPH_STROKE} strokeWidth="1.5" />
-      <line x1="44" y1="55" x2="30" y2="75" stroke={GLYPH_STROKE} strokeWidth="1.5" />
-      <line x1="40" y1="42" x2="20" y2="35" stroke={GLYPH_STROKE} strokeWidth="1.5" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      <circle cx="50" cy="50" r="36" />
+      {/* Pentagon center */}
+      <polygon points="50,38 60,45 56,58 44,58 40,45" strokeWidth={STROKE_WIDTH * 0.6} />
+      {/* Lines to edge */}
+      <line x1="50" y1="38" x2="50" y2="18" strokeWidth={STROKE_WIDTH * 0.5} />
+      <line x1="60" y1="45" x2="78" y2="38" strokeWidth={STROKE_WIDTH * 0.5} />
+      <line x1="56" y1="58" x2="68" y2="76" strokeWidth={STROKE_WIDTH * 0.5} />
+      <line x1="44" y1="58" x2="32" y2="76" strokeWidth={STROKE_WIDTH * 0.5} />
+      <line x1="40" y1="45" x2="22" y2="38" strokeWidth={STROKE_WIDTH * 0.5} />
+    </g>
   ),
   volleyball: (color) => (
-    <>
-      <circle cx="50" cy="50" r="38" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <path d="M30 15 Q45 50 35 85" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="3" strokeLinecap="round" />
-      <path d="M70 20 Q50 45 65 80" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="3" strokeLinecap="round" />
-      <path d="M15 50 Q50 40 85 55" fill="none" stroke="rgba(255,255,255,0.7)" strokeWidth="3" strokeLinecap="round" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      <circle cx="50" cy="50" r="36" />
+      <path d="M32 18 Q45 50 35 82" strokeWidth={STROKE_WIDTH * 0.6} />
+      <path d="M68 22 Q50 45 65 78" strokeWidth={STROKE_WIDTH * 0.6} />
+      <path d="M18 50 Q50 42 82 55" strokeWidth={STROKE_WIDTH * 0.6} />
+    </g>
   ),
   handball: (color) => (
-    <>
-      <circle cx="50" cy="50" r="38" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <path d="M25 30 Q50 35 75 30" fill="none" stroke={GLYPH_STROKE} strokeWidth="2" strokeLinecap="round" />
-      <path d="M28 70 Q50 62 72 70" fill="none" stroke={GLYPH_STROKE} strokeWidth="2" strokeLinecap="round" />
-      <path d="M50 15 Q55 50 50 85" fill="none" stroke={GLYPH_STROKE} strokeWidth="2" strokeLinecap="round" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      <circle cx="50" cy="50" r="36" />
+      <path d="M28 32 Q50 38 72 32" strokeWidth={STROKE_WIDTH * 0.6} />
+      <path d="M30 68 Q50 60 70 68" strokeWidth={STROKE_WIDTH * 0.6} />
+      <path d="M50 18 Q55 50 50 82" strokeWidth={STROKE_WIDTH * 0.6} />
+    </g>
   ),
   korfball: (color) => (
-    <>
-      <circle cx="50" cy="50" r="38" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <line x1="20" y1="38" x2="80" y2="38" stroke={GLYPH_STROKE} strokeWidth="2" />
-      <path d="M25 68 Q50 58 75 68" fill="none" stroke={GLYPH_STROKE} strokeWidth="2" strokeLinecap="round" />
-      <path d="M30 20 Q50 30 70 20" fill="none" stroke={GLYPH_STROKE} strokeWidth="2" strokeLinecap="round" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      <circle cx="50" cy="50" r="36" />
+      <line x1="22" y1="40" x2="78" y2="40" strokeWidth={STROKE_WIDTH * 0.6} />
+      <path d="M28 65 Q50 55 72 65" strokeWidth={STROKE_WIDTH * 0.6} />
+    </g>
   ),
   hockeyball: (color) => (
-    <>
-      <circle cx="50" cy="50" r="32" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <circle cx="42" cy="42" r="5" fill="rgba(255,255,255,0.6)" />
-      <circle cx="58" cy="58" r="3" fill="rgba(255,255,255,0.4)" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      <circle cx="50" cy="50" r="30" />
+      {/* Dimple pattern */}
+      <circle cx="42" cy="42" r="3" fill={color} stroke="none" />
+      <circle cx="58" cy="42" r="3" fill={color} stroke="none" />
+      <circle cx="50" cy="58" r="3" fill={color} stroke="none" />
+    </g>
   ),
   tennisball: (color) => (
-    <>
-      <circle cx="50" cy="50" r="38" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <path d="M25 15 Q15 50 25 85" fill="none" stroke="rgba(255,255,255,0.8)" strokeWidth="4" strokeLinecap="round" />
-      <path d="M75 15 Q85 50 75 85" fill="none" stroke="rgba(255,255,255,0.8)" strokeWidth="4" strokeLinecap="round" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      <circle cx="50" cy="50" r="36" />
+      <path d="M28 18 Q18 50 28 82" strokeWidth={STROKE_WIDTH * 0.8} />
+      <path d="M72 18 Q82 50 72 82" strokeWidth={STROKE_WIDTH * 0.8} />
+    </g>
   ),
   medicineball: (color) => (
-    <>
-      <circle cx="50" cy="50" r="38" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <rect x="30" y="30" width="40" height="40" rx="4" fill="rgba(255,255,255,0.15)" stroke={GLYPH_STROKE} strokeWidth="1.5" />
-      <line x1="30" y1="50" x2="70" y2="50" stroke={GLYPH_STROKE} strokeWidth="1.5" />
-      <line x1="50" y1="30" x2="50" y2="70" stroke={GLYPH_STROKE} strokeWidth="1.5" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      <circle cx="50" cy="50" r="36" />
+      {/* Textured grip lines */}
+      <line x1="30" y1="35" x2="70" y2="35" strokeWidth={STROKE_WIDTH * 0.5} />
+      <line x1="25" y1="50" x2="75" y2="50" strokeWidth={STROKE_WIDTH * 0.5} />
+      <line x1="30" y1="65" x2="70" y2="65" strokeWidth={STROKE_WIDTH * 0.5} />
+    </g>
   ),
   'oval-ball': (color) => (
-    <ellipse cx="50" cy="50" rx="40" ry="25" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} transform="rotate(-20 50 50)" />
+    <g stroke={color} {...STROKE_PROPS}>
+      <ellipse cx="50" cy="50" rx="38" ry="24" transform="rotate(-20 50 50)" />
+      <line x1="30" y1="42" x2="70" y2="58" strokeWidth={STROKE_WIDTH * 0.5} transform="rotate(-20 50 50)" />
+    </g>
   ),
   ring: (color) => (
-    <>
-      <circle cx="50" cy="50" r="35" fill="none" stroke={color} strokeWidth="12" />
-      <circle cx="50" cy="50" r="35" fill="none" stroke={GLYPH_STROKE} strokeWidth="2" />
-      <circle cx="50" cy="50" r="18" fill="rgba(255,255,255,0.9)" stroke={GLYPH_STROKE} strokeWidth="1.5" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      <circle cx="50" cy="50" r="34" strokeWidth={STROKE_WIDTH * 1.5} />
+      <circle cx="50" cy="50" r="18" strokeWidth={STROKE_WIDTH * 0.6} />
+    </g>
   ),
   disc: (color) => (
-    <ellipse cx="50" cy="50" rx="40" ry="18" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
+    <g stroke={color} {...STROKE_PROPS}>
+      <ellipse cx="50" cy="50" rx="38" ry="16" />
+      <ellipse cx="50" cy="46" rx="30" ry="10" strokeWidth={STROKE_WIDTH * 0.5} opacity="0.5" />
+    </g>
   ),
   cone: (color) => (
-    <>
-      <path d="M50 10 L80 85 L20 85 Z" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} strokeLinejoin="round" />
-      <rect x="15" y="85" width="70" height="8" rx="2" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <line x1="35" y1="50" x2="65" y2="50" stroke="rgba(255,255,255,0.5)" strokeWidth="3" strokeLinecap="round" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Pylon: triangle with base */}
+      <path d="M50 12 L78 82 L22 82 Z" />
+      <line x1="15" y1="90" x2="85" y2="90" />
+      {/* Stripe */}
+      <line x1="36" y1="52" x2="64" y2="52" strokeWidth={STROKE_WIDTH * 0.6} />
+    </g>
   ),
   marker: (color) => (
-    <>
-      <circle cx="50" cy="65" r="25" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <rect x="40" y="15" width="20" height="30" rx="4" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Marker disc with handle */}
+      <circle cx="50" cy="65" r="22" />
+      <rect x="42" y="18" width="16" height="28" rx="3" />
+    </g>
   ),
   bag: (color) => (
-    <rect x="25" y="25" width="50" height="55" rx="8" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Bean bag */}
+      <path d="M28 30 Q50 20 72 30 L68 80 Q50 88 32 80 Z" />
+      <path d="M35 30 Q50 25 65 30" strokeWidth={STROKE_WIDTH * 0.5} />
+    </g>
   ),
   blocks: (color) => (
-    <>
-      <rect x="15" y="50" width="30" height="30" rx="4" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <rect x="55" y="20" width="30" height="30" rx="4" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      <rect x="15" y="52" width="28" height="28" rx="3" />
+      <rect x="57" y="20" width="28" height="28" rx="3" />
+    </g>
   ),
   juggle: (color) => (
-    <>
-      <circle cx="30" cy="65" r="15" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <circle cx="70" cy="65" r="15" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <circle cx="50" cy="30" r="15" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      <circle cx="30" cy="65" r="14" />
+      <circle cx="70" cy="65" r="14" />
+      <circle cx="50" cy="30" r="14" />
+    </g>
   ),
   bib: (color) => (
-    <path d="M30 15 L70 15 L65 85 L35 85 Z" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} strokeLinejoin="round" />
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Training bib/vest */}
+      <path d="M32 15 L42 15 L42 25 L58 25 L58 15 L68 15 L65 85 L35 85 Z" />
+      <path d="M42 25 Q50 32 58 25" strokeWidth={STROKE_WIDTH * 0.5} />
+    </g>
   ),
   base: (color) => (
-    <rect x="20" y="20" width="60" height="60" rx="4" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} transform="rotate(45 50 50)" />
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Base/home plate: pentagon */}
+      <polygon points="50,15 80,40 68,85 32,85 20,40" />
+    </g>
   ),
   shuttle: (color) => (
-    <>
-      <circle cx="50" cy="75" r="12" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <path d="M50 15 L50 63 M35 25 L50 45 L65 25" fill="none" stroke={GLYPH_STROKE} strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-      <path d="M38 20 L50 35 L62 20" fill="none" stroke={color} strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Shuttlecock: cork + feather skirt */}
+      <circle cx="50" cy="75" r="10" />
+      <path d="M50 65 L50 20" />
+      <path d="M38 30 L50 50 L62 30" />
+      <path d="M32 20 L50 45 L68 20" strokeWidth={STROKE_WIDTH * 0.6} />
+    </g>
   ),
   timer: (color) => (
-    <>
-      <circle cx="50" cy="60" r="30" fill="none" stroke={color} strokeWidth="6" />
-      <circle cx="50" cy="60" r="30" fill="none" stroke={GLYPH_STROKE} strokeWidth="2" />
-      <line x1="50" y1="30" x2="50" y2="15" stroke={GLYPH_STROKE} strokeWidth="4" strokeLinecap="round" />
-      <line x1="50" y1="60" x2="65" y2="45" stroke={GLYPH_STROKE} strokeWidth="4" strokeLinecap="round" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Stopwatch */}
+      <circle cx="50" cy="58" r="28" />
+      <line x1="50" y1="30" x2="50" y2="18" />
+      <line x1="40" y1="18" x2="60" y2="18" />
+      <line x1="50" y1="58" x2="62" y2="46" />
+      <circle cx="50" cy="58" r="2" fill={color} />
+    </g>
   ),
   pump: (color) => (
-    <>
-      <rect x="35" y="25" width="30" height="50" rx="6" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <line x1="50" y1="25" x2="50" y2="10" stroke={GLYPH_STROKE} strokeWidth="4" strokeLinecap="round" />
-      <line x1="65" y1="35" x2="85" y2="35" stroke={GLYPH_STROKE} strokeWidth="4" strokeLinecap="round" />
-      <rect x="40" y="80" width="20" height="10" rx="2" fill={GLYPH_STROKE} />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Ball pump */}
+      <rect x="38" y="30" width="24" height="45" rx="4" />
+      <line x1="50" y1="30" x2="50" y2="12" />
+      <line x1="42" y1="12" x2="58" y2="12" />
+      <line x1="62" y1="40" x2="82" y2="40" />
+      <rect x="42" y="78" width="16" height="8" rx="2" />
+    </g>
   ),
   whistle: (color) => (
-    <>
-      <path d="M20 60 Q20 40 40 40 L60 40 L60 70 L40 70 Q20 70 20 60 Z" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} strokeLinejoin="round" />
-      <circle cx="75" cy="50" r="12" fill="none" stroke={GLYPH_STROKE} strokeWidth="4" />
-      <circle cx="75" cy="50" r="12" fill="none" stroke={color} strokeWidth="2" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Whistle */}
+      <path d="M22 58 Q22 42 38 42 L58 42 L58 68 L38 68 Q22 68 22 58 Z" />
+      <circle cx="72" cy="50" r="10" />
+      <line x1="58" y1="50" x2="62" y2="50" />
+    </g>
   ),
   racket: (color) => (
-    <>
-      <ellipse cx="60" cy="35" rx="25" ry="30" fill="none" stroke={color} strokeWidth="5" />
-      <ellipse cx="60" cy="35" rx="25" ry="30" fill="none" stroke={GLYPH_STROKE} strokeWidth="1.5" />
-      <line x1="45" y1="55" x2="20" y2="90" stroke={GLYPH_STROKE} strokeWidth="6" strokeLinecap="round" />
-      <line x1="45" y1="20" x2="45" y2="50" stroke="rgba(24,53,47,0.3)" strokeWidth="1" />
-      <line x1="60" y1="10" x2="60" y2="60" stroke="rgba(24,53,47,0.3)" strokeWidth="1" />
-      <line x1="75" y1="20" x2="75" y2="50" stroke="rgba(24,53,47,0.3)" strokeWidth="1" />
-      <line x1="38" y1="35" x2="82" y2="35" stroke="rgba(24,53,47,0.3)" strokeWidth="1" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Racket head */}
+      <ellipse cx="58" cy="32" rx="22" ry="26" />
+      {/* Strings */}
+      <line x1="46" y1="18" x2="46" y2="46" strokeWidth={STROKE_WIDTH * 0.4} opacity="0.5" />
+      <line x1="58" y1="10" x2="58" y2="54" strokeWidth={STROKE_WIDTH * 0.4} opacity="0.5" />
+      <line x1="70" y1="18" x2="70" y2="46" strokeWidth={STROKE_WIDTH * 0.4} opacity="0.5" />
+      <line x1="40" y1="32" x2="76" y2="32" strokeWidth={STROKE_WIDTH * 0.4} opacity="0.5" />
+      {/* Handle */}
+      <line x1="44" y1="52" x2="22" y2="88" strokeWidth={STROKE_WIDTH * 1.2} />
+    </g>
   ),
   paddle: (color) => (
-    <>
-      <circle cx="55" cy="35" r="22" fill={color} stroke={GLYPH_STROKE} strokeWidth={GLYPH_STROKE_WIDTH} />
-      <line x1="42" y1="52" x2="20" y2="90" stroke={GLYPH_STROKE} strokeWidth="6" strokeLinecap="round" />
-    </>
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Table tennis bat */}
+      <circle cx="55" cy="32" r="20" />
+      <line x1="42" y1="48" x2="22" y2="85" strokeWidth={STROKE_WIDTH * 1.2} />
+    </g>
   ),
 };
 
@@ -369,7 +453,7 @@ const SymbolGlyphs = {
 // ---------------------------------------------------------------------------
 
 /**
- * Renders an SVG glyph for an inventory item.
+ * Renders an SVG glyph for an inventory item on the plattegrond.
  *
  * @param {object} item - Inventory item with imageKey, color, renderMode
  * @param {object} props - { x, y, width, height, rotation } in SVG units (meters)
@@ -377,15 +461,13 @@ const SymbolGlyphs = {
 export const ItemGlyphSVG = ({ item, x = 0, y = 0, width = 1, height = 1, rotation = 0 }) => {
   if (!item) return null;
 
-  const color = item.color || '#9ca3af';
+  const color = item.color || '#64748b';
   const key = item.imageKey || 'ball';
   const isFootprint = item.renderMode === 'footprint';
 
   const glyphs = isFootprint ? FootprintGlyphs : SymbolGlyphs;
   const renderGlyph = glyphs[key] || glyphs.ball || SymbolGlyphs.ball;
 
-  // For footprints: scale the 100x100 glyph to the actual meter dimensions
-  // For symbols: the caller passes the desired symbol size as width/height
   const scaleX = width / 100;
   const scaleY = height / 100;
 
@@ -402,7 +484,7 @@ export const ItemGlyphSVG = ({ item, x = 0, y = 0, width = 1, height = 1, rotati
 export const ItemLegendIcon = ({ item, size = 32 }) => {
   if (!item) return null;
 
-  const color = item.color || '#9ca3af';
+  const color = item.color || '#64748b';
   const key = item.imageKey || 'ball';
   const isFootprint = item.renderMode === 'footprint';
 

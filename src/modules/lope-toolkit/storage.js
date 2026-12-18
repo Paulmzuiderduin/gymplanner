@@ -1,6 +1,6 @@
 import { createEmptyData, ensureDataShape } from './dataModel';
 
-const STORAGE_KEY = 'lichamelijke-opvoeding-v4';
+const STORAGE_KEY = 'lichamelijke-opvoeding-v5';
 
 const safeParse = (value) => {
   if (!value) return null;

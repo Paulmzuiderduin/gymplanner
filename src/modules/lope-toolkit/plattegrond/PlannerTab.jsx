@@ -92,9 +92,6 @@ const PlannerTab = ({
     };
 
     onUpdateLesson((l) => {
-      if (!l.selectedInventoryIds.includes(item.id)) {
-        l.selectedInventoryIds.push(item.id);
-      }
       l.layoutPlacements.push(placement);
     });
 
@@ -146,10 +143,6 @@ const PlannerTab = ({
       // Remove placements that aren't allowed in the new venue kind
       l.layoutPlacements = l.layoutPlacements.filter((p) => {
         const item = inventoryLookup[p.inventoryItemId];
-        return item?.allowedVenueKinds.includes(newVenue.kind);
-      });
-      l.selectedInventoryIds = l.selectedInventoryIds.filter((id) => {
-        const item = inventoryLookup[id];
         return item?.allowedVenueKinds.includes(newVenue.kind);
       });
     });
@@ -276,7 +269,7 @@ const PlannerTab = ({
                 </p>
                 <div className="space-y-1">
                   {category.items.map((item) => {
-                    const isUsed = lesson.selectedInventoryIds?.includes(item.id);
+                    const isUsed = placements.some((p) => p.inventoryItemId === item.id);
                     return (
                       <button
                         key={item.id}

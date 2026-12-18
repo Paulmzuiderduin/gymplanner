@@ -4,13 +4,11 @@ import {
   FileText,
   FolderPlus,
   Move3D,
-  Sparkles,
 } from 'lucide-react';
 import PlannerTab from './plattegrond/PlannerTab';
 import LvfWorkflow from './lvf/LvfWorkflow';
 import { exportLvfAsPdf } from './lvf/lvfExport';
 import { createEmptyData, createLesson, createSampleData } from './dataModel';
-import { generateBeweegdoelen } from './goalGenerator';
 import { storage } from './storage';
 import { venueLookup } from './plattegrond/venueLines';
 import { formatLessonDate } from './calculations';
@@ -18,7 +16,6 @@ import { formatLessonDate } from './calculations';
 const TABS = [
   { id: 'planner', label: 'Plattegrond', icon: Move3D },
   { id: 'lvf', label: 'Lesvoorbereiding (LVF)', icon: FileText },
-  { id: 'goals', label: 'Beweegdoelen', icon: Sparkles },
 ];
 
 const clone = (value) => {
@@ -34,10 +31,6 @@ const App = () => {
   const [toast, setToast] = useState('');
   const [exporting, setExporting] = useState(false);
   const toastTimerRef = useRef(null);
-
-  // -------------------------------------------------------------------------
-  // Data loading & persistence
-  // -------------------------------------------------------------------------
 
   useEffect(() => {
     let mounted = true;
@@ -63,10 +56,6 @@ const App = () => {
       setActiveLessonId(data.lessons[0].id);
     }
   }, [activeLessonId, data.lessons]);
-
-  // -------------------------------------------------------------------------
-  // Helpers
-  // -------------------------------------------------------------------------
 
   const showToast = (message) => {
     setToast(message);
@@ -128,7 +117,7 @@ const App = () => {
     if (!currentLesson) return;
     const duplicate = createLesson({
       ...clone(currentLesson),
-      id: undefined, // let createLesson generate a new id
+      id: undefined,
       title: `${currentLesson.title} kopie`,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -141,10 +130,6 @@ const App = () => {
     setActiveLessonId(duplicate.id);
     showToast('Les gedupliceerd');
   };
-
-  // -------------------------------------------------------------------------
-  // LVF PDF Export
-  // -------------------------------------------------------------------------
 
   const handleExportPdf = async () => {
     if (!currentLesson?.lvf) return;
@@ -164,36 +149,6 @@ const App = () => {
     }
   };
 
-  // -------------------------------------------------------------------------
-  // Goals tab (simplified — reuses existing goalGenerator)
-  // -------------------------------------------------------------------------
-
-  const handleGenerateGoals = () => {
-    if (!currentLesson) return;
-    const output = generateBeweegdoelen({
-      ...currentLesson.goalInput,
-      schoolType: currentLesson.schoolType,
-      classLabel: currentLesson.classLabel,
-      activity: currentLesson.activity,
-    });
-    updateCurrentLesson((lesson) => {
-      lesson.goalOutput = output;
-      // Also copy to LVF beweegdoel
-      if (lesson.lvf) {
-        lesson.lvf.leerlijnEnBeweegdoel.beweegdoel = {
-          onderGemiddelde: output.underAverage,
-          gemiddelde: output.average,
-          bovenGemiddelde: output.aboveAverage,
-        };
-      }
-    });
-    showToast('Beweegdoelen gegenereerd en gekoppeld aan LVF');
-  };
-
-  // -------------------------------------------------------------------------
-  // Render
-  // -------------------------------------------------------------------------
-
   if (loading) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-slate-50 text-sm text-slate-500">
@@ -204,7 +159,6 @@ const App = () => {
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
-      {/* Header */}
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4 px-4 py-4">
           <div>
@@ -236,7 +190,6 @@ const App = () => {
       </header>
 
       <main className="mx-auto grid max-w-[1600px] gap-6 px-4 py-6 lg:grid-cols-[260px_minmax(0,1fr)]">
-        {/* Sidebar: lesson list */}
         <aside className="space-y-4">
           <div className="rounded-2xl border border-slate-200 bg-white p-4">
             <h2 className="text-sm font-bold text-slate-900">Lessen</h2>
@@ -323,9 +276,7 @@ const App = () => {
           )}
         </aside>
 
-        {/* Main content */}
         <section className="min-w-0 space-y-5">
-          {/* Tab bar */}
           <div className="flex flex-wrap gap-2">
             {TABS.map((tab) => {
               const Icon = tab.icon;
@@ -348,7 +299,6 @@ const App = () => {
             })}
           </div>
 
-          {/* Tab content */}
           {!currentLesson ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center">
               <Calendar size={36} className="mx-auto text-slate-300" />
@@ -378,97 +328,17 @@ const App = () => {
                   onExportPdf={handleExportPdf}
                 />
               )}
-
-              {activeTab === 'goals' && (
-                <div className="space-y-5">
-                  <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <h3 className="text-sm font-bold text-slate-900">Beweegdoelen generator</h3>
-                        <p className="mt-0.5 text-xs text-slate-500">
-                          Genereer gedifferentieerde doelen op basis van de activiteit
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={handleGenerateGoals}
-                        className="flex items-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-700"
-                      >
-                        <Sparkles size={15} />
-                        Genereer
-                      </button>
-                    </div>
-                    <div className="mt-4 grid gap-4 sm:grid-cols-2">
-                      <label className="grid gap-1.5 text-xs font-medium text-slate-600">
-                        Activiteit
-                        <input
-                          value={currentLesson.activity}
-                          onChange={(e) => updateCurrentLesson((l) => { l.activity = e.target.value; })}
-                          className="rounded-lg border-slate-200 text-sm"
-                          placeholder="Bijvoorbeeld: basketbal"
-                        />
-                      </label>
-                      <label className="grid gap-1.5 text-xs font-medium text-slate-600">
-                        Klas
-                        <input
-                          value={currentLesson.classLabel}
-                          onChange={(e) => updateCurrentLesson((l) => { l.classLabel = e.target.value; })}
-                          className="rounded-lg border-slate-200 text-sm"
-                        />
-                      </label>
-                    </div>
-                    <label className="mt-4 grid gap-1.5 text-xs font-medium text-slate-600">
-                      Prompt (optioneel)
-                      <textarea
-                        value={currentLesson.goalInput.prompt}
-                        onChange={(e) => updateCurrentLesson((l) => { l.goalInput.prompt = e.target.value; })}
-                        rows={3}
-                        className="rounded-lg border-slate-200 text-sm"
-                        placeholder="Bijvoorbeeld: Ik wil dat leerlingen de setshot kunnen uitvoeren..."
-                      />
-                    </label>
-                  </div>
-
-                  {currentLesson.goalOutput.baseGoal && (
-                    <div className="rounded-2xl border border-slate-200 bg-white p-5">
-                      <h3 className="text-sm font-bold text-slate-900">Gegenereerde doelen</h3>
-                      <div className="mt-4 space-y-4">
-                        <div className="rounded-xl bg-slate-50 p-4">
-                          <p className="text-xs font-bold text-slate-500">Basisdoel</p>
-                          <p className="mt-1 text-sm text-slate-700">{currentLesson.goalOutput.baseGoal}</p>
-                        </div>
-                        <div className="grid gap-3 sm:grid-cols-3">
-                          <div className="rounded-xl bg-blue-50 p-3">
-                            <p className="text-xs font-bold text-blue-600">Onder gemiddeld</p>
-                            <p className="mt-1 text-xs text-slate-600">{currentLesson.goalOutput.underAverage}</p>
-                          </div>
-                          <div className="rounded-xl bg-green-50 p-3">
-                            <p className="text-xs font-bold text-green-600">Gemiddeld</p>
-                            <p className="mt-1 text-xs text-slate-600">{currentLesson.goalOutput.average}</p>
-                          </div>
-                          <div className="rounded-xl bg-amber-50 p-3">
-                            <p className="text-xs font-bold text-amber-600">Boven gemiddeld</p>
-                            <p className="mt-1 text-xs text-slate-600">{currentLesson.goalOutput.aboveAverage}</p>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
             </>
           )}
         </section>
       </main>
 
-      {/* Toast */}
       {toast && (
         <div className="fixed bottom-5 right-5 rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-2xl">
           {toast}
         </div>
       )}
 
-      {/* Exporting overlay */}
       {exporting && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50">
           <div className="rounded-2xl bg-white px-8 py-6 text-center shadow-2xl">

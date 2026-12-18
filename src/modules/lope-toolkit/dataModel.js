@@ -10,40 +10,17 @@ const generateId = () => {
   return Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
 };
 
-export const createGoalInput = (overrides = {}) => ({
-  schoolType: 'voortgezet onderwijs',
-  classLabel: '2 vwo',
-  activity: 'basketbal',
-  prompt: '',
-  rolesText: '',
-  seriesContext: '',
-  ...overrides
-});
-
-export const createGoalOutput = (overrides = {}) => ({
-  baseGoal: '',
-  underAverage: '',
-  average: '',
-  aboveAverage: '',
-  roleVariants: [],
-  domain: '',
-  ...overrides
-});
-
 export const createLesson = (overrides = {}) => ({
   id: `lesson_${generateId()}`,
   title: 'Nieuwe les',
   date: new Date().toISOString().slice(0, 10),
-  schoolType: 'voortgezet onderwijs',
   classLabel: '2 vwo',
   activity: 'basketbal',
   notes: '',
   venueTemplateId: 'gymzaal-standard',
   venueDimensions: null,
-  selectedInventoryIds: [],
+  // General planner placements (used as starting point for phase plattegronden)
   layoutPlacements: [],
-  goalInput: createGoalInput(),
-  goalOutput: createGoalOutput(),
   lvf: createLvf(),
   createdAt: new Date().toISOString(),
   updatedAt: new Date().toISOString(),
@@ -51,18 +28,37 @@ export const createLesson = (overrides = {}) => ({
 });
 
 export const createEmptyData = () => ({
-  version: 4,
+  version: 5,
   lessons: [],
   lastUpdated: new Date().toISOString()
 });
 
-const normalizePlacements = (lesson) => {
-  const venue = venueLookup[lesson.venueTemplateId] || venueLookup['gymzaal-standard'];
-  const venueDimensions = getVenueDimensions(lesson, venue);
-
-  return (Array.isArray(lesson.layoutPlacements) ? lesson.layoutPlacements : []).map((placement) => {
+const normalizePlacements = (placements, venueDimensions) => {
+  return (Array.isArray(placements) ? placements : []).map((placement) => {
     const item = inventoryLookup[placement.inventoryItemId];
     return migrateLegacyPlacement(placement, item, venueDimensions);
+  });
+};
+
+const normalizeLesson = (lesson) => {
+  const venue = venueLookup[lesson.venueTemplateId] || venueLookup['gymzaal-standard'];
+  const venueDimensions = getVenueDimensions(lesson, venue);
+  const lvf = lesson.lvf ? { ...createLvf(), ...lesson.lvf } : createLvf();
+
+  // Normalize phase placements
+  ['inleiding', 'kern', 'afsluiting'].forEach((phase) => {
+    if (lvf[phase]?.organisatie?.placements) {
+      lvf[phase].organisatie.placements = normalizePlacements(
+        lvf[phase].organisatie.placements,
+        venueDimensions
+      );
+    }
+  });
+
+  return createLesson({
+    ...lesson,
+    lvf,
+    layoutPlacements: normalizePlacements(lesson.layoutPlacements, venueDimensions)
   });
 };
 
@@ -70,18 +66,9 @@ export const ensureDataShape = (raw) => {
   if (!raw || typeof raw !== 'object') return createEmptyData();
 
   return {
-    version: 4,
+    version: 5,
     lessons: Array.isArray(raw.lessons)
-      ? raw.lessons.map((lesson) =>
-          createLesson({
-            ...lesson,
-            goalInput: createGoalInput(lesson.goalInput),
-            goalOutput: createGoalOutput(lesson.goalOutput),
-            lvf: lesson.lvf ? { ...createLvf(), ...lesson.lvf } : createLvf(),
-            selectedInventoryIds: Array.isArray(lesson.selectedInventoryIds) ? lesson.selectedInventoryIds : [],
-            layoutPlacements: normalizePlacements(lesson)
-          })
-        )
+      ? raw.lessons.map(normalizeLesson)
       : [],
     lastUpdated: raw.lastUpdated || new Date().toISOString()
   };
@@ -102,74 +89,51 @@ export const createSampleData = () => {
   };
   sampleLvf.inleiding.activiteitMethodiek.leertaak = 'Warming-up: dribbelen en passen in tweetallen over de achterlijn.';
   sampleLvf.inleiding.didactiek.beweegaanwijzingen[0] = 'Houd de bal laag bij het dribbelen.';
-  sampleLvf.kern.instructiekern.arrangementen[0].leertaak = 'Setshot vanuit standbeen, fokus op armstrekking.';
+  sampleLvf.kern.instructiekern.arrangementen[0].leertaak = 'Setshot vanuit standbeen, focus op armstrekking.';
   sampleLvf.kern.instructiekern.arrangementen[1].leertaak = 'Setshot na aannemen van de bal in beweging.';
   sampleLvf.afsluiting.activiteitMethodiek.leertaak = 'Korte spelvorm 3-tegen-3 op twee baskets.';
+  sampleLvf.persoonlijkDoel.beroepsbekwaamheidId = 'instructie';
+  sampleLvf.persoonlijkDoel.criterion = 'Stemt instructie en aanwijzingen af op het niveau van de doelgroep';
+  sampleLvf.persoonlijkDoel.beschrijving = 'Ik wil deze week concreter differentiëren in mijn instructies.';
+
+  // Sample placements for the general planner
+  const plannerPlacements = [
+    {
+      id: `placement_${generateId()}`,
+      inventoryItemId: 'basketbal',
+      xM: 8.4, yM: 5.3, widthM: 0.5, heightM: 0.5,
+      rotation: 0, quantity: 6, renderMode: 'icon', zIndex: 1
+    },
+    {
+      id: `placement_${generateId()}`,
+      inventoryItemId: 'pilon',
+      xM: 13.2, yM: 3.8, widthM: 0.5, heightM: 0.5,
+      rotation: 0, quantity: 8, renderMode: 'icon', zIndex: 2
+    },
+    {
+      id: `placement_${generateId()}`,
+      inventoryItemId: 'bank',
+      xM: 2, yM: 2, widthM: 3.6, heightM: 0.26,
+      rotation: 0, quantity: 2, renderMode: 'footprint', zIndex: 3
+    }
+  ];
+
+  // Copy planner placements to each phase as starting point
+  const VenueDim = { width: 28, height: 16 };
+  sampleLvf.inleiding.organisatie.placements = plannerPlacements.map((p) => ({ ...p, id: `placement_${generateId()}` }));
+  sampleLvf.kern.organisatie.placements = plannerPlacements.map((p) => ({ ...p, id: `placement_${generateId()}` }));
+  sampleLvf.afsluiting.organisatie.placements = plannerPlacements.slice(0, 2).map((p) => ({ ...p, id: `placement_${generateId()}` }));
 
   return {
-    version: 4,
+    version: 5,
     lessons: [
       createLesson({
         title: 'Setshot basketbal',
         classLabel: '2 vwo',
         activity: 'basketbal',
-        selectedInventoryIds: ['basketbal', 'pilon', 'markeerschijf'],
         notes: 'Stationen in twee helften van de zaal. Eerst ritme, daarna schotkeuze.',
-        goalInput: createGoalInput({
-          classLabel: '2 vwo',
-          activity: 'basketbal',
-          prompt: 'Ik geef 2 vwo basketbal. Aan het einde van de les wil ik dat leerlingen de setshot kunnen uitvoeren.'
-        }),
-        goalOutput: createGoalOutput({
-          baseGoal:
-            'Leerlingen kunnen in een oefensituatie een setshot uitvoeren vanuit een stabiele basis, waarbij balbaan en armstrekking zichtbaar bijdragen aan richting naar de basket.',
-          underAverage:
-            'Onder gemiddeld: leerlingen kunnen vanuit stilstand een setshot uitvoeren van korte afstand.',
-          average:
-            'Gemiddeld: leerlingen kunnen na het aannemen van de bal een setshot uitvoeren vanaf middellange afstand.',
-          aboveAverage:
-            'Boven gemiddeld: leerlingen kunnen onder tijdsdruk een setshot uitvoeren na een keuze voor positie.',
-          domain: 'doelspellen'
-        }),
         lvf: sampleLvf,
-        layoutPlacements: [
-          {
-            id: `placement_${generateId()}`,
-            inventoryItemId: 'basketbal',
-            xM: 8.4,
-            yM: 5.3,
-            widthM: 0.5,
-            heightM: 0.5,
-            rotation: 0,
-            quantity: 6,
-            renderMode: 'icon',
-            zIndex: 1
-          },
-          {
-            id: `placement_${generateId()}`,
-            inventoryItemId: 'pilon',
-            xM: 13.2,
-            yM: 3.8,
-            widthM: 0.5,
-            heightM: 0.5,
-            rotation: 0,
-            quantity: 8,
-            renderMode: 'icon',
-            zIndex: 2
-          },
-          {
-            id: `placement_${generateId()}`,
-            inventoryItemId: 'bank',
-            xM: 2,
-            yM: 2,
-            widthM: 3.6,
-            heightM: 0.26,
-            rotation: 0,
-            quantity: 2,
-            renderMode: 'footprint',
-            zIndex: 3
-          }
-        ]
+        layoutPlacements: plannerPlacements
       })
     ],
     lastUpdated: new Date().toISOString()
