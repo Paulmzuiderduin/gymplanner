@@ -173,7 +173,7 @@ describe('LVF data model — multi-format', () => {
   });
 
   it('has correct LEERLIJNEN_PO from HAN source image', () => {
-    assert.ok(LEERLIJNEN_PO.includes('Balanmeren'));
+    assert.ok(LEERLIJNEN_PO.includes('Balanceren'));
     assert.ok(LEERLIJNEN_PO.includes('Klimmen'));
     assert.ok(LEERLIJNEN_PO.includes('Zwaaien'));
     assert.ok(LEERLIJNEN_PO.includes('Over de kop gaan'));

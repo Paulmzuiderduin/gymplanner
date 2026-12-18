@@ -1,0 +1,270 @@
+/**
+ * String-based SVG glyph generators for PDF export.
+ *
+ * These mirror the JSX glyphs in svgGlyphs.jsx but return raw SVG strings
+ * instead of React elements. This avoids the react-dom/server dependency
+ * in the browser bundle.
+ *
+ * All glyphs use a canonical 100x100 viewBox.
+ * Stroke-based line icon style (Lucide-inspired).
+ */
+
+const SW = 5; // stroke width
+const STROKE = `stroke-width="${SW}" stroke-linecap="round" stroke-linejoin="round" fill="none"`;
+
+// ---------------------------------------------------------------------------
+// Footprint glyphs — string versions
+// ---------------------------------------------------------------------------
+
+const FootprintStrings = {
+  bench: (c) => `
+    <rect x="4" y="30" width="92" height="20" rx="3" stroke="${c}" ${STROKE}/>
+    <line x1="14" y1="50" x2="14" y2="92" stroke="${c}" ${STROKE}/>
+    <line x1="86" y1="50" x2="86" y2="92" stroke="${c}" ${STROKE}/>
+    <line x1="38" y1="50" x2="38" y2="92" stroke="${c}" ${STROKE}/>
+    <line x1="62" y1="50" x2="62" y2="92" stroke="${c}" ${STROKE}/>
+    <line x1="14" y1="72" x2="86" y2="72" stroke="${c}" ${STROKE}/>`,
+  mat: (c) => `
+    <rect x="4" y="4" width="92" height="92" rx="8" stroke="${c}" ${STROKE}/>
+    <path d="M20 20 L30 20 M20 20 L20 30" stroke="${c}" ${STROKE}/>
+    <path d="M80 80 L70 80 M80 80 L80 70" stroke="${c}" ${STROKE}/>`,
+  box: (c) => `
+    <rect x="10" y="20" width="80" height="70" rx="3" stroke="${c}" ${STROKE}/>
+    <line x1="10" y1="40" x2="90" y2="40" stroke="${c}" ${STROKE}/>
+    <line x1="10" y1="60" x2="90" y2="60" stroke="${c}" ${STROKE}/>
+    <line x1="35" y1="30" x2="65" y2="30" stroke="${c}" ${STROKE}/>`,
+  vault: (c) => `
+    <path d="M15 45 Q50 20 85 45 L80 65 L20 65 Z" stroke="${c}" ${STROKE}/>
+    <line x1="25" y1="65" x2="25" y2="92" stroke="${c}" ${STROKE}/>
+    <line x1="75" y1="65" x2="75" y2="92" stroke="${c}" ${STROKE}/>
+    <line x1="30" y1="40" x2="30" y2="30" stroke="${c}" ${STROKE}/>
+    <line x1="70" y1="40" x2="70" y2="30" stroke="${c}" ${STROKE}/>`,
+  board: (c) => `
+    <path d="M10 85 L85 15 L95 30 L25 95 Z" stroke="${c}" ${STROKE}/>
+    <line x1="25" y1="95" x2="15" y2="95" stroke="${c}" ${STROKE}/>
+    <line x1="85" y1="15" x2="95" y2="15" stroke="${c}" ${STROKE}/>`,
+  trampoline: (c) => `
+    <rect x="8" y="25" width="84" height="40" rx="10" stroke="${c}" ${STROKE}/>
+    <rect x="20" y="33" width="60" height="24" rx="6" stroke="${c}" ${STROKE}/>
+    <line x1="18" y1="65" x2="18" y2="92" stroke="${c}" ${STROKE}/>
+    <line x1="82" y1="65" x2="82" y2="92" stroke="${c}" ${STROKE}/>
+    <line x1="38" y1="65" x2="38" y2="88" stroke="${c}" ${STROKE}/>
+    <line x1="62" y1="65" x2="62" y2="88" stroke="${c}" ${STROKE}/>`,
+  rope: (c) => `
+    <line x1="50" y1="5" x2="50" y2="95" stroke="${c}" ${STROKE}/>
+    <circle cx="50" cy="25" r="4" fill="${c}"/>
+    <circle cx="50" cy="50" r="4" fill="${c}"/>
+    <circle cx="50" cy="75" r="4" fill="${c}"/>`,
+  rings: (c) => `
+    <line x1="30" y1="5" x2="30" y2="30" stroke="${c}" ${STROKE}/>
+    <line x1="70" y1="5" x2="70" y2="30" stroke="${c}" ${STROKE}/>
+    <circle cx="30" cy="55" r="20" stroke="${c}" ${STROKE}/>
+    <circle cx="70" cy="55" r="20" stroke="${c}" ${STROKE}/>`,
+  ladder: (c) => `
+    <line x1="25" y1="5" x2="25" y2="95" stroke="${c}" ${STROKE}/>
+    <line x1="75" y1="5" x2="75" y2="95" stroke="${c}" ${STROKE}/>
+    <line x1="25" y1="20" x2="75" y2="20" stroke="${c}" ${STROKE}/>
+    <line x1="25" y1="40" x2="75" y2="40" stroke="${c}" ${STROKE}/>
+    <line x1="25" y1="60" x2="75" y2="60" stroke="${c}" ${STROKE}/>
+    <line x1="25" y1="80" x2="75" y2="80" stroke="${c}" ${STROKE}/>`,
+  bar: (c) => `
+    <line x1="5" y1="30" x2="95" y2="30" stroke="${c}" ${STROKE}/>
+    <line x1="20" y1="30" x2="20" y2="92" stroke="${c}" ${STROKE}/>
+    <line x1="80" y1="30" x2="80" y2="92" stroke="${c}" ${STROKE}/>
+    <line x1="10" y1="92" x2="30" y2="92" stroke="${c}" ${STROKE}/>
+    <line x1="70" y1="92" x2="90" y2="92" stroke="${c}" ${STROKE}/>`,
+  goal: (c) => `
+    <path d="M10 90 L10 15 L90 15 L90 90" stroke="${c}" ${STROKE}/>
+    <line x1="10" y1="90" x2="90" y2="90" stroke="${c}" ${STROKE}/>
+    <line x1="10" y1="15" x2="90" y2="90" stroke="${c}" stroke-width="${SW * 0.5}" opacity="0.4" fill="none"/>
+    <line x1="90" y1="15" x2="10" y2="90" stroke="${c}" stroke-width="${SW * 0.5}" opacity="0.4" fill="none"/>`,
+  net: (c) => `
+    <line x1="15" y1="10" x2="15" y2="90" stroke="${c}" ${STROKE}/>
+    <line x1="85" y1="10" x2="85" y2="90" stroke="${c}" ${STROKE}/>
+    <line x1="15" y1="30" x2="85" y2="30" stroke="${c}" ${STROKE}/>
+    <line x1="15" y1="50" x2="85" y2="50" stroke="${c}" stroke-width="${SW * 0.4}" opacity="0.4" fill="none"/>
+    <line x1="15" y1="70" x2="85" y2="70" stroke="${c}" stroke-width="${SW * 0.4}" opacity="0.4" fill="none"/>
+    <line x1="40" y1="30" x2="40" y2="90" stroke="${c}" stroke-width="${SW * 0.4}" opacity="0.4" fill="none"/>
+    <line x1="60" y1="30" x2="60" y2="90" stroke="${c}" stroke-width="${SW * 0.4}" opacity="0.4" fill="none"/>`,
+  stick: (c) => `
+    <line x1="15" y1="85" x2="80" y2="20" stroke="${c}" ${STROKE}/>
+    <path d="M80 20 Q90 15 85 30" stroke="${c}" ${STROKE}/>`,
+  tape: (c) => `<line x1="5" y1="50" x2="95" y2="50" stroke="${c}" ${STROKE} stroke-dasharray="12 8"/>`,
+  cart: (c) => `
+    <rect x="12" y="20" width="76" height="45" rx="4" stroke="${c}" ${STROKE}/>
+    <circle cx="30" cy="80" r="8" stroke="${c}" ${STROKE}/>
+    <circle cx="70" cy="80" r="8" stroke="${c}" ${STROKE}/>
+    <line x1="88" y1="30" x2="98" y2="30" stroke="${c}" ${STROKE}/>`,
+  cabinet: (c) => `
+    <rect x="15" y="8" width="70" height="84" rx="3" stroke="${c}" ${STROKE}/>
+    <line x1="50" y1="8" x2="50" y2="92" stroke="${c}" ${STROKE}/>
+    <circle cx="42" cy="50" r="2" fill="${c}"/>
+    <circle cx="58" cy="50" r="2" fill="${c}"/>`,
+  rack: (c) => `
+    <line x1="20" y1="92" x2="20" y2="15" stroke="${c}" ${STROKE}/>
+    <line x1="80" y1="92" x2="80" y2="15" stroke="${c}" ${STROKE}/>
+    <line x1="20" y1="92" x2="80" y2="92" stroke="${c}" ${STROKE}/>
+    <line x1="20" y1="15" x2="80" y2="15" stroke="${c}" ${STROKE}/>
+    <circle cx="50" cy="35" r="12" stroke="${c}" ${STROKE}/>
+    <circle cx="50" cy="65" r="12" stroke="${c}" ${STROKE}/>`,
+  whiteboard: (c) => `
+    <rect x="8" y="12" width="84" height="55" rx="3" stroke="${c}" ${STROKE}/>
+    <line x1="25" y1="67" x2="25" y2="88" stroke="${c}" ${STROKE}/>
+    <line x1="75" y1="67" x2="75" y2="88" stroke="${c}" ${STROKE}/>
+    <circle cx="25" cy="92" r="4" stroke="${c}" ${STROKE}/>
+    <circle cx="75" cy="92" r="4" stroke="${c}" ${STROKE}/>`,
+  tray: (c) => `
+    <path d="M10 35 L90 35 L80 75 L20 75 Z" stroke="${c}" ${STROKE}/>
+    <ellipse cx="50" cy="35" rx="40" ry="8" stroke="${c}" ${STROKE}/>`,
+  scoreboard: (c) => `
+    <rect x="10" y="10" width="80" height="50" rx="3" stroke="${c}" ${STROKE}/>
+    <line x1="50" y1="10" x2="50" y2="60" stroke="${c}" ${STROKE}/>
+    <line x1="10" y1="35" x2="90" y2="35" stroke="${c}" ${STROKE}/>
+    <line x1="50" y1="60" x2="50" y2="92" stroke="${c}" ${STROKE}/>
+    <line x1="30" y1="92" x2="70" y2="92" stroke="${c}" ${STROKE}/>`,
+};
+
+// ---------------------------------------------------------------------------
+// Symbol glyphs — string versions
+// ---------------------------------------------------------------------------
+
+const SymbolStrings = {
+  ball: (c) => `
+    <circle cx="50" cy="50" r="36" stroke="${c}" ${STROKE}/>
+    <path d="M20 35 Q50 45 80 35" stroke="${c}" stroke-width="${SW * 0.6}" fill="none" stroke-linecap="round"/>
+    <path d="M25 70 Q50 60 75 70" stroke="${c}" stroke-width="${SW * 0.6}" fill="none" stroke-linecap="round"/>`,
+  basketball: (c) => `
+    <circle cx="50" cy="50" r="36" stroke="${c}" ${STROKE}/>
+    <line x1="14" y1="50" x2="86" y2="50" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>
+    <line x1="50" y1="14" x2="50" y2="86" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>
+    <path d="M28 22 Q38 50 28 78" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>
+    <path d="M72 22 Q62 50 72 78" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>`,
+  soccerball: (c) => `
+    <circle cx="50" cy="50" r="36" stroke="${c}" ${STROKE}/>
+    <polygon points="50,38 60,45 56,58 44,58 40,45" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>
+    <line x1="50" y1="38" x2="50" y2="18" stroke="${c}" stroke-width="${SW * 0.5}" fill="none"/>
+    <line x1="60" y1="45" x2="78" y2="38" stroke="${c}" stroke-width="${SW * 0.5}" fill="none"/>
+    <line x1="56" y1="58" x2="68" y2="76" stroke="${c}" stroke-width="${SW * 0.5}" fill="none"/>
+    <line x1="44" y1="58" x2="32" y2="76" stroke="${c}" stroke-width="${SW * 0.5}" fill="none"/>
+    <line x1="40" y1="45" x2="22" y2="38" stroke="${c}" stroke-width="${SW * 0.5}" fill="none"/>`,
+  volleyball: (c) => `
+    <circle cx="50" cy="50" r="36" stroke="${c}" ${STROKE}/>
+    <path d="M32 18 Q45 50 35 82" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>
+    <path d="M68 22 Q50 45 65 78" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>
+    <path d="M18 50 Q50 42 82 55" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>`,
+  handball: (c) => `
+    <circle cx="50" cy="50" r="36" stroke="${c}" ${STROKE}/>
+    <path d="M28 32 Q50 38 72 32" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>
+    <path d="M30 68 Q50 60 70 68" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>
+    <path d="M50 18 Q55 50 50 82" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>`,
+  korfball: (c) => `
+    <circle cx="50" cy="50" r="36" stroke="${c}" ${STROKE}/>
+    <line x1="22" y1="40" x2="78" y2="40" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>
+    <path d="M28 65 Q50 55 72 65" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>`,
+  hockeyball: (c) => `
+    <circle cx="50" cy="50" r="30" stroke="${c}" ${STROKE}/>
+    <circle cx="42" cy="42" r="3" fill="${c}"/>
+    <circle cx="58" cy="42" r="3" fill="${c}"/>
+    <circle cx="50" cy="58" r="3" fill="${c}"/>`,
+  tennisball: (c) => `
+    <circle cx="50" cy="50" r="36" stroke="${c}" ${STROKE}/>
+    <path d="M28 18 Q18 50 28 82" stroke="${c}" stroke-width="${SW * 0.8}" fill="none"/>
+    <path d="M72 18 Q82 50 72 82" stroke="${c}" stroke-width="${SW * 0.8}" fill="none"/>`,
+  medicineball: (c) => `
+    <circle cx="50" cy="50" r="36" stroke="${c}" ${STROKE}/>
+    <line x1="30" y1="35" x2="70" y2="35" stroke="${c}" stroke-width="${SW * 0.5}" fill="none"/>
+    <line x1="25" y1="50" x2="75" y2="50" stroke="${c}" stroke-width="${SW * 0.5}" fill="none"/>
+    <line x1="30" y1="65" x2="70" y2="65" stroke="${c}" stroke-width="${SW * 0.5}" fill="none"/>`,
+  'oval-ball': (c) => `
+    <ellipse cx="50" cy="50" rx="38" ry="24" transform="rotate(-20 50 50)" stroke="${c}" ${STROKE}/>
+    <line x1="30" y1="42" x2="70" y2="58" stroke="${c}" stroke-width="${SW * 0.5}" fill="none" transform="rotate(-20 50 50)"/>`,
+  ring: (c) => `
+    <circle cx="50" cy="50" r="34" stroke="${c}" stroke-width="${SW * 1.5}" fill="none" stroke-linecap="round"/>
+    <circle cx="50" cy="50" r="18" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>`,
+  disc: (c) => `
+    <ellipse cx="50" cy="50" rx="38" ry="16" stroke="${c}" ${STROKE}/>
+    <ellipse cx="50" cy="46" rx="30" ry="10" stroke="${c}" stroke-width="${SW * 0.5}" opacity="0.5" fill="none"/>`,
+  cone: (c) => `
+    <path d="M50 12 L78 82 L22 82 Z" stroke="${c}" ${STROKE}/>
+    <line x1="15" y1="90" x2="85" y2="90" stroke="${c}" ${STROKE}/>
+    <line x1="36" y1="52" x2="64" y2="52" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>`,
+  marker: (c) => `
+    <circle cx="50" cy="65" r="22" stroke="${c}" ${STROKE}/>
+    <rect x="42" y="18" width="16" height="28" rx="3" stroke="${c}" ${STROKE}/>`,
+  bag: (c) => `
+    <path d="M28 30 Q50 20 72 30 L68 80 Q50 88 32 80 Z" stroke="${c}" ${STROKE}/>
+    <path d="M35 30 Q50 25 65 30" stroke="${c}" stroke-width="${SW * 0.5}" fill="none"/>`,
+  blocks: (c) => `
+    <rect x="15" y="52" width="28" height="28" rx="3" stroke="${c}" ${STROKE}/>
+    <rect x="57" y="20" width="28" height="28" rx="3" stroke="${c}" ${STROKE}/>`,
+  juggle: (c) => `
+    <circle cx="30" cy="65" r="14" stroke="${c}" ${STROKE}/>
+    <circle cx="70" cy="65" r="14" stroke="${c}" ${STROKE}/>
+    <circle cx="50" cy="30" r="14" stroke="${c}" ${STROKE}/>`,
+  bib: (c) => `
+    <path d="M32 15 L42 15 L42 25 L58 25 L58 15 L68 15 L65 85 L35 85 Z" stroke="${c}" ${STROKE}/>
+    <path d="M42 25 Q50 32 58 25" stroke="${c}" stroke-width="${SW * 0.5}" fill="none"/>`,
+  base: (c) => `<polygon points="50,15 80,40 68,85 32,85 20,40" stroke="${c}" ${STROKE}/>`,
+  shuttle: (c) => `
+    <circle cx="50" cy="75" r="10" stroke="${c}" ${STROKE}/>
+    <path d="M50 65 L50 20" stroke="${c}" ${STROKE}/>
+    <path d="M38 30 L50 50 L62 30" stroke="${c}" ${STROKE}/>
+    <path d="M32 20 L50 45 L68 20" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>`,
+  timer: (c) => `
+    <circle cx="50" cy="58" r="28" stroke="${c}" ${STROKE}/>
+    <line x1="50" y1="30" x2="50" y2="18" stroke="${c}" ${STROKE}/>
+    <line x1="40" y1="18" x2="60" y2="18" stroke="${c}" ${STROKE}/>
+    <line x1="50" y1="58" x2="62" y2="46" stroke="${c}" ${STROKE}/>
+    <circle cx="50" cy="58" r="2" fill="${c}"/>`,
+  pump: (c) => `
+    <rect x="38" y="30" width="24" height="45" rx="4" stroke="${c}" ${STROKE}/>
+    <line x1="50" y1="30" x2="50" y2="12" stroke="${c}" ${STROKE}/>
+    <line x1="42" y1="12" x2="58" y2="12" stroke="${c}" ${STROKE}/>
+    <line x1="62" y1="40" x2="82" y2="40" stroke="${c}" ${STROKE}/>
+    <rect x="42" y="78" width="16" height="8" rx="2" stroke="${c}" ${STROKE}/>`,
+  whistle: (c) => `
+    <path d="M22 58 Q22 42 38 42 L58 42 L58 68 L38 68 Q22 68 22 58 Z" stroke="${c}" ${STROKE}/>
+    <circle cx="72" cy="50" r="10" stroke="${c}" ${STROKE}/>
+    <line x1="58" y1="50" x2="62" y2="50" stroke="${c}" ${STROKE}/>`,
+  racket: (c) => `
+    <ellipse cx="58" cy="32" rx="22" ry="26" stroke="${c}" ${STROKE}/>
+    <line x1="46" y1="18" x2="46" y2="46" stroke="${c}" stroke-width="${SW * 0.4}" opacity="0.5" fill="none"/>
+    <line x1="58" y1="10" x2="58" y2="54" stroke="${c}" stroke-width="${SW * 0.4}" opacity="0.5" fill="none"/>
+    <line x1="70" y1="18" x2="70" y2="46" stroke="${c}" stroke-width="${SW * 0.4}" opacity="0.5" fill="none"/>
+    <line x1="40" y1="32" x2="76" y2="32" stroke="${c}" stroke-width="${SW * 0.4}" opacity="0.5" fill="none"/>
+    <line x1="44" y1="52" x2="22" y2="88" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round"/>`,
+  paddle: (c) => `
+    <circle cx="55" cy="32" r="20" stroke="${c}" ${STROKE}/>
+    <line x1="42" y1="48" x2="22" y2="85" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round"/>`,
+};
+
+// ---------------------------------------------------------------------------
+// Public API
+// ---------------------------------------------------------------------------
+
+/**
+ * Returns an SVG string for an item glyph, positioned and scaled.
+ *
+ * @param {object} item - Inventory item with imageKey, color, renderMode
+ * @param {object} opts - { x, y, width, height, rotation } in meters
+ * @returns {string} SVG string
+ */
+export const itemGlyphToSvgString = (item, { x = 0, y = 0, width = 1, height = 1, rotation = 0 } = {}) => {
+  if (!item) return '';
+
+  const color = item.color || '#64748b';
+  const key = item.imageKey || 'ball';
+  const isFootprint = item.renderMode === 'footprint';
+
+  const glyphs = isFootprint ? FootprintStrings : SymbolStrings;
+  const renderGlyph = glyphs[key] || glyphs.ball || SymbolStrings.ball;
+
+  const scaleX = width / 100;
+  const scaleY = height / 100;
+  const centerX = width / 2;
+  const centerY = height / 2;
+
+  const glyphContent = renderGlyph(color);
+
+  return `<g transform="translate(${x} ${y}) rotate(${rotation} ${centerX} ${centerY}) scale(${scaleX} ${scaleY})">${glyphContent}</g>`;
+};

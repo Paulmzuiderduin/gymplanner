@@ -63,7 +63,7 @@ export const ONDERWIJS_TYPES = [
 ];
 
 export const LEERLIJNEN_PO = [
-  'Balanmeren',
+  'Balanceren',
   'Klimmen',
   'Zwaaien',
   'Over de kop gaan',

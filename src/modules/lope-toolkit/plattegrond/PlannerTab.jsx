@@ -35,8 +35,9 @@ const PlannerTab = ({
   lesson,
   onUpdateLesson,
   showToast,
+  initialPhase = 'inleiding',
 }) => {
-  const [activePhase, setActivePhase] = useState('inleiding');
+  const [activePhase, setActivePhase] = useState(initialPhase);
   const [inventorySearch, setInventorySearch] = useState('');
   const [selectedPlacementId, setSelectedPlacementId] = useState('');
   const [showGrid, setShowGrid] = useState(true);

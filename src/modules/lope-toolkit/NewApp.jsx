@@ -30,6 +30,7 @@ const App = () => {
   const [activeTab, setActiveTab] = useState('planner');
   const [toast, setToast] = useState('');
   const [exporting, setExporting] = useState(false);
+  const [plannerPhase, setPlannerPhase] = useState('inleiding');
   const toastTimerRef = useRef(null);
 
   useEffect(() => {
@@ -318,6 +319,7 @@ const App = () => {
                   lesson={currentLesson}
                   onUpdateLesson={updateCurrentLesson}
                   showToast={showToast}
+                  initialPhase={plannerPhase}
                 />
               )}
 
@@ -326,7 +328,10 @@ const App = () => {
                   lesson={currentLesson}
                   onUpdateLesson={updateCurrentLesson}
                   onExportPdf={handleExportPdf}
-                  onGoToPlanner={() => setActiveTab('planner')}
+                  onGoToPlanner={(phase) => {
+                    setPlannerPhase(phase || 'inleiding');
+                    setActiveTab('planner');
+                  }}
                 />
               )}
             </>

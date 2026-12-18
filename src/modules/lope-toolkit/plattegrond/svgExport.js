@@ -1,6 +1,4 @@
-import React from 'react';
-import { renderToStaticMarkup } from 'react-dom/server';
-import { ItemGlyphSVG } from './svgGlyphs';
+import { itemGlyphToSvgString } from './svgGlyphStrings';
 import { getVenueBackground } from './venueLines';
 
 /**
@@ -66,7 +64,7 @@ export const buildPlattegrondSvgString = ({
   // Render venue lines
   const linesSvg = lineElements.map(renderVenueLineElement).join('\n');
 
-  // Render placements using React's server renderer for the glyphs
+  // Render placements using string-based glyphs (no React dependency)
   const placementsSvg = [...placements]
     .sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0))
     .map((placement) => {
@@ -78,33 +76,25 @@ export const buildPlattegrondSvgString = ({
       const centerY = placement.yM + placement.heightM / 2;
 
       if (isFootprint) {
-        const glyph = renderToStaticMarkup(
-          React.createElement(ItemGlyphSVG, {
-            item,
-            x: placement.xM,
-            y: placement.yM,
-            width: placement.widthM,
-            height: placement.heightM,
-            rotation: placement.rotation,
-          })
-        );
-        return glyph;
+        return itemGlyphToSvgString(item, {
+          x: placement.xM,
+          y: placement.yM,
+          width: placement.widthM,
+          height: placement.heightM,
+          rotation: placement.rotation,
+        });
       }
 
       // Symbol: fixed visual size centered on placement
       const symbolSize = Math.max(MIN_SYMBOL_SIZE, placement.widthM);
       const halfSize = symbolSize / 2;
-      const glyph = renderToStaticMarkup(
-        React.createElement(ItemGlyphSVG, {
-          item,
-          x: centerX - halfSize,
-          y: centerY - halfSize,
-          width: symbolSize,
-          height: symbolSize,
-          rotation: placement.rotation,
-        })
-      );
-      return glyph;
+      return itemGlyphToSvgString(item, {
+        x: centerX - halfSize,
+        y: centerY - halfSize,
+        width: symbolSize,
+        height: symbolSize,
+        rotation: placement.rotation,
+      });
     })
     .join('\n');
 

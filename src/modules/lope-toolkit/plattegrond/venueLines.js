@@ -1,59 +1,44 @@
 /**
- * Venue line builders — HAN ALO style.
+ * Venue line builders — Dutch NISAV standard.
  *
- * Design principles (from HAN Tekenprogramma PowerPoint):
- * - Bright, saturated colors (HAN palette: red, yellow, green, blue)
- * - Clean, minimal line markings — no chaotic overlaps
- * - Sport selector: show ONE sport's lines at a time, or 'all', or 'blanco'
- * - Thick, clear lines that are visible on screen and in print
+ * Official Dutch sports floor marking standards:
+ * - Line width: 50mm (0.05m) for all sports
+ * - Basketball: Red RAL 3020 (#D40000), court 28×15m
+ * - Volleyball: Yellow RAL 1023 (#F5C800), court 18×9m
+ * - Badminton: Blue RAL 5012 (#0055AA), court 13.4×6.1m (doubles)
+ * - Handball/combiveld: Black RAL 9005 (#000000), court 40×20m
  *
- * Line modes for indoor venues:
- * - 'blanco': just the outer boundary, no sport lines
- * - 'basketball': only basketball markings
- * - 'volleyball': only volleyball markings
- * - 'badminton': only badminton markings
- * - 'handball': only handball markings (sporthal)
- * - 'all': all sports combined (use sparingly — can be chaotic)
- *
- * All coordinates are in meters. Line widths are in meters.
+ * Design principle: ONE sport clearly visible at a time.
+ * Use 'blanco' for custom setups without preset lines.
+ * Source: NISAV informatieblad sportvloerbelijning
  */
 
 const round = (v) => Number(v.toFixed(3));
 
-// HAN ALO color palette (from Tekenprogramma PowerPoint)
-export const HAN_COLORS = {
-  red: '#FF0000',
-  yellow: '#FFFF00',
-  green: '#00B050',
-  blue: '#0070C0',
-  orange: '#FF6600',
-  purple: '#7030A0',
-  white: '#FFFFFF',
-  black: '#000000',
-  courtBoundary: '#333333',
+// Official Dutch RAL colors for sports floor markings
+export const RAL_COLORS = {
+  basketball: '#D40000',   // RAL 3020 — Verkeersrood
+  volleyball: '#F5C800',   // RAL 1023 — Verkeersgeel
+  badminton: '#0055AA',    // RAL 5012 — Lichtblauw
+  handball: '#222222',     // RAL 9005 — Zwart (combiveld)
+  boundary: '#555555',     // Grijs voor zaalgrens
+  court: '#FFFFFF',        // Wit voor buitenlijnen (outdoor)
 };
 
-// Sport-specific line colors (HAN style — bright and clear)
 export const LINE_COLORS = {
-  court: '#FFFFFF',
-  boundary: '#333333',
-  basketball: HAN_COLORS.red,
-  volleyball: HAN_COLORS.yellow,
-  badminton: HAN_COLORS.blue,
-  handball: HAN_COLORS.green,
-  korfball: HAN_COLORS.orange,
+  court: RAL_COLORS.court,
+  boundary: RAL_COLORS.boundary,
+  basketball: RAL_COLORS.basketball,
+  volleyball: RAL_COLORS.volleyball,
+  badminton: RAL_COLORS.badminton,
+  handball: RAL_COLORS.handball,
+  korfball: RAL_COLORS.handball,
   neutral: '#CCCCCC',
 };
 
-// Background colors per venue type
-export const VENUE_BACKGROUNDS = {
-  hall: '#F5F0E6',      // Light cream — gymzaal floor
-  hallDark: '#E8DCC0',  // Darker cream
-  field: '#7AB87A',     // Grass green
-  fieldDark: '#5A9A5A', // Darker grass
-  track: '#C17862',     // Athletics track red-brown
-  blanco: '#FAFAFA',    // Nearly white — blanco mode
-};
+// NISAV standard line width: 50mm = 0.05m
+const LW = 0.05;
+const LW_BOUNDARY = 0.08;
 
 // ---------------------------------------------------------------------------
 // Element factories
@@ -62,7 +47,7 @@ export const VENUE_BACKGROUNDS = {
 const rect = (x, y, width, height, opts = {}) => ({
   type: 'rect', x: round(x), y: round(y), width: round(width), height: round(height),
   stroke: opts.stroke || LINE_COLORS.court,
-  strokeWidth: opts.strokeWidth ?? 0.08,
+  strokeWidth: opts.strokeWidth ?? LW,
   fill: opts.fill || 'none',
   rx: opts.rx || 0,
   dash: opts.dash,
@@ -71,256 +56,300 @@ const rect = (x, y, width, height, opts = {}) => ({
 const line = (x1, y1, x2, y2, opts = {}) => ({
   type: 'line', x1: round(x1), y1: round(y1), x2: round(x2), y2: round(y2),
   stroke: opts.stroke || LINE_COLORS.court,
-  strokeWidth: opts.strokeWidth ?? 0.08,
+  strokeWidth: opts.strokeWidth ?? LW,
   dash: opts.dash,
 });
 
 const circle = (cx, cy, r, opts = {}) => ({
   type: 'circle', cx: round(cx), cy: round(cy), r: round(r),
   stroke: opts.stroke || LINE_COLORS.court,
-  strokeWidth: opts.strokeWidth ?? 0.08,
+  strokeWidth: opts.strokeWidth ?? LW,
   fill: opts.fill || 'none',
 });
 
 const path = (d, opts = {}) => ({
   type: 'path', d,
   stroke: opts.stroke || LINE_COLORS.court,
-  strokeWidth: opts.strokeWidth ?? 0.08,
+  strokeWidth: opts.strokeWidth ?? LW,
   fill: opts.fill || 'none',
   dash: opts.dash,
 });
 
 // ---------------------------------------------------------------------------
-// Boundary helper — always drawn regardless of mode
+// Boundary — always drawn
 // ---------------------------------------------------------------------------
 
 const buildBoundary = ({ width, height }) => [
-  rect(0.15, 0.15, width - 0.3, height - 0.3, {
+  rect(0.1, 0.1, width - 0.2, height - 0.2, {
     stroke: LINE_COLORS.boundary,
-    strokeWidth: 0.1,
+    strokeWidth: LW_BOUNDARY,
   }),
 ];
 
 // ---------------------------------------------------------------------------
-// Basketball lines (FIBA) — clean and minimal
+// Basketball — FIBA 28×15m, scaled to fit venue
+// One full court, centered
 // ---------------------------------------------------------------------------
 
 const buildBasketballLines = ({ width, height }) => {
   const elements = [];
-  const cx = width / 2;
-  const cy = height / 2;
   const color = LINE_COLORS.basketball;
 
-  // Full court boundary
-  const margin = 1;
-  const courtW = width - margin * 2;
-  const courtH = height - margin * 2;
+  // FIBA court: 28×15m. Scale to fit venue with margin.
+  const margin = 1.5;
+  const availW = width - margin * 2;
+  const availH = height - margin * 2;
+  const scale = Math.min(availW / 28, availH / 15);
+  const courtW = 28 * scale;
+  const courtH = 15 * scale;
+  const x0 = (width - courtW) / 2;
+  const y0 = (height - courtH) / 2;
+  const cx = width / 2;
+  const cy = height / 2;
 
-  elements.push(rect(margin, margin, courtW, courtH, { stroke: color, strokeWidth: 0.1 }));
+  // Court boundary
+  elements.push(rect(x0, y0, courtW, courtH, { stroke: color, strokeWidth: LW }));
 
   // Halfway line
-  elements.push(line(cx, margin, cx, height - margin, { stroke: color, strokeWidth: 0.08 }));
+  elements.push(line(cx, y0, cx, y0 + courtH, { stroke: color, strokeWidth: LW }));
 
-  // Center circle
-  elements.push(circle(cx, cy, 1.8, { stroke: color, strokeWidth: 0.08 }));
+  // Center circle (r=1.80m)
+  elements.push(circle(cx, cy, 1.80 * scale, { stroke: color, strokeWidth: LW }));
 
-  // Key areas (both ends) — simplified
-  const keyW = Math.min(5.8, courtW * 0.2);
-  const keyH = Math.min(4.9, courtH * 0.35);
+  // Key/paint area (5.80m × 4.90m) at each end
+  const keyW = 5.80 * scale;
+  const keyH = 4.90 * scale;
   const keyY = cy - keyH / 2;
+  elements.push(rect(x0, keyY, keyW, keyH, { stroke: color, strokeWidth: LW }));
+  elements.push(rect(x0 + courtW - keyW, keyY, keyW, keyH, { stroke: color, strokeWidth: LW }));
 
-  elements.push(rect(margin, keyY, keyW, keyH, { stroke: color, strokeWidth: 0.08 }));
-  elements.push(rect(width - margin - keyW, keyY, keyW, keyH, { stroke: color, strokeWidth: 0.08 }));
+  // Free-throw circle (r=1.80m) at top of key
+  elements.push(circle(x0 + keyW, cy, 1.80 * scale, { stroke: color, strokeWidth: LW }));
+  elements.push(circle(x0 + courtW - keyW, cy, 1.80 * scale, { stroke: color, strokeWidth: LW }));
 
-  // Free-throw circles
-  elements.push(circle(margin + keyW, cy, 1.8, { stroke: color, strokeWidth: 0.06 }));
-  elements.push(circle(width - margin - keyW, cy, 1.8, { stroke: color, strokeWidth: 0.06 }));
+  // Three-point line (6.75m arc from basket center)
+  // Basket is 1.575m from baseline
+  const basketOffset = 1.575 * scale;
+  const threePtR = 6.75 * scale;
+  const cornerThreeX = x0 + 0.90 * scale; // 0.90m from sideline
 
-  // Three-point arcs (simplified)
-  const threePtR = Math.min(6.75, courtH * 0.4);
+  // Left three-point line
+  elements.push(line(cornerThreeX, y0, cornerThreeX, cy - 2.99 * scale, { stroke: color, strokeWidth: LW }));
   elements.push(path(
-    `M ${round(margin)} ${round(cy - threePtR * 0.85)} A ${round(threePtR)} ${round(threePtR)} 0 0 1 ${round(margin)} ${round(cy + threePtR * 0.85)}`,
-    { stroke: color, strokeWidth: 0.08 }
+    `M ${round(cornerThreeX)} ${round(cy - 2.99 * scale)} A ${round(threePtR)} ${round(threePtR)} 0 0 1 ${round(cornerThreeX)} ${round(cy + 2.99 * scale)}`,
+    { stroke: color, strokeWidth: LW }
   ));
+  elements.push(line(cornerThreeX, cy + 2.99 * scale, cornerThreeX, y0 + courtH, { stroke: color, strokeWidth: LW }));
+
+  // Right three-point line (mirrored)
+  const cornerThreeXRight = x0 + courtW - 0.90 * scale;
+  elements.push(line(cornerThreeXRight, y0, cornerThreeXRight, cy - 2.99 * scale, { stroke: color, strokeWidth: LW }));
   elements.push(path(
-    `M ${round(width - margin)} ${round(cy - threePtR * 0.85)} A ${round(threePtR)} ${round(threePtR)} 0 0 0 ${round(width - margin)} ${round(cy + threePtR * 0.85)}`,
-    { stroke: color, strokeWidth: 0.08 }
+    `M ${round(cornerThreeXRight)} ${round(cy - 2.99 * scale)} A ${round(threePtR)} ${round(threePtR)} 0 0 0 ${round(cornerThreeXRight)} ${round(cy + 2.99 * scale)}`,
+    { stroke: color, strokeWidth: LW }
   ));
+  elements.push(line(cornerThreeXRight, cy + 2.99 * scale, cornerThreeXRight, y0 + courtH, { stroke: color, strokeWidth: LW }));
 
   return elements;
 };
 
 // ---------------------------------------------------------------------------
-// Volleyball lines (FIVB) — clean center court
+// Volleyball — FIVB 18×9m, centered
 // ---------------------------------------------------------------------------
 
 const buildVolleyballLines = ({ width, height }) => {
   const elements = [];
-  const cx = width / 2;
-  const cy = height / 2;
   const color = LINE_COLORS.volleyball;
 
-  // Court dimensions (18x9m scaled to fit)
-  const courtW = Math.min(18, width * 0.6);
-  const courtH = Math.min(9, height * 0.7);
-  const courtX = cx - courtW / 2;
-  const courtY = cy - courtH / 2;
+  // FIVB court: 18×9m
+  const margin = 1.5;
+  const availW = width - margin * 2;
+  const availH = height - margin * 2;
+  const scale = Math.min(availW / 18, availH / 9);
+  const courtW = 18 * scale;
+  const courtH = 9 * scale;
+  const x0 = (width - courtW) / 2;
+  const y0 = (height - courtH) / 2;
+  const cx = width / 2;
 
-  // Court boundary — thick yellow line
-  elements.push(rect(courtX, courtY, courtW, courtH, { stroke: color, strokeWidth: 0.12 }));
+  // Court boundary
+  elements.push(rect(x0, y0, courtW, courtH, { stroke: color, strokeWidth: LW }));
 
-  // Center line (net)
-  elements.push(line(cx, courtY, cx, courtY + courtH, { stroke: color, strokeWidth: 0.1 }));
+  // Center line (under net)
+  elements.push(line(cx, y0, cx, y0 + courtH, { stroke: color, strokeWidth: LW }));
 
-  // Attack lines (3m from center)
-  const attackOffset = courtW * (3 / 18);
-  elements.push(line(cx - attackOffset, courtY, cx - attackOffset, courtY + courtH, {
-    stroke: color, strokeWidth: 0.08, dash: '0.3 0.2',
-  }));
-  elements.push(line(cx + attackOffset, courtY, cx + attackOffset, courtY + courtH, {
-    stroke: color, strokeWidth: 0.08, dash: '0.3 0.2',
-  }));
+  // Attack lines (3m from center line on each side)
+  const attackOffset = 3 * scale;
+  elements.push(line(cx - attackOffset, y0, cx - attackOffset, y0 + courtH, { stroke: color, strokeWidth: LW }));
+  elements.push(line(cx + attackOffset, y0, cx + attackOffset, y0 + courtH, { stroke: color, strokeWidth: LW }));
 
   return elements;
 };
 
 // ---------------------------------------------------------------------------
-// Badminton lines (BWF) — two side courts
+// Badminton — BWF 13.4×6.1m (doubles), two courts side by side
 // ---------------------------------------------------------------------------
 
 const buildBadmintonLines = ({ width, height }) => {
   const elements = [];
-  const cy = height / 2;
   const color = LINE_COLORS.badminton;
 
-  // Court dimensions (13.4 x 6.1m doubles)
-  const courtW = Math.min(6.1, width * 0.22);
-  const courtH = Math.min(13.4, height * 0.8);
-  const courtY = cy - courtH / 2;
+  // BWF doubles court: 13.4×6.1m
+  // In a typical gymzaal, badminton courts run across the width
+  const margin = 1.5;
+  const availW = width - margin * 2;
+  const availH = height - margin * 2;
 
-  // Left court
-  const leftX = width * 0.08;
-  elements.push(rect(leftX, courtY, courtW, courtH, { stroke: color, strokeWidth: 0.1 }));
-  // Short service lines
-  const shortService = courtH * (1.98 / 13.4);
-  elements.push(line(leftX, courtY + courtH / 2 - shortService, leftX + courtW, courtY + courtH / 2 - shortService, { stroke: color, strokeWidth: 0.06 }));
-  elements.push(line(leftX, courtY + courtH / 2 + shortService, leftX + courtW, courtY + courtH / 2 + shortService, { stroke: color, strokeWidth: 0.06 }));
-  // Center line
-  elements.push(line(leftX + courtW / 2, courtY, leftX + courtW / 2, courtY + courtH, { stroke: color, strokeWidth: 0.06 }));
-  // Long service line (doubles)
-  const longService = courtH * (0.76 / 13.4);
-  elements.push(line(leftX, courtY + longService, leftX + courtW, courtY + longService, { stroke: color, strokeWidth: 0.06 }));
-  elements.push(line(leftX, courtY + courtH - longService, leftX + courtW, courtY + courtH - longService, { stroke: color, strokeWidth: 0.06 }));
+  // Court oriented with long side along venue width
+  const scale = Math.min(availW / 13.4, availH / 6.1);
+  const courtW = 13.4 * scale;
+  const courtH = 6.1 * scale;
 
-  // Right court (mirrored)
-  const rightX = width - leftX - courtW;
-  elements.push(rect(rightX, courtY, courtW, courtH, { stroke: color, strokeWidth: 0.1 }));
-  elements.push(line(rightX, courtY + courtH / 2 - shortService, rightX + courtW, courtY + courtH / 2 - shortService, { stroke: color, strokeWidth: 0.06 }));
-  elements.push(line(rightX, courtY + courtH / 2 + shortService, rightX + courtW, courtY + courtH / 2 + shortService, { stroke: color, strokeWidth: 0.06 }));
-  elements.push(line(rightX + courtW / 2, courtY, rightX + courtW / 2, courtY + courtH, { stroke: color, strokeWidth: 0.06 }));
-  elements.push(line(rightX, courtY + longService, rightX + courtW, courtY + longService, { stroke: color, strokeWidth: 0.06 }));
-  elements.push(line(rightX, courtY + courtH - longService, rightX + courtW, courtY + courtH - longService, { stroke: color, strokeWidth: 0.06 }));
+  // Two courts side by side (along height)
+  const gap = 1.0;
+  const totalH = courtH * 2 + gap;
+  const y0 = (height - totalH) / 2;
+  const x0 = (width - courtW) / 2;
+
+  for (let court = 0; court < 2; court++) {
+    const cy0 = y0 + court * (courtH + gap);
+    const cyMid = cy0 + courtH / 2;
+
+    // Court boundary
+    elements.push(rect(x0, cy0, courtW, courtH, { stroke: color, strokeWidth: LW }));
+
+    // Short service line (1.98m from net on each side)
+    const shortService = 1.98 * scale;
+    elements.push(line(x0, cyMid - shortService, x0 + courtW, cyMid - shortService, { stroke: color, strokeWidth: LW }));
+    elements.push(line(x0, cyMid + shortService, x0 + courtW, cyMid + shortService, { stroke: color, strokeWidth: LW }));
+
+    // Doubles long service line (0.76m from back boundary)
+    const longService = 0.76 * scale;
+    elements.push(line(x0, cy0 + longService, x0 + courtW, cy0 + longService, { stroke: color, strokeWidth: LW }));
+    elements.push(line(x0, cy0 + courtH - longService, x0 + courtW, cy0 + courtH - longService, { stroke: color, strokeWidth: LW }));
+
+    // Center line (from short service line to back boundary)
+    const centerX = x0 + courtW / 2;
+    elements.push(line(centerX, cy0, centerX, cyMid - shortService, { stroke: color, strokeWidth: LW }));
+    elements.push(line(centerX, cyMid + shortService, centerX, cy0 + courtH, { stroke: color, strokeWidth: LW }));
+
+    // Singles sidelines (0.46m inside doubles sidelines)
+    const singlesInset = 0.46 * scale;
+    elements.push(line(x0 + singlesInset, cy0 + longService, x0 + singlesInset, cy0 + courtH - longService, { stroke: color, strokeWidth: LW * 0.6, dash: '0.15 0.1' }));
+    elements.push(line(x0 + courtW - singlesInset, cy0 + longService, x0 + courtW - singlesInset, cy0 + courtH - longService, { stroke: color, strokeWidth: LW * 0.6, dash: '0.15 0.1' }));
+  }
 
   return elements;
 };
 
 // ---------------------------------------------------------------------------
-// Handball lines (IHF) — for sporthal
+// Handball — IHF 40×20m, for sporthal
 // ---------------------------------------------------------------------------
 
 const buildHandballLines = ({ width, height }) => {
   const elements = [];
-  const cx = width / 2;
-  const cy = height / 2;
   const color = LINE_COLORS.handball;
 
-  // Court 40x20m scaled to fit
-  const courtW = Math.min(40, width - 4);
-  const courtH = Math.min(20, height - 4);
-  const courtX = cx - courtW / 2;
-  const courtY = cy - courtH / 2;
-  const scale = courtW / 40;
+  const margin = 2;
+  const availW = width - margin * 2;
+  const availH = height - margin * 2;
+  const scale = Math.min(availW / 40, availH / 20);
+  const courtW = 40 * scale;
+  const courtH = 20 * scale;
+  const x0 = (width - courtW) / 2;
+  const y0 = (height - courtH) / 2;
+  const cx = width / 2;
+  const cy = height / 2;
 
-  elements.push(rect(courtX, courtY, courtW, courtH, { stroke: color, strokeWidth: 0.12 }));
-  elements.push(line(cx, courtY, cx, courtY + courtH, { stroke: color, strokeWidth: 0.1 }));
-  elements.push(circle(cx, cy, 3 * scale, { stroke: color, strokeWidth: 0.08 }));
+  // Court boundary
+  elements.push(rect(x0, y0, courtW, courtH, { stroke: color, strokeWidth: LW }));
 
-  // Goal areas (6m D-shape)
+  // Halfway line
+  elements.push(line(cx, y0, cx, y0 + courtH, { stroke: color, strokeWidth: LW }));
+
+  // Center circle (r=3m... actually the center mark is just a spot)
+  elements.push(circle(cx, cy, 0.15, { fill: color, strokeWidth: LW }));
+
+  // Goal area line (6m D-shape)
   const goalAreaR = 6 * scale;
+  const goalWidth = 3 * scale;
+  const goalPostOffset = goalWidth / 2;
+
+  // Left goal area
   elements.push(path(
-    `M ${round(courtX)} ${round(cy - goalAreaR)} A ${round(goalAreaR)} ${round(goalAreaR)} 0 0 1 ${round(courtX)} ${round(cy + goalAreaR)}`,
-    { stroke: color, strokeWidth: 0.1 }
+    `M ${round(x0)} ${round(cy - goalPostOffset - 3 * scale)} ` +
+    `L ${round(x0 + 3 * scale)} ${round(cy - goalPostOffset - 3 * scale)} ` +
+    `A ${round(goalAreaR)} ${round(goalAreaR)} 0 0 1 ${round(x0 + 3 * scale)} ${round(cy + goalPostOffset + 3 * scale)} ` +
+    `L ${round(x0)} ${round(cy + goalPostOffset + 3 * scale)}`,
+    { stroke: color, strokeWidth: LW }
   ));
+
+  // Right goal area (mirrored)
   elements.push(path(
-    `M ${round(courtX + courtW)} ${round(cy - goalAreaR)} A ${round(goalAreaR)} ${round(goalAreaR)} 0 0 0 ${round(courtX + courtW)} ${round(cy + goalAreaR)}`,
-    { stroke: color, strokeWidth: 0.1 }
+    `M ${round(x0 + courtW)} ${round(cy - goalPostOffset - 3 * scale)} ` +
+    `L ${round(x0 + courtW - 3 * scale)} ${round(cy - goalPostOffset - 3 * scale)} ` +
+    `A ${round(goalAreaR)} ${round(goalAreaR)} 0 0 0 ${round(x0 + courtW - 3 * scale)} ${round(cy + goalPostOffset + 3 * scale)} ` +
+    `L ${round(x0 + courtW)} ${round(cy + goalPostOffset + 3 * scale)}`,
+    { stroke: color, strokeWidth: LW }
   ));
 
   // Free-throw line (9m, dashed)
   const freeThrowR = 9 * scale;
   elements.push(path(
-    `M ${round(courtX)} ${round(cy - freeThrowR)} A ${round(freeThrowR)} ${round(freeThrowR)} 0 0 1 ${round(courtX)} ${round(cy + freeThrowR)}`,
-    { stroke: color, strokeWidth: 0.06, dash: '0.2 0.15' }
+    `M ${round(x0 + 3 * scale)} ${round(cy - goalPostOffset - 6 * scale)} ` +
+    `A ${round(freeThrowR)} ${round(freeThrowR)} 0 0 1 ${round(x0 + 3 * scale)} ${round(cy + goalPostOffset + 6 * scale)}`,
+    { stroke: color, strokeWidth: LW, dash: '0.15 0.12' }
   ));
   elements.push(path(
-    `M ${round(courtX + courtW)} ${round(cy - freeThrowR)} A ${round(freeThrowR)} ${round(freeThrowR)} 0 0 0 ${round(courtX + courtW)} ${round(cy + freeThrowR)}`,
-    { stroke: color, strokeWidth: 0.06, dash: '0.2 0.15' }
+    `M ${round(x0 + courtW - 3 * scale)} ${round(cy - goalPostOffset - 6 * scale)} ` +
+    `A ${round(freeThrowR)} ${round(freeThrowR)} 0 0 0 ${round(x0 + courtW - 3 * scale)} ${round(cy + goalPostOffset + 6 * scale)}`,
+    { stroke: color, strokeWidth: LW, dash: '0.15 0.12' }
   ));
 
-  // Goals
-  const goalW = 3 * scale;
-  elements.push(rect(courtX - 0.5, cy - goalW / 2, 1, goalW, { stroke: color, strokeWidth: 0.1, fill: 'rgba(0,176,80,0.2)' }));
-  elements.push(rect(courtX + courtW - 0.5, cy - goalW / 2, 1, goalW, { stroke: color, strokeWidth: 0.1, fill: 'rgba(0,176,80,0.2)' }));
+  // 7m penalty mark
+  elements.push(circle(x0 + 7 * scale, cy, 0.15, { fill: color, strokeWidth: LW }));
+  elements.push(circle(x0 + courtW - 7 * scale, cy, 0.15, { fill: color, strokeWidth: LW }));
+
+  // Goals (3m wide)
+  elements.push(rect(x0 - 0.6, cy - goalWidth / 2, 0.6, goalWidth, { stroke: color, strokeWidth: LW, fill: 'rgba(0,0,0,0.15)' }));
+  elements.push(rect(x0 + courtW, cy - goalWidth / 2, 0.6, goalWidth, { stroke: color, strokeWidth: LW, fill: 'rgba(0,0,0,0.15)' }));
 
   return elements;
 };
 
 // ---------------------------------------------------------------------------
-// Gymzaal builder — with mode selection
+// Gymzaal builder — mode selection
 // ---------------------------------------------------------------------------
 
-const buildGymzaalLines = ({ width, height }, mode = 'all') => {
+const buildGymzaalLines = ({ width, height }, mode = 'basketball') => {
   const elements = [...buildBoundary({ width, height })];
 
   if (mode === 'blanco') return elements;
+  if (mode === 'basketball') return [...elements, ...buildBasketballLines({ width, height })];
+  if (mode === 'volleyball') return [...elements, ...buildVolleyballLines({ width, height })];
+  if (mode === 'badminton') return [...elements, ...buildBadmintonLines({ width, height })];
 
-  if (mode === 'basketball' || mode === 'all') {
-    elements.push(...buildBasketballLines({ width, height }));
-  }
-  if (mode === 'volleyball' || mode === 'all') {
-    elements.push(...buildVolleyballLines({ width, height }));
-  }
-  if (mode === 'badminton' || mode === 'all') {
-    elements.push(...buildBadmintonLines({ width, height }));
-  }
-
-  return elements;
+  // Default: basketball
+  return [...elements, ...buildBasketballLines({ width, height })];
 };
 
 // ---------------------------------------------------------------------------
-// Sporthal builder — with mode selection
+// Sporthal builder — mode selection
 // ---------------------------------------------------------------------------
 
-const buildSporthalLines = ({ width, height }, mode = 'all') => {
+const buildSporthalLines = ({ width, height }, mode = 'handball') => {
   const elements = [...buildBoundary({ width, height })];
 
   if (mode === 'blanco') return elements;
+  if (mode === 'handball') return [...elements, ...buildHandballLines({ width, height })];
+  if (mode === 'basketball') return [...elements, ...buildBasketballLines({ width, height })];
+  if (mode === 'volleyball') return [...elements, ...buildVolleyballLines({ width, height })];
 
-  if (mode === 'handball' || mode === 'all') {
-    elements.push(...buildHandballLines({ width, height }));
-  }
-  if (mode === 'basketball' || mode === 'all') {
-    elements.push(...buildBasketballLines({ width, height }));
-  }
-  if (mode === 'volleyball' || mode === 'all') {
-    elements.push(...buildVolleyballLines({ width, height }));
-  }
-
-  return elements;
+  return [...elements, ...buildHandballLines({ width, height })];
 };
 
 // ---------------------------------------------------------------------------
-// Outdoor venue builders (unchanged — single sport per venue)
+// Outdoor venue builders
 // ---------------------------------------------------------------------------
 
 const buildHockeyLines = ({ width, height }) => {
@@ -330,28 +359,28 @@ const buildHockeyLines = ({ width, height }) => {
   const scale = width / 91.4;
   const color = LINE_COLORS.court;
 
-  elements.push(rect(0, 0, width, height, { stroke: color, strokeWidth: 0.15 }));
-  elements.push(line(cx, 0, cx, height, { stroke: color, strokeWidth: 0.1 }));
+  elements.push(rect(0, 0, width, height, { stroke: color, strokeWidth: 0.1 }));
+  elements.push(line(cx, 0, cx, height, { stroke: color, strokeWidth: LW }));
 
   const line23 = 22.9 * scale;
-  elements.push(line(line23, 0, line23, height, { stroke: color, strokeWidth: 0.08 }));
-  elements.push(line(width - line23, 0, width - line23, height, { stroke: color, strokeWidth: 0.08 }));
+  elements.push(line(line23, 0, line23, height, { stroke: color, strokeWidth: LW }));
+  elements.push(line(width - line23, 0, width - line23, height, { stroke: color, strokeWidth: LW }));
 
-  elements.push(circle(cx, cy, 0.15, { fill: color, strokeWidth: 0.05 }));
+  elements.push(circle(cx, cy, 0.15, { fill: color, strokeWidth: LW }));
 
   const circleR = 14.63 * scale;
   elements.push(path(
     `M 0 ${round(cy - circleR * 0.7)} A ${round(circleR)} ${round(circleR)} 0 0 1 ${round(circleR * 0.85)} ${round(cy)} A ${round(circleR)} ${round(circleR)} 0 0 1 0 ${round(cy + circleR * 0.7)}`,
-    { stroke: color, strokeWidth: 0.1 }
+    { stroke: color, strokeWidth: LW }
   ));
   elements.push(path(
     `M ${round(width)} ${round(cy - circleR * 0.7)} A ${round(circleR)} ${round(circleR)} 0 0 0 ${round(width - circleR * 0.85)} ${round(cy)} A ${round(circleR)} ${round(circleR)} 0 0 0 ${round(width)} ${round(cy + circleR * 0.7)}`,
-    { stroke: color, strokeWidth: 0.1 }
+    { stroke: color, strokeWidth: LW }
   ));
 
   const goalWidth = 3.66 * scale;
-  elements.push(rect(-1.5, cy - goalWidth / 2, 1.5, goalWidth, { stroke: color, strokeWidth: 0.08, fill: 'rgba(255,255,255,0.2)' }));
-  elements.push(rect(width, cy - goalWidth / 2, 1.5, goalWidth, { stroke: color, strokeWidth: 0.08, fill: 'rgba(255,255,255,0.2)' }));
+  elements.push(rect(-1.5, cy - goalWidth / 2, 1.5, goalWidth, { stroke: color, strokeWidth: LW, fill: 'rgba(255,255,255,0.2)' }));
+  elements.push(rect(width, cy - goalWidth / 2, 1.5, goalWidth, { stroke: color, strokeWidth: LW, fill: 'rgba(255,255,255,0.2)' }));
 
   return elements;
 };
@@ -363,26 +392,26 @@ const buildSoccerLines = ({ width, height }) => {
   const scale = width / 105;
   const color = LINE_COLORS.court;
 
-  elements.push(rect(0, 0, width, height, { stroke: color, strokeWidth: 0.15 }));
-  elements.push(line(cx, 0, cx, height, { stroke: color, strokeWidth: 0.1 }));
-  elements.push(circle(cx, cy, 9.15 * scale, { stroke: color, strokeWidth: 0.08 }));
-  elements.push(circle(cx, cy, 0.2, { fill: color, strokeWidth: 0.05 }));
+  elements.push(rect(0, 0, width, height, { stroke: color, strokeWidth: 0.1 }));
+  elements.push(line(cx, 0, cx, height, { stroke: color, strokeWidth: LW }));
+  elements.push(circle(cx, cy, 9.15 * scale, { stroke: color, strokeWidth: LW }));
+  elements.push(circle(cx, cy, 0.2, { fill: color, strokeWidth: LW }));
 
   const penaltyDepth = 16.5 * scale;
   const penaltyWidth = Math.min(40.32 * scale, height * 0.7);
   const penaltyY = cy - penaltyWidth / 2;
-  elements.push(rect(0, penaltyY, penaltyDepth, penaltyWidth, { stroke: color, strokeWidth: 0.1 }));
-  elements.push(rect(width - penaltyDepth, penaltyY, penaltyDepth, penaltyWidth, { stroke: color, strokeWidth: 0.1 }));
+  elements.push(rect(0, penaltyY, penaltyDepth, penaltyWidth, { stroke: color, strokeWidth: LW }));
+  elements.push(rect(width - penaltyDepth, penaltyY, penaltyDepth, penaltyWidth, { stroke: color, strokeWidth: LW }));
 
   const goalAreaDepth = 5.5 * scale;
   const goalAreaWidth = Math.min(18.32 * scale, height * 0.35);
   const goalAreaY = cy - goalAreaWidth / 2;
-  elements.push(rect(0, goalAreaY, goalAreaDepth, goalAreaWidth, { stroke: color, strokeWidth: 0.08 }));
-  elements.push(rect(width - goalAreaDepth, goalAreaY, goalAreaDepth, goalAreaWidth, { stroke: color, strokeWidth: 0.08 }));
+  elements.push(rect(0, goalAreaY, goalAreaDepth, goalAreaWidth, { stroke: color, strokeWidth: LW }));
+  elements.push(rect(width - goalAreaDepth, goalAreaY, goalAreaDepth, goalAreaWidth, { stroke: color, strokeWidth: LW }));
 
   const goalWidth = Math.min(7.32 * scale, height * 0.15);
-  elements.push(rect(-1.5, cy - goalWidth / 2, 1.5, goalWidth, { stroke: color, strokeWidth: 0.08, fill: 'rgba(255,255,255,0.2)' }));
-  elements.push(rect(width, cy - goalWidth / 2, 1.5, goalWidth, { stroke: color, strokeWidth: 0.08, fill: 'rgba(255,255,255,0.2)' }));
+  elements.push(rect(-1.5, cy - goalWidth / 2, 1.5, goalWidth, { stroke: color, strokeWidth: LW, fill: 'rgba(255,255,255,0.2)' }));
+  elements.push(rect(width, cy - goalWidth / 2, 1.5, goalWidth, { stroke: color, strokeWidth: LW, fill: 'rgba(255,255,255,0.2)' }));
 
   return elements;
 };
@@ -399,7 +428,7 @@ const buildAthleticsLines = ({ width, height }) => {
   const trackH = height - insetY * 2;
   const outerRadius = Math.min(trackH / 2, trackW * 0.3);
 
-  elements.push(rect(insetX, insetY, trackW, trackH, { stroke: color, strokeWidth: 0.15, rx: outerRadius }));
+  elements.push(rect(insetX, insetY, trackW, trackH, { stroke: color, strokeWidth: 0.1, rx: outerRadius }));
 
   for (let lane = 1; lane < laneCount; lane++) {
     const laneInset = lane * laneWidth;
@@ -407,7 +436,7 @@ const buildAthleticsLines = ({ width, height }) => {
     elements.push(rect(
       insetX + laneInset, insetY + laneInset,
       trackW - laneInset * 2, trackH - laneInset * 2,
-      { stroke: color, strokeWidth: 0.05, rx: laneRadius }
+      { stroke: color, strokeWidth: LW * 0.6, rx: laneRadius }
     ));
   }
 
@@ -415,24 +444,26 @@ const buildAthleticsLines = ({ width, height }) => {
 };
 
 // ---------------------------------------------------------------------------
-// Venue templates with line mode support
+// Line mode options per venue type
 // ---------------------------------------------------------------------------
 
 export const GYMZAAL_LINE_MODES = [
-  { id: 'blanco', label: 'Blanco (alleen grens)', color: '#FAFAFA' },
-  { id: 'basketball', label: 'Basketbal', color: LINE_COLORS.basketball },
-  { id: 'volleyball', label: 'Volleybal', color: LINE_COLORS.volleyball },
-  { id: 'badminton', label: 'Badminton', color: LINE_COLORS.badminton },
-  { id: 'all', label: 'Alle lijnen', color: '#888888' },
+  { id: 'blanco', label: 'Blanco', color: '#FAFAFA' },
+  { id: 'basketball', label: 'Basketbal', color: RAL_COLORS.basketball },
+  { id: 'volleyball', label: 'Volleybal', color: RAL_COLORS.volleyball },
+  { id: 'badminton', label: 'Badminton', color: RAL_COLORS.badminton },
 ];
 
 export const SPORTHAL_LINE_MODES = [
-  { id: 'blanco', label: 'Blanco (alleen grens)', color: '#FAFAFA' },
-  { id: 'handball', label: 'Handbal', color: LINE_COLORS.handball },
-  { id: 'basketball', label: 'Basketbal', color: LINE_COLORS.basketball },
-  { id: 'volleyball', label: 'Volleybal', color: LINE_COLORS.volleyball },
-  { id: 'all', label: 'Alle lijnen', color: '#888888' },
+  { id: 'blanco', label: 'Blanco', color: '#FAFAFA' },
+  { id: 'handball', label: 'Handbal', color: RAL_COLORS.handball },
+  { id: 'basketball', label: 'Basketbal', color: RAL_COLORS.basketball },
+  { id: 'volleyball', label: 'Volleybal', color: RAL_COLORS.volleyball },
 ];
+
+// ---------------------------------------------------------------------------
+// Venue templates
+// ---------------------------------------------------------------------------
 
 export const VENUE_TEMPLATES = [
   {
@@ -475,7 +506,7 @@ export const VENUE_TEMPLATES = [
     background: 'field',
     defaultDimensions: { width: 91.4, height: 55 },
     dimensionEditable: false,
-    lineModes: null, // Single sport — no mode selection
+    lineModes: null,
     defaultLineMode: null,
     buildLineLayers: buildHockeyLines,
   },
@@ -509,8 +540,14 @@ export const venueLookup = Object.fromEntries(VENUE_TEMPLATES.map((v) => [v.id, 
 // Background colors
 // ---------------------------------------------------------------------------
 
+export const VENUE_BACKGROUNDS = {
+  hall: '#F5F0E6',
+  field: '#7AB87A',
+  track: '#C17862',
+  blanco: '#FAFAFA',
+};
+
 export const getVenueBackground = (venue, lineMode) => {
-  // Blanco mode uses a near-white background
   if (lineMode === 'blanco') {
     return { fill: VENUE_BACKGROUNDS.blanco, line: '#CCCCCC' };
   }
