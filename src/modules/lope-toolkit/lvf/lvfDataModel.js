@@ -460,6 +460,22 @@ export const migrateLvfFormat = (lvf, newFormatId) => {
     updatedAt: new Date().toISOString(),
   };
 
+  // --- OnderwijsType migration (labels verschillen per format) ---
+  if (lvf.leerlijnEnBeweegdoel?.onderwijsType && newConfig.onderwijsOpties) {
+    const currentType = lvf.leerlijnEnBeweegdoel.onderwijsType;
+    const isPO = currentType.includes('PO') || currentType.includes('Primair');
+    const newOptions = newConfig.onderwijsOpties;
+    const newLabel = isPO
+      ? (newOptions.find((o) => o.id === 'PO')?.label || newOptions[0]?.label)
+      : (newOptions.find((o) => o.id === 'VO')?.label || newOptions[1]?.label);
+    if (newLabel && newLabel !== currentType) {
+      migrated.leerlijnEnBeweegdoel = {
+        ...migrated.leerlijnEnBeweegdoel,
+        onderwijsType: newLabel,
+      };
+    }
+  }
+
   // --- Beweegdoel migration ---
   if (oldConfig.beweegdoelDifferentiated && !newConfig.beweegdoelDifferentiated) {
     // Differentiated -> single: use the "gemiddelde" goal as the single goal

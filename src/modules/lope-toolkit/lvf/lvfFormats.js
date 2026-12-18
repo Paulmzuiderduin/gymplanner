@@ -415,6 +415,17 @@ export const SVS_HOOFDFASE_3 = [
 // Format configurations
 // ---------------------------------------------------------------------------
 
+// Onderwijs type opties per format (labels verschillen per studiejaar volgens de LVF-documenten)
+const ONDERWIJS_OPTIES_SIMPEL = [
+  { id: 'PO', label: 'Primair onderwijs' },
+  { id: 'VO', label: 'Voortgezet onderwijs' },
+];
+
+const ONDERWIJS_OPTIES_UITGEBREID = [
+  { id: 'PO', label: 'Primair / Speciaal onderwijs (PO/SO)' },
+  { id: 'VO', label: 'Voortgezet / MBO (VO/MBO)' },
+];
+
 export const LVF_FORMAT_CONFIGS = {
   'propedeuse-n1': {
     id: 'propedeuse-n1',
@@ -431,6 +442,10 @@ export const LVF_FORMAT_CONFIGS = {
     svsLabel: 'SVS Propedeuse (N1)',
     // Persoonlijk doel: N1 has "Omgang met leerlingen" pre-filled
     persoonlijkDoelPrefilled: 'omgang-leerlingen',
+    // Onderwijs labels (N1 document: eenvoudige labels)
+    onderwijsOpties: ONDERWIJS_OPTIES_SIMPEL,
+    leerlijnPOLabel: 'Leerlijn Primair onderwijs',
+    leerlijnVOLabel: 'Leerlijn Voortgezet onderwijs',
   },
   'hoofdfase-1-n2': {
     id: 'hoofdfase-1-n2',
@@ -444,6 +459,9 @@ export const LVF_FORMAT_CONFIGS = {
     svsCriteria: SVS_HOOFDFASE_1,
     svsLabel: 'SVS Hoofdfase-1 (N2)',
     persoonlijkDoelPrefilled: null,
+    onderwijsOpties: ONDERWIJS_OPTIES_SIMPEL,
+    leerlijnPOLabel: 'Leerlijn Primair onderwijs',
+    leerlijnVOLabel: 'Leerlijn Voortgezet onderwijs',
   },
   'hoofdfase-2-n3': {
     id: 'hoofdfase-2-n3',
@@ -457,6 +475,9 @@ export const LVF_FORMAT_CONFIGS = {
     svsCriteria: SVS_HOOFDFASE_2,
     svsLabel: 'SVS Hoofdfase-2 (N3)',
     persoonlijkDoelPrefilled: null,
+    onderwijsOpties: ONDERWIJS_OPTIES_SIMPEL,
+    leerlijnPOLabel: 'Leerlijn Primair onderwijs',
+    leerlijnVOLabel: 'Leerlijn Voortgezet onderwijs',
   },
   'hoofdfase-3-n4': {
     id: 'hoofdfase-3-n4',
@@ -470,6 +491,9 @@ export const LVF_FORMAT_CONFIGS = {
     svsCriteria: SVS_HOOFDFASE_3,
     svsLabel: 'SVS Hoofdfase-3 (N4)',
     persoonlijkDoelPrefilled: null,
+    onderwijsOpties: ONDERWIJS_OPTIES_UITGEBREID,
+    leerlijnPOLabel: 'Leerlijn Primair / Speciaal onderwijs',
+    leerlijnVOLabel: 'Leerlijn / activiteitgebied VO / MBO',
   },
 };
 

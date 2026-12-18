@@ -16,7 +16,6 @@ import { venueLookup, VENUE_TEMPLATES } from '../plattegrond/venueLines';
 import {
   VERSCHIJNINGSVORMEN,
   DIDACTISCHE_ROLLEN,
-  ONDERWIJS_TYPES,
   LEERLIJNEN_PO,
   LEERLIJNEN_VO,
   DOELDOMEINEN,
@@ -438,12 +437,12 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onGoToPlanner }) => 
             <Select
               value={lvf.leerlijnEnBeweegdoel.onderwijsType}
               onChange={(v) => updateLvf((l) => { l.leerlijnEnBeweegdoel.onderwijsType = v; })}
-              options={ONDERWIJS_TYPES}
+              options={(config.onderwijsOpties || []).map((o) => o.label)}
             />
           </Field>
 
           {lvf.leerlijnEnBeweegdoel.onderwijsType.includes('PO') ? (
-            <Field label="Leerlijn Primair / Speciaal onderwijs">
+            <Field label={config.leerlijnPOLabel || 'Leerlijn Primair onderwijs'}>
               <Select
                 value={lvf.leerlijnEnBeweegdoel.leerlijnPO}
                 onChange={(v) => updateLvf((l) => { l.leerlijnEnBeweegdoel.leerlijnPO = v; })}
@@ -451,7 +450,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onGoToPlanner }) => 
               />
             </Field>
           ) : (
-            <Field label="Leerlijn / activiteitgebied VO / MBO">
+            <Field label={config.leerlijnVOLabel || 'Leerlijn Voortgezet onderwijs'}>
               <Select
                 value={lvf.leerlijnEnBeweegdoel.leerlijnVO}
                 onChange={(v) => updateLvf((l) => { l.leerlijnEnBeweegdoel.leerlijnVO = v; })}
