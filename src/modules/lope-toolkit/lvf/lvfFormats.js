@@ -475,9 +475,10 @@ export const LVF_FORMAT_CONFIGS = {
     svsCriteria: SVS_HOOFDFASE_2,
     svsLabel: 'SVS Hoofdfase-2 (N3)',
     persoonlijkDoelPrefilled: null,
-    onderwijsOpties: ONDERWIJS_OPTIES_SIMPEL,
-    leerlijnPOLabel: 'Leerlijn Primair onderwijs',
-    leerlijnVOLabel: 'Leerlijn Voortgezet onderwijs',
+    // N3 document gebruikt PO/SO en VO/MBO labels (zoals N4)
+    onderwijsOpties: ONDERWIJS_OPTIES_UITGEBREID,
+    leerlijnPOLabel: 'Leerlijn Primair / Speciaal onderwijs',
+    leerlijnVOLabel: 'Leerlijn / activiteitgebied VO / MBO',
   },
   'hoofdfase-3-n4': {
     id: 'hoofdfase-3-n4',
