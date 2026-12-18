@@ -4,7 +4,7 @@ import PlattegrondCanvas from './PlattegrondCanvas';
 import Overzichtstekening from './Overzichtstekening';
 import { ItemLegendIcon } from './svgGlyphs';
 import { INVENTORY_CATEGORIES, INVENTORY_ITEMS, inventoryLookup } from '../inventory';
-import { VENUE_TEMPLATES, venueLookup, getDefaultActiveLineModes } from './venueLines';
+import { VENUE_TEMPLATES, venueLookup, getDefaultActiveLineModes, getLineModesForVenue, hallHint } from './venueLines';
 import { getSectionPlacements, setSectionPlacements } from '../lvf/lvfDataModel';
 
 /**
@@ -50,8 +50,20 @@ const PlannerTab = ({
 
   // Line modes state — array of active sport toggles, stored per lesson
   const [activeLineModes, setActiveLineModes] = useState(
-    lesson.activeLineModes || getDefaultActiveLineModes(venue)
+    lesson.activeLineModes || getDefaultActiveLineModes(venue, venueDimensions)
   );
+
+  // Beschikbare belijning-varianten met fit-status voor de huidige zaalmaten
+  const lineModes = useMemo(() => {
+    if (venue.kind === 'outdoor') return [];
+    return getLineModesForVenue(venue.kind, venueDimensions);
+  }, [venue.kind, venueDimensions]);
+
+  // Hint: welke sporten passen in deze zaal?
+  const fitHint = useMemo(() => {
+    if (venue.kind === 'outdoor') return null;
+    return hallHint({ width: venueDimensions.width, height: venueDimensions.height });
+  }, [venue.kind, venueDimensions]);
 
   // Get placements for the active phase directly from LVF
   const placements = lvf ? getSectionPlacements(lesson, activePhase) : (lesson.layoutPlacements || []);
@@ -162,7 +174,8 @@ const PlannerTab = ({
     const newVenue = venueLookup[venueTemplateId];
     if (!newVenue) return;
 
-    const defaultModes = getDefaultActiveLineModes(newVenue);
+    const dims = newVenue.dimensionEditable ? newVenue.defaultDimensions : newVenue.defaultDimensions;
+    const defaultModes = getDefaultActiveLineModes(newVenue, dims);
     onUpdateLesson((l) => {
       l.venueTemplateId = venueTemplateId;
       l.venueDimensions = newVenue.dimensionEditable ? newVenue.defaultDimensions : null;
@@ -175,15 +188,31 @@ const PlannerTab = ({
   const handleDimensionChange = (axis, value) => {
     const numeric = Number(value);
     if (!Number.isFinite(numeric) || numeric <= 0) return;
+    const newDims = {
+      ...venueDimensions,
+      [axis]: Number(numeric.toFixed(1)),
+    };
     onUpdateLesson((l) => {
-      l.venueDimensions = {
-        ...venueDimensions,
-        [axis]: Number(numeric.toFixed(1)),
-      };
+      l.venueDimensions = newDims;
+      // Remove active line modes that no longer fit
+      if (l.activeLineModes && venue.kind !== 'outdoor') {
+        const modes = getLineModesForVenue(venue.kind, newDims);
+        const filtered = l.activeLineModes.filter((id) => {
+          const m = modes.find((mm) => mm.id === id);
+          return !m || m.fits;
+        });
+        l.activeLineModes = filtered;
+        setActiveLineModes(filtered);
+      }
     });
   };
 
   const handleLineModeToggle = (modeId) => {
+    const mode = lineModes.find((m) => m.id === modeId);
+    if (mode && !mode.fits && !activeLineModes.includes(modeId)) {
+      showToast?.(mode.reason || 'Deze belijning past niet in de zaal');
+      return;
+    }
     const next = activeLineModes.includes(modeId)
       ? activeLineModes.filter((m) => m !== modeId)
       : [...activeLineModes, modeId];
@@ -272,40 +301,48 @@ const PlannerTab = ({
           </label>
         )}
 
-        {/* Line mode toggles — HAN gymplanner style: each sport is a checkbox */}
-        {venue.lineModes && (
+        {/* Line mode toggles — NISAV kleuren, fit-validatie per variant */}
+        {lineModes.length > 0 && (
           <>
             <div className="mx-2 h-6 w-px bg-slate-200" />
             <div className="flex flex-col gap-1">
               <span className="text-xs font-medium text-slate-500">Belijning</span>
               <div className="flex flex-wrap gap-1.5">
-                {venue.lineModes.map((mode) => {
+                {lineModes.map((mode) => {
                   const isActive = activeLineModes.includes(mode.id);
+                  const isDisabled = !mode.fits && !isActive;
                   return (
                     <button
                       key={mode.id}
                       type="button"
                       onClick={() => handleLineModeToggle(mode.id)}
+                      disabled={isDisabled}
                       className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
                         isActive
                           ? 'border-transparent text-white'
-                          : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
+                          : isDisabled
+                            ? 'border-slate-100 bg-slate-50 text-slate-300 cursor-not-allowed'
+                            : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
                       }`}
                       style={isActive ? { backgroundColor: mode.color } : undefined}
-                      title={mode.label}
+                      title={isDisabled ? mode.reason : mode.label}
                     >
                       <span
                         className="h-2 w-2 rounded-full border"
                         style={{
-                          backgroundColor: isActive ? 'rgba(255,255,255,0.9)' : mode.color,
-                          borderColor: isActive ? 'rgba(255,255,255,0.9)' : mode.color,
+                          backgroundColor: isActive ? 'rgba(255,255,255,0.9)' : isDisabled ? '#E2E8F0' : mode.color,
+                          borderColor: isActive ? 'rgba(255,255,255,0.9)' : isDisabled ? '#E2E8F0' : mode.color,
                         }}
                       />
                       {mode.label}
+                      {isDisabled && <span className="text-[10px]">⌀</span>}
                     </button>
                   );
                 })}
               </div>
+              {fitHint && (
+                <span className="text-[10px] text-slate-400 mt-0.5">{fitHint}</span>
+              )}
             </div>
           </>
         )}

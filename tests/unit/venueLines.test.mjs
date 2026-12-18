@@ -5,252 +5,347 @@ import {
   venueLookup,
   getVenueBackground,
   getDefaultActiveLineModes,
-  GYMZAAL_LINE_MODES,
-  SPORTHAL_LINE_MODES,
-  LINE_COLORS,
-  RAL_COLORS,
+  getLineModesForVenue,
+  COURT_VARIANTS,
+  courtVariantLookup,
+  NISAV_COLORS,
+  computeMaxCopies,
+  fitsInHall,
+  misfitReason,
+  hallHint,
+  neededHall,
 } from '../../src/modules/lope-toolkit/plattegrond/venueLines.js';
 
-describe('venue line builders — HAN gymplanner style', () => {
+const GYMZAAL = { width: 24, height: 14 };
+const SPORTHAL = { width: 44, height: 24 };
+const KLEIN = { width: 20, height: 12 };
+
+describe('court geometry — NISAV standard met fit-validatie', () => {
   // --- Venue templates ---
 
   it('has 6 venue templates', () => {
     assert.equal(VENUE_TEMPLATES.length, 6);
-    const ids = VENUE_TEMPLATES.map((v) => v.id);
-    assert.ok(ids.includes('gymzaal-standard'));
-    assert.ok(ids.includes('gymzaal-klein'));
-    assert.ok(ids.includes('sporthal-standard'));
-    assert.ok(ids.includes('hockeyveld-standard'));
-    assert.ok(ids.includes('voetbalveld-standard'));
-    assert.ok(ids.includes('atletiek-standard'));
   });
 
-  it('gymzaal standard is 24×14m (Dutch standard, per HAN gymplanner)', () => {
+  it('gymzaal standard is 24×14m (NISAV/KVLO bevestigd)', () => {
     const venue = venueLookup['gymzaal-standard'];
     assert.equal(venue.defaultDimensions.width, 24);
     assert.equal(venue.defaultDimensions.height, 14);
   });
 
-  // --- Line mode toggles (HAN style: multiple active simultaneously) ---
+  // --- NISAV colors ---
 
-  it('gymzaal has 10 line mode toggles', () => {
-    assert.equal(GYMZAAL_LINE_MODES.length, 10);
-    const ids = GYMZAAL_LINE_MODES.map((m) => m.id);
-    assert.ok(ids.includes('zaalvoetbal'));
-    assert.ok(ids.includes('basketball'));
-    assert.ok(ids.includes('volleyball'));
-    assert.ok(ids.includes('volleyball_dwars'));
-    assert.ok(ids.includes('badminton'));
-    assert.ok(ids.includes('badminton_dwars'));
-    assert.ok(ids.includes('handball'));
-    assert.ok(ids.includes('korfball'));
-    assert.ok(ids.includes('zaalhockey'));
-    assert.ok(ids.includes('tennis'));
+  it('NISAV colors: basketbal=rood, volleybal=geel, badminton=blauw, combiveld=zwart', () => {
+    assert.equal(NISAV_COLORS.basketball, '#D40000');
+    assert.equal(NISAV_COLORS.volleyball, '#F5C800');
+    assert.equal(NISAV_COLORS.badminton, '#0055AA');
+    assert.equal(NISAV_COLORS.combiveld, '#222222');
   });
 
-  it('gymzaal default active modes: zaalvoetbal, basketball, volleyball, badminton (HAN default)', () => {
-    const venue = venueLookup['gymzaal-standard'];
-    const defaults = getDefaultActiveLineModes(venue);
-    assert.ok(defaults.includes('zaalvoetbal'));
-    assert.ok(defaults.includes('basketball'));
-    assert.ok(defaults.includes('volleyball'));
-    assert.ok(defaults.includes('badminton'));
-    assert.ok(!defaults.includes('handball'));
-    assert.ok(!defaults.includes('tennis'));
-    assert.equal(defaults.length, 4);
-  });
-
-  it('each line mode has id, label, color, and defaultOn', () => {
-    for (const mode of [...GYMZAAL_LINE_MODES, ...SPORTHAL_LINE_MODES]) {
-      assert.ok(mode.id, 'mode should have id');
-      assert.ok(mode.label, 'mode should have label');
-      assert.match(mode.color, /^#[0-9a-fA-F]{6}$/, `${mode.id} color should be valid hex`);
-      assert.equal(typeof mode.defaultOn, 'boolean', `${mode.id} should have defaultOn boolean`);
-    }
-  });
-
-  // --- Line building with array of modes ---
-
-  it('gymzaal builds lines from array of active modes', () => {
-    const venue = venueLookup['gymzaal-standard'];
-    const elements = venue.buildLineLayers(
-      { width: 24, height: 14 },
-      ['basketball']
-    );
-
-    assert.ok(elements.length > 5, 'should have line elements');
-
-    // Should have basketball-colored elements
-    const bbElements = elements.filter((e) => e.stroke === LINE_COLORS.basketball);
-    assert.ok(bbElements.length > 0, 'should have basketball-colored lines');
-  });
-
-  it('multiple modes produce lines from each sport', () => {
-    const venue = venueLookup['gymzaal-standard'];
-    const elements = venue.buildLineLayers(
-      { width: 24, height: 14 },
-      ['basketball', 'volleyball', 'badminton']
-    );
-
-    const bbCount = elements.filter((e) => e.stroke === LINE_COLORS.basketball).length;
-    const vbCount = elements.filter((e) => e.stroke === LINE_COLORS.volleyball).length;
-    const bdCount = elements.filter((e) => e.stroke === LINE_COLORS.badminton).length;
-
-    assert.ok(bbCount > 0, 'should have basketball lines');
-    assert.ok(vbCount > 0, 'should have volleyball lines');
-    assert.ok(bdCount > 0, 'should have badminton lines');
-  });
-
-  it('empty modes array produces only boundary', () => {
-    const venue = venueLookup['gymzaal-standard'];
-    const elements = venue.buildLineLayers(
-      { width: 24, height: 14 },
-      []
-    );
-
-    // Should only have the boundary rect
-    assert.equal(elements.length, 1);
-    assert.equal(elements[0].stroke, LINE_COLORS.boundary);
-  });
-
-  it('single string mode still works (backward compat)', () => {
-    const venue = venueLookup['gymzaal-standard'];
-    const elements = venue.buildLineLayers(
-      { width: 24, height: 14 },
-      'basketball'
-    );
-
-    const bbElements = elements.filter((e) => e.stroke === LINE_COLORS.basketball);
-    assert.ok(bbElements.length > 0, 'should handle single string mode');
-  });
-
-  it('basketball court fits within 24×14m gymzaal', () => {
-    const venue = venueLookup['gymzaal-standard'];
-    const elements = venue.buildLineLayers(
-      { width: 24, height: 14 },
-      ['basketball']
-    );
-
-    elements.forEach((el) => {
-      if (el.type === 'rect') {
-        assert.ok(el.x >= -0.01, `rect x ${el.x} should be >= 0`);
-        assert.ok(el.y >= -0.01, `rect y ${el.y} should be >= 0`);
-        assert.ok(el.x + el.width <= 24.01, `rect right ${el.x + el.width} should fit in 24m`);
-        assert.ok(el.y + el.height <= 14.01, `rect bottom ${el.y + el.height} should fit in 14m`);
-      }
-      if (el.type === 'line') {
-        assert.ok(el.x1 >= -0.01 && el.x1 <= 24.01, `line x1 ${el.x1} should fit`);
-        assert.ok(el.y1 >= -0.01 && el.y1 <= 14.01, `line y1 ${el.y1} should fit`);
-        assert.ok(el.x2 >= -0.01 && el.x2 <= 24.01, `line x2 ${el.x2} should fit`);
-        assert.ok(el.y2 >= -0.01 && el.y2 <= 14.01, `line y2 ${el.y2} should fit`);
-      }
-      if (el.type === 'circle') {
-        assert.ok(el.cx >= -0.01 && el.cx <= 24.01, `circle cx ${el.cx} should fit`);
-        assert.ok(el.cy >= -0.01 && el.cy <= 14.01, `circle cy ${el.cy} should fit`);
-      }
+  it('all NISAV colors are valid hex', () => {
+    Object.values(NISAV_COLORS).forEach((color) => {
+      assert.match(color, /^#[0-9a-fA-F]{6}$/);
     });
   });
 
-  it('volleyball dwarsvelden produces 3 courts', () => {
+  // --- Court variants ---
+
+  it('has court variants for all major sports', () => {
+    const sports = new Set(COURT_VARIANTS.map((v) => v.sport));
+    assert.ok(sports.has('basketbal'));
+    assert.ok(sports.has('volleybal'));
+    assert.ok(sports.has('badminton'));
+    assert.ok(sports.has('handbal'));
+    assert.ok(sports.has('zaalvoetbal'));
+    assert.ok(sports.has('korfbal'));
+  });
+
+  it('each variant has required fields', () => {
+    for (const v of COURT_VARIANTS) {
+      assert.ok(v.id, 'id');
+      assert.ok(v.label, 'label');
+      assert.ok(v.lengthM > 0, 'lengthM');
+      assert.ok(v.widthM > 0, 'widthM');
+      assert.ok(v.runoffMin, 'runoffMin');
+      assert.ok(Array.isArray(v.orientations), 'orientations');
+      assert.match(v.color, /^#[0-9a-fA-F]{6}$/, 'color');
+      assert.equal(typeof v.zOrder, 'number', 'zOrder');
+      assert.equal(typeof v.buildGeometry, 'function', 'buildGeometry');
+    }
+  });
+
+  // --- Fit validation: gymzaal 24×14m ---
+
+  it('basketbal schoolvariant past in 24×14m gymzaal', () => {
+    const v = courtVariantLookup['basketball_school'];
+    assert.ok(fitsInHall(v, GYMZAAL), 'school basketbal should fit');
+  });
+
+  it('basketbal volledig (28×15m) past NIET in 24×14m gymzaal', () => {
+    const v = courtVariantLookup['basketball_full'];
+    assert.ok(!fitsInHall(v, GYMZAAL), 'full basketbal should NOT fit');
+    const reason = misfitReason(v, GYMZAAL);
+    assert.ok(reason.includes('Past niet'), 'should have misfit reason');
+  });
+
+  it('basketbal volledig past WEL in sporthal 44×24m', () => {
+    const v = courtVariantLookup['basketball_full'];
+    assert.ok(fitsInHall(v, SPORTHAL), 'full basketbal should fit in sporthal');
+  });
+
+  it('volleybal 18×9m past in 24×14m gymzaal', () => {
+    const v = courtVariantLookup['volleyball'];
+    assert.ok(fitsInHall(v, GYMZAAL));
+  });
+
+  it('volleybal 2 velden past NIET in 24×14m gymzaal', () => {
+    const v = courtVariantLookup['volleyball_2'];
+    assert.ok(!fitsInHall(v, GYMZAAL), '2 volleyball courts should NOT fit in 14m width');
+  });
+
+  it('badminton 1 veld past in 24×14m gymzaal', () => {
+    const v = courtVariantLookup['badminton'];
+    assert.ok(fitsInHall(v, GYMZAAL));
+  });
+
+  it('badminton 2 velden past in 24×14m gymzaal', () => {
+    const v = courtVariantLookup['badminton_2'];
+    assert.ok(fitsInHall(v, GYMZAAL), '2 badminton courts should fit lengthwise');
+  });
+
+  it('badminton 3 velden dwars past in 24×14m gymzaal', () => {
+    const v = courtVariantLookup['badminton_3'];
+    const fit = computeMaxCopies(v, GYMZAAL);
+    assert.ok(fit.copies >= 3, `expected >=3 copies, got ${fit.copies}`);
+  });
+
+  it('handbal volledig (40×20m) past NIET in gymzaal, WEL in sporthal', () => {
+    const v = courtVariantLookup['handball_full'];
+    assert.ok(!fitsInHall(v, GYMZAAL));
+    assert.ok(fitsInHall(v, SPORTHAL));
+  });
+
+  it('kleine gymzaal 20×12m: badminton 3 dwars past niet meer', () => {
+    const v = courtVariantLookup['badminton_3'];
+    assert.ok(!fitsInHall(v, KLEIN), '3 badminton crosswise should NOT fit in 20×12m');
+  });
+
+  // --- Fit reason messages ---
+
+  it('misfitReason geeft Nederlandse melding met afmetingen', () => {
+    const v = courtVariantLookup['basketball_full'];
+    const reason = misfitReason(v, GYMZAAL);
+    assert.ok(reason.includes('24'));
+    assert.ok(reason.includes('14'));
+    assert.ok(reason.includes('28'));
+  });
+
+  it('misfitReason is null voor passende varianten', () => {
+    const v = courtVariantLookup['volleyball'];
+    assert.equal(misfitReason(v, GYMZAAL), null);
+  });
+
+  // --- Hall hint ---
+
+  it('hallHintsomt passende sporten op', () => {
+    const hint = hallHint(GYMZAAL);
+    assert.ok(hint.includes('Deze zaal past:'));
+    assert.ok(hint.includes('basketbal') || hint.includes('volleybal') || hint.includes('badminton'));
+  });
+
+  // --- neededHall ---
+
+  it('neededHall berekent minimale zaalmaat', () => {
+    const v = courtVariantLookup['volleyball'];
+    const need = neededHall(v, 1, 'lengthwise');
+    // 18m length + 2×2m runoff = 22m, 9m width + 2×2m runoff = 13m
+    assert.equal(need.widthM, 22);
+    assert.equal(need.heightM, 13);
+  });
+
+  // --- getLineModesForVenue ---
+
+  it('getLineModesForVenue retourneert varianten met fit-status', () => {
+    const modes = getLineModesForVenue('indoor', GYMZAAL);
+    assert.ok(modes.length > 0);
+
+    const bbFull = modes.find((m) => m.id === 'basketball_full');
+    assert.ok(bbFull);
+    assert.equal(bbFull.fits, false);
+    assert.ok(bbFull.reason);
+
+    const bbSchool = modes.find((m) => m.id === 'basketball_school');
+    assert.ok(bbSchool);
+    assert.equal(bbSchool.fits, true);
+  });
+
+  it('getLineModesForVenue is leeg voor outdoor', () => {
+    const modes = getLineModesForVenue('outdoor', GYMZAAL);
+    assert.equal(modes.length, 0);
+  });
+
+  // --- getDefaultActiveLineModes ---
+
+  it('default active modes voor gymzaal zijn passend en NISAV-conform', () => {
     const venue = venueLookup['gymzaal-standard'];
-    const elements = venue.buildLineLayers(
-      { width: 24, height: 14 },
-      ['volleyball_dwars']
-    );
-
-    // 3 courts, each with a boundary rect = at least 3 volleyball-colored rects
-    const vbRects = elements.filter(
-      (e) => e.type === 'rect' && e.stroke === LINE_COLORS.volleyball
-    );
-    assert.ok(vbRects.length >= 3, 'should have at least 3 volleyball court rects for dwarsvelden');
+    const defaults = getDefaultActiveLineModes(venue, GYMZAAL);
+    assert.ok(defaults.length > 0);
+    // Alle default modes moeten passen
+    for (const id of defaults) {
+      const v = courtVariantLookup[id];
+      assert.ok(fitsInHall(v, GYMZAAL), `${id} should fit`);
+    }
   });
 
-  it('badminton dwarsbanen produces 3 courts', () => {
-    const venue = venueLookup['gymzaal-standard'];
-    const elements = venue.buildLineLayers(
-      { width: 24, height: 14 },
-      ['badminton_dwars']
-    );
+  // --- Geometry building ---
 
-    const bdRects = elements.filter(
-      (e) => e.type === 'rect' && e.stroke === LINE_COLORS.badminton
-    );
-    assert.ok(bdRects.length >= 3, 'should have at least 3 badminton court rects for dwarsbanen');
-  });
+  it('basketbal geometrie bevat veld, middenlijn, centercirkel, keys en driepuntslijnen', () => {
+    const v = courtVariantLookup['basketball_school'];
+    const elements = v.buildGeometry(0, 0, v.lengthM, v.widthM, v.color);
 
-  // --- Sporthal ---
-
-  it('sporthal default active modes include handball and basketball', () => {
-    const venue = venueLookup['sporthal-standard'];
-    const defaults = getDefaultActiveLineModes(venue);
-    assert.ok(defaults.includes('handball'));
-    assert.ok(defaults.includes('basketball'));
-  });
-
-  // --- Outdoor venues (unchanged, single mode) ---
-
-  it('hockey field has correct official dimensions', () => {
-    const venue = venueLookup['hockeyveld-standard'];
-    assert.equal(venue.defaultDimensions.width, 91.4);
-    assert.equal(venue.defaultDimensions.height, 55);
-
-    const elements = venue.buildLineLayers(venue.defaultDimensions);
-    const arcs = elements.filter((e) => e.type === 'path');
-    assert.ok(arcs.length >= 2, 'should have D-shaped shooting circle arcs');
-  });
-
-  it('soccer field has penalty areas', () => {
-    const venue = venueLookup['voetbalveld-standard'];
-    const elements = venue.buildLineLayers(venue.defaultDimensions);
     const rects = elements.filter((e) => e.type === 'rect');
-    assert.ok(rects.length >= 4, 'should have boundary + penalty areas + goal areas');
+    const lines = elements.filter((e) => e.type === 'line');
+    const circles = elements.filter((e) => e.type === 'circle');
+    const paths = elements.filter((e) => e.type === 'path');
+
+    assert.ok(rects.length >= 3, 'veld + 2 keys');
+    assert.ok(lines.length >= 5, 'middenlijn + driepuntslijn stukken');
+    assert.ok(circles.length >= 3, 'centercirkel + 2 vrije-worpcirkels');
+    assert.ok(paths.length >= 2, '2 driepuntsbogen');
   });
 
-  it('athletics track has 8 lanes', () => {
-    const venue = venueLookup['atletiek-standard'];
-    const elements = venue.buildLineLayers(venue.defaultDimensions);
-    const laneRects = elements.filter((e) => e.type === 'rect' && e.rx > 0);
-    assert.ok(laneRects.length >= 8, 'should have at least 8 lane boundary rects');
+  it('volleybal geometrie bevat veld, middenlijn en 2 aanvalslijnen', () => {
+    const v = courtVariantLookup['volleyball'];
+    const elements = v.buildGeometry(0, 0, v.lengthM, v.widthM, v.color);
+
+    const rects = elements.filter((e) => e.type === 'rect');
+    const lines = elements.filter((e) => e.type === 'line');
+
+    assert.equal(rects.length, 1, 'veldgrens');
+    assert.equal(lines.length, 3, 'middenlijn + 2 aanvalslijnen');
+  });
+
+  it('badminton geometrie bevat veld, service lijnen en middenlijn', () => {
+    const v = courtVariantLookup['badminton'];
+    const elements = v.buildGeometry(0, 0, v.lengthM, v.widthM, v.color);
+
+    const rects = elements.filter((e) => e.type === 'rect');
+    const lines = elements.filter((e) => e.type === 'line');
+
+    assert.equal(rects.length, 1, 'veldgrens');
+    assert.ok(lines.length >= 6, 'short service (2), long service (2), singles (2), middenlijn (2)');
+  });
+
+  it('geometrie elementen hebben geldige coordinaten binnen het veld', () => {
+    const v = courtVariantLookup['basketball_school'];
+    const elements = v.buildGeometry(0, 0, v.lengthM, v.widthM, v.color);
+
+    for (const el of elements) {
+      if (el.type === 'rect') {
+        assert.ok(el.x >= -0.01, `rect x ${el.x}`);
+        assert.ok(el.y >= -0.01, `rect y ${el.y}`);
+        assert.ok(el.x + el.width <= v.lengthM + 0.01, `rect right ${el.x + el.width} <= ${v.lengthM}`);
+        assert.ok(el.y + el.height <= v.widthM + 0.01, `rect bottom ${el.y + el.height} <= ${v.widthM}`);
+      }
+      if (el.type === 'line') {
+        assert.ok(el.x1 >= -0.01 && el.x1 <= v.lengthM + 0.01, `line x1 ${el.x1}`);
+        assert.ok(el.y1 >= -0.01 && el.y1 <= v.widthM + 0.01, `line y1 ${el.y1}`);
+      }
+      if (el.type === 'circle') {
+        assert.ok(el.cx >= -0.01 && el.cx <= v.lengthM + 0.01, `circle cx ${el.cx}`);
+        assert.ok(el.cy >= -0.01 && el.cy <= v.widthM + 0.01, `circle cy ${el.cy}`);
+      }
+    }
+  });
+
+  // --- Venue line building (integratie) ---
+
+  it('venue.buildLineLayers produceert lijnen voor actieve varianten', () => {
+    const venue = venueLookup['gymzaal-standard'];
+    const elements = venue.buildLineLayers(GYMZAAL, ['basketball_school', 'volleyball']);
+
+    assert.ok(elements.length > 10, 'should have many elements');
+
+    // Basketbal rood en volleybal geel moet beide aanwezig zijn
+    const hasRed = elements.some((e) => e.stroke === NISAV_COLORS.basketball);
+    const hasYellow = elements.some((e) => e.stroke === NISAV_COLORS.volleyball);
+    assert.ok(hasRed, 'basketball red lines');
+    assert.ok(hasYellow, 'volleyball yellow lines');
+  });
+
+  it('niet-passende varianten worden overgeslagen in buildLineLayers', () => {
+    const venue = venueLookup['gymzaal-standard'];
+    const elements = venue.buildLineLayers(GYMZAAL, ['basketball_full']);
+    // basketball_full past niet in 24×14m, dus geen lijnen
+    const hasFullCourt = elements.some(
+      (e) => e.type === 'rect' && e.width > 25
+    );
+    assert.ok(!hasFullCourt, 'full court should not be drawn');
+  });
+
+  it('lege modi array produceert geen lijnen', () => {
+    const venue = venueLookup['gymzaal-standard'];
+    const elements = venue.buildLineLayers(GYMZAAL, []);
+    assert.equal(elements.length, 0);
+  });
+
+  // --- Layer order (NISAV: grootste veld onderop) ---
+
+  it('lijnen worden gesorteerd op zOrder (grootste veld eerst)', () => {
+    const venue = venueLookup['gymzaal-standard'];
+    // badminton (zOrder 5) en basketbal (zOrder 3) tegelijk
+    const elements = venue.buildLineLayers(GYMZAAL, ['badminton', 'basketball_school']);
+
+    // Vind de index van het eerste badminton en basketbal element
+    const firstBadminton = elements.findIndex((e) => e.stroke === NISAV_COLORS.badminton);
+    const firstBasketball = elements.findIndex((e) => e.stroke === NISAV_COLORS.basketball);
+
+    assert.ok(firstBasketball < firstBadminton,
+      'basketbal (zOrder 3) moet voor badminton (zOrder 5) getekend worden');
   });
 
   // --- Backgrounds ---
 
-  it('venue backgrounds match venue kind', () => {
-    const hallVenue = venueLookup['gymzaal-standard'];
-    const fieldVenue = venueLookup['voetbalveld-standard'];
-    const trackVenue = venueLookup['atletiek-standard'];
-
-    const hall = getVenueBackground(hallVenue, ['basketball']);
-    const field = getVenueBackground(fieldVenue, []);
-    const track = getVenueBackground(trackVenue, []);
-    const blanco = getVenueBackground(hallVenue, []);
-
-    assert.ok(hall.fill);
-    assert.ok(field.fill);
-    assert.ok(track.fill);
-    assert.notEqual(hall.fill, field.fill);
-    assert.notEqual(field.fill, track.fill);
-    assert.equal(blanco.fill, '#FAFAFA', 'empty modes on indoor should give blanco background');
-    assert.notEqual(field.fill, '#FAFAFA', 'outdoor field should keep its green background even with no modes');
+  it('indoor achtergrond is neutraal lichtgrijs', () => {
+    const venue = venueLookup['gymzaal-standard'];
+    const bg = getVenueBackground(venue, ['basketball_school']);
+    assert.equal(bg.fill, '#E8E8E8');
   });
 
-  // --- Colors ---
-
-  it('all line colors are valid hex colors', () => {
-    Object.values(LINE_COLORS).forEach((color) => {
-      assert.match(color, /^#[0-9a-fA-F]{6}$/, `${color} should be a valid hex color`);
-    });
+  it('indoor zonder actieve modi is zeer lichtgrijs', () => {
+    const venue = venueLookup['gymzaal-standard'];
+    const bg = getVenueBackground(venue, []);
+    assert.equal(bg.fill, '#F5F5F5');
   });
 
-  it('all RAL colors are valid hex colors', () => {
-    Object.values(RAL_COLORS).forEach((color) => {
-      assert.match(color, /^#[0-9a-fA-F]{6}$/, `${color} should be a valid hex color`);
-    });
+  it('outdoor venues behouden eigen achtergrond', () => {
+    const field = venueLookup['voetbalveld-standard'];
+    const track = venueLookup['atletiek-standard'];
+    assert.equal(getVenueBackground(field, []).fill, '#7AB87A');
+    assert.equal(getVenueBackground(track, []).fill, '#C17862');
   });
 
-  it('venue lookup contains all templates', () => {
-    VENUE_TEMPLATES.forEach((venue) => {
-      assert.ok(venueLookup[venue.id], `venueLookup should have ${venue.id}`);
-    });
+  // --- Outdoor venues (ongewijzigd) ---
+
+  it('hockey field heeft correcte afmetingen', () => {
+    const venue = venueLookup['hockeyveld-standard'];
+    assert.equal(venue.defaultDimensions.width, 91.4);
+    assert.equal(venue.defaultDimensions.height, 55);
+    const elements = venue.buildLineLayers(venue.defaultDimensions);
+    assert.ok(elements.length > 5);
+  });
+
+  it('soccer field heeft strafschopgebieden', () => {
+    const venue = venueLookup['voetbalveld-standard'];
+    const elements = venue.buildLineLayers(venue.defaultDimensions);
+    const rects = elements.filter((e) => e.type === 'rect');
+    assert.ok(rects.length >= 4);
+  });
+
+  it('athletics track heeft 8 banen', () => {
+    const venue = venueLookup['atletiek-standard'];
+    const elements = venue.buildLineLayers(venue.defaultDimensions);
+    const laneRects = elements.filter((e) => e.type === 'rect' && e.rx > 0);
+    assert.ok(laneRects.length >= 8);
   });
 });

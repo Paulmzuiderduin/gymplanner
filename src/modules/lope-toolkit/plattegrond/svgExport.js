@@ -54,7 +54,7 @@ export const buildPlattegrondSvgString = ({
   activeLineModes = null,
 }) => {
   const { width: w, height: h } = venueDimensions;
-  const effectiveLineModes = activeLineModes || getDefaultActiveLineModes(venue);
+  const effectiveLineModes = activeLineModes || getDefaultActiveLineModes(venue, venueDimensions);
   const bg = getVenueBackground(venue, effectiveLineModes);
   const lineElements = venue.buildLineLayers
     ? venue.buildLineLayers(venueDimensions, effectiveLineModes)

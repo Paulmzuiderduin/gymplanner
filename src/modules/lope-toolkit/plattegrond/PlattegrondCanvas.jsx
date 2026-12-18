@@ -263,7 +263,7 @@ export const PlattegrondCanvas = ({
   const [isDragging, setIsDragging] = useState(false);
 
   const { width, height } = venueDimensions;
-  const effectiveLineModes = activeLineModes || getDefaultActiveLineModes(venue);
+  const effectiveLineModes = activeLineModes || getDefaultActiveLineModes(venue, venueDimensions);
   const bg = getVenueBackground(venue, effectiveLineModes);
   const lineElements = venue.buildLineLayers
     ? venue.buildLineLayers(venueDimensions, effectiveLineModes)

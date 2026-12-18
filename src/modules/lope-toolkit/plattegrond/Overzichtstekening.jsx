@@ -150,7 +150,7 @@ export const Overzichtstekening = ({
   id,
   className = '',
 }) => {
-  const effectiveLineModes = activeLineModes || getDefaultActiveLineModes(venue);
+  const effectiveLineModes = activeLineModes || getDefaultActiveLineModes(venue, venueDimensions);
   const bg = getVenueBackground(venue, effectiveLineModes);
 
   return (

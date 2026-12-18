@@ -1,0 +1,813 @@
+/**
+ * Court geometry — exacte veldlijnen volgens officiële specificaties.
+ *
+ * Branches:
+ * - NISAV informatieblad sportvloerbelijning (kleuren, lijndikte, laagvolgorde)
+ * - FIBA (basketbal), FIVB (volleybal), BWF (badminton), IHF (handbal)
+ * - HAN GymWiki/Calo-Webapp courtFit.ts (fit-validatie logica)
+ *
+ * Principes:
+ * - Elk veld is gedefinieerd op OFFICIËLE afmetingen (of gedocumenteerde schoolvariant)
+ * - Geometrie is parametrisch: schaalfactor vanuit het officiële veld
+ * - Fit-validatie bepaalt of en hoeveel velden in een zaal passen
+ * - Laagvolgorde: grootste veld onderop, kleinste bovenop (NISAV)
+ */
+
+const r = (v) => Number(v.toFixed(3));
+
+// ---------------------------------------------------------------------------
+// NISAV kleuren (officiële richtlijn)
+// ---------------------------------------------------------------------------
+
+export const NISAV_COLORS = {
+  basketball: '#D40000',   // Rood (RAL 3020)
+  volleyball: '#F5C800',   // Geel (RAL 1023)
+  badminton: '#0055AA',    // Blauw (RAL 5012)
+  combiveld: '#222222',    // Zwart (RAL 9005) — handbal, korfbal, zaalvoetbal, zaalhockey
+  centercourt: '#FFFFFF',  // Wit — centercourt
+  tennis: '#2E7D32',       // Groen (afwijkend, NISAV heeft geen tennis-richtlijn)
+};
+
+export const LINE_WIDTH = 0.05; // 5cm NISAV standaard
+
+// ---------------------------------------------------------------------------
+// Element factories
+// ---------------------------------------------------------------------------
+
+const rect = (x, y, width, height, opts = {}) => ({
+  type: 'rect', x: r(x), y: r(y), width: r(width), height: r(height),
+  stroke: opts.stroke, strokeWidth: opts.strokeWidth ?? LINE_WIDTH,
+  fill: opts.fill || 'none', rx: opts.rx || 0, dash: opts.dash,
+});
+
+const line = (x1, y1, x2, y2, opts = {}) => ({
+  type: 'line', x1: r(x1), y1: r(y1), x2: r(x2), y2: r(y2),
+  stroke: opts.stroke, strokeWidth: opts.strokeWidth ?? LINE_WIDTH, dash: opts.dash,
+});
+
+const circle = (cx, cy, radius, opts = {}) => ({
+  type: 'circle', cx: r(cx), cy: r(cy), r: r(radius),
+  stroke: opts.stroke, strokeWidth: opts.strokeWidth ?? LINE_WIDTH,
+  fill: opts.fill || 'none', dash: opts.dash,
+});
+
+const path = (d, opts = {}) => ({
+  type: 'path', d,
+  stroke: opts.stroke, strokeWidth: opts.strokeWidth ?? LINE_WIDTH,
+  fill: opts.fill || 'none', dash: opts.dash,
+});
+
+// ---------------------------------------------------------------------------
+// Basketbal — parametrische FIBA geometrie
+// Officieel: 28×15m. Schoolvariant: schaal 0.75 → 21×11.25m
+// ---------------------------------------------------------------------------
+
+const buildBasketballGeometry = (x0, y0, lengthM, widthM, color) => {
+  const s = lengthM / 28; // schaalfactor t.o.v. FIBA 28m
+  const el = [];
+  const cx = x0 + lengthM / 2;
+  const cy = y0 + widthM / 2;
+  const lw = LINE_WIDTH;
+
+  // Veldgrens
+  el.push(rect(x0, y0, lengthM, widthM, { stroke: color, strokeWidth: lw }));
+
+  // Middenlijn
+  el.push(line(cx, y0, cx, y0 + widthM, { stroke: color, strokeWidth: lw }));
+
+  // Centercirkel (r=1.80m)
+  el.push(circle(cx, cy, 1.80 * s, { stroke: color, strokeWidth: lw }));
+
+  // Key / paint area (5.80m diep × 4.90m breed)
+  const keyD = 5.80 * s;
+  const keyW = Math.min(4.90 * s, widthM - 1.0);
+  const keyY = cy - keyW / 2;
+  el.push(rect(x0, keyY, keyD, keyW, { stroke: color, strokeWidth: lw }));
+  el.push(rect(x0 + lengthM - keyD, keyY, keyD, keyW, { stroke: color, strokeWidth: lw }));
+
+  // Vrije-worpcirkels (r=1.80m) op de vrije-worplijn
+  el.push(circle(x0 + keyD, cy, 1.80 * s, { stroke: color, strokeWidth: lw }));
+  el.push(circle(x0 + lengthM - keyD, cy, 1.80 * s, { stroke: color, strokeWidth: lw }));
+
+  // Driepuntslijn: 6.75m boog vanaf basket + rechte hoekstukken op 0.90m van zijlijn
+  const basketOffset = 1.575 * s;
+  const threeR = 6.75 * s;
+  const cornerOffset = 0.90 * s;
+  const topCornerY = y0 + cornerOffset;
+  const botCornerY = y0 + widthM - cornerOffset;
+  const dyTop = cy - topCornerY; // = widthM/2 - cornerOffset
+
+  // Waar de boog de hoeklijn snijdt: (x-basketX)² + dyTop² = threeR²
+  const rSq = threeR * threeR;
+  const dySq = dyTop * dyTop;
+  const dxArc = rSq > dySq ? Math.sqrt(rSq - dySq) : 0;
+
+  // Linker driepuntslijn
+  const leftBasketX = x0 + basketOffset;
+  const leftArcX = leftBasketX + dxArc;
+  // Hoekstuk boven: van baseline naar boog
+  el.push(line(x0, topCornerY, leftArcX, topCornerY, { stroke: color, strokeWidth: lw }));
+  // Boog (bulgt richting middenveld, sweep=1)
+  el.push(path(
+    `M ${r(leftArcX)} ${r(topCornerY)} A ${r(threeR)} ${r(threeR)} 0 0 1 ${r(leftArcX)} ${r(botCornerY)}`,
+    { stroke: color, strokeWidth: lw }
+  ));
+  // Hoekstuk onder: van boog naar baseline
+  el.push(line(leftArcX, botCornerY, x0, botCornerY, { stroke: color, strokeWidth: lw }));
+
+  // Rechter driepuntslijn (gespiegeld)
+  const rightBasketX = x0 + lengthM - basketOffset;
+  const rightArcX = rightBasketX - dxArc;
+  el.push(line(x0 + lengthM, topCornerY, rightArcX, topCornerY, { stroke: color, strokeWidth: lw }));
+  el.push(path(
+    `M ${r(rightArcX)} ${r(topCornerY)} A ${r(threeR)} ${r(threeR)} 0 0 0 ${r(rightArcX)} ${r(botCornerY)}`,
+    { stroke: color, strokeWidth: lw }
+  ));
+  el.push(line(rightArcX, botCornerY, x0 + lengthM, botCornerY, { stroke: color, strokeWidth: lw }));
+
+  return el;
+};
+
+// ---------------------------------------------------------------------------
+// Volleybal — FIVB 18×9m
+// Middenlijn (net), aanvalslijnen op 3m van de middenlijn
+// ---------------------------------------------------------------------------
+
+const buildVolleyballGeometry = (x0, y0, lengthM, widthM, color) => {
+  const s = lengthM / 18;
+  const el = [];
+  const cx = x0 + lengthM / 2;
+  const lw = LINE_WIDTH;
+
+  // Veldgrens
+  el.push(rect(x0, y0, lengthM, widthM, { stroke: color, strokeWidth: lw }));
+
+  // Middenlijn (onder het net)
+  el.push(line(cx, y0, cx, y0 + widthM, { stroke: color, strokeWidth: lw }));
+
+  // Aanvalslijnen (3m van middenlijn)
+  el.push(line(cx - 3 * s, y0, cx - 3 * s, y0 + widthM, { stroke: color, strokeWidth: lw }));
+  el.push(line(cx + 3 * s, y0, cx + 3 * s, y0 + widthM, { stroke: color, strokeWidth: lw }));
+
+  return el;
+};
+
+// ---------------------------------------------------------------------------
+// Badminton — BWF dubbel 13.40×6.10m
+// Short service 1.98m van net, long service dubbel 0.76m van achterlijn,
+// singles zijlijnen 0.46m binnen dubbel zijlijnen, middenlijn
+// ---------------------------------------------------------------------------
+
+const buildBadmintonGeometry = (x0, y0, lengthM, widthM, color) => {
+  const s = lengthM / 13.40;
+  const el = [];
+  const cx = x0 + lengthM / 2; // net positie
+  const cy = y0 + widthM / 2;
+  const lw = LINE_WIDTH;
+
+  // Veldgrens (dubbel)
+  el.push(rect(x0, y0, lengthM, widthM, { stroke: color, strokeWidth: lw }));
+
+  // Short service lines (1.98m van het net, beide zijden)
+  el.push(line(cx - 1.98 * s, y0, cx - 1.98 * s, y0 + widthM, { stroke: color, strokeWidth: lw }));
+  el.push(line(cx + 1.98 * s, y0, cx + 1.98 * s, y0 + widthM, { stroke: color, strokeWidth: lw }));
+
+  // Long service lines dubbel (0.76m van achterlijn)
+  el.push(line(x0, y0 + 0.76 * s, x0 + lengthM, y0 + 0.76 * s, { stroke: color, strokeWidth: lw }));
+  el.push(line(x0, y0 + widthM - 0.76 * s, x0 + lengthM, y0 + widthM - 0.76 * s, { stroke: color, strokeWidth: lw }));
+
+  // Singles zijlijnen (0.46m binnen dubbel zijlijnen)
+  // Loop van short service line aan de ene kant naar short service line aan de andere kant
+  const singlesTopY = y0 + 0.46 * s;
+  const singlesBotY = y0 + widthM - 0.46 * s;
+  el.push(line(x0, singlesTopY, x0 + lengthM, singlesTopY, { stroke: color, strokeWidth: lw * 0.7 }));
+  el.push(line(x0, singlesBotY, x0 + lengthM, singlesBotY, { stroke: color, strokeWidth: lw * 0.7 }));
+
+  // Middenlijn: van short service line naar achterlijn (beide helften)
+  // Linkerhelft: van x0 (achterlijn) tot cx - 1.98 (short service)
+  el.push(line(x0, cy, cx - 1.98 * s, cy, { stroke: color, strokeWidth: lw }));
+  // Rechterhelft: van cx + 1.98 (short service) tot x0+lengthM (achterlijn)
+  el.push(line(cx + 1.98 * s, cy, x0 + lengthM, cy, { stroke: color, strokeWidth: lw }));
+
+  return el;
+};
+
+// ---------------------------------------------------------------------------
+// Handbal — IHF. Doelgebied 6m D-vorm, vrije worp 9m gestippeld, 7m strafworp
+// ---------------------------------------------------------------------------
+
+const buildHandballGeometry = (x0, y0, lengthM, widthM, color) => {
+  const s = lengthM / 40; // schaal t.o.v. officieel 40×20m
+  const el = [];
+  const cx = x0 + lengthM / 2;
+  const cy = y0 + widthM / 2;
+  const lw = LINE_WIDTH;
+
+  // Veldgrens
+  el.push(rect(x0, y0, lengthM, widthM, { stroke: color, strokeWidth: lw }));
+
+  // Middenlijn
+  el.push(line(cx, y0, cx, y0 + widthM, { stroke: color, strokeWidth: lw }));
+
+  // Doelgebied: 6m D-vorm. Doel is 3m breed.
+  const goalAreaR = 6 * s;
+  const goalW = 3 * s;
+  const goalHalf = goalW / 2;
+  // De D-vorm: 3m recht stuk evenwijdig aan de achterlijn, dan een kwartcirkel
+  // Links: van (x0, cy-goalHalf-3s) horizontaal naar (x0+3s, cy-goalHalf-3s),
+  // dan boog van 6m straal om het doelpunt (x0, cy) naar (x0+3s, cy+goalHalf+3s),
+  // dan horizontaal terug naar (x0, cy+goalHalf+3s)
+  const dOffset = 3 * s; // afstand waar de rechte stukken eindigen
+
+  el.push(path(
+    `M ${r(x0)} ${r(cy - goalHalf - dOffset)} ` +
+    `L ${r(x0 + dOffset)} ${r(cy - goalHalf - dOffset)} ` +
+    `A ${r(goalAreaR)} ${r(goalAreaR)} 0 0 1 ${r(x0 + dOffset)} ${r(cy + goalHalf + dOffset)} ` +
+    `L ${r(x0)} ${r(cy + goalHalf + dOffset)}`,
+    { stroke: color, strokeWidth: lw }
+  ));
+  el.push(path(
+    `M ${r(x0 + lengthM)} ${r(cy - goalHalf - dOffset)} ` +
+    `L ${r(x0 + lengthM - dOffset)} ${r(cy - goalHalf - dOffset)} ` +
+    `A ${r(goalAreaR)} ${r(goalAreaR)} 0 0 0 ${r(x0 + lengthM - dOffset)} ${r(cy + goalHalf + dOffset)} ` +
+    `L ${r(x0 + lengthM)} ${r(cy + goalHalf + dOffset)}`,
+    { stroke: color, strokeWidth: lw }
+  ));
+
+  // Vrije-worplijn: 9m, gestippeld
+  const freeR = 9 * s;
+  const freeOffset = 3 * s;
+  el.push(path(
+    `M ${r(x0 + freeOffset)} ${r(cy - goalHalf - 6 * s)} ` +
+    `A ${r(freeR)} ${r(freeR)} 0 0 1 ${r(x0 + freeOffset)} ${r(cy + goalHalf + 6 * s)}`,
+    { stroke: color, strokeWidth: lw, dash: '0.15 0.12' }
+  ));
+  el.push(path(
+    `M ${r(x0 + lengthM - freeOffset)} ${r(cy - goalHalf - 6 * s)} ` +
+    `A ${r(freeR)} ${r(freeR)} 0 0 0 ${r(x0 + lengthM - freeOffset)} ${r(cy + goalHalf + 6 * s)}`,
+    { stroke: color, strokeWidth: lw, dash: '0.15 0.12' }
+  ));
+
+  // 7m strafworpstip
+  el.push(circle(x0 + 7 * s, cy, 0.15, { fill: color, stroke: color, strokeWidth: lw }));
+  el.push(circle(x0 + lengthM - 7 * s, cy, 0.15, { fill: color, stroke: color, strokeWidth: lw }));
+
+  // Doelen (3m breed)
+  el.push(rect(x0 - 0.6 * s, cy - goalHalf, 0.6 * s, goalW, { stroke: color, strokeWidth: lw, fill: 'rgba(0,0,0,0.15)' }));
+  el.push(rect(x0 + lengthM, cy - goalHalf, 0.6 * s, goalW, { stroke: color, strokeWidth: lw, fill: 'rgba(0,0,0,0.15)' }));
+
+  return el;
+};
+
+// ---------------------------------------------------------------------------
+// Zaalvoetbal — klein veld. Middenlijn, centercirkel, strafschopgebied
+// ---------------------------------------------------------------------------
+
+const buildZaalvoetbalGeometry = (x0, y0, lengthM, widthM, color) => {
+  const el = [];
+  const cx = x0 + lengthM / 2;
+  const cy = y0 + widthM / 2;
+  const lw = LINE_WIDTH;
+  const s = lengthM / 40; // schaal t.o.v. typisch zaalvoetbalveld
+
+  // Veldgrens
+  el.push(rect(x0, y0, lengthM, widthM, { stroke: color, strokeWidth: lw }));
+
+  // Middenlijn
+  el.push(line(cx, y0, cx, y0 + widthM, { stroke: color, strokeWidth: lw }));
+
+  // Centercirkel (3m straal)
+  el.push(circle(cx, cy, 3 * s, { stroke: color, strokeWidth: lw }));
+
+  // Strafschopgebied (6m diep, gecentreerd op doel)
+  const penD = 6 * s;
+  const penW = Math.min(8 * s, widthM * 0.6);
+  const penY = cy - penW / 2;
+  el.push(rect(x0, penY, penD, penW, { stroke: color, strokeWidth: lw }));
+  el.push(rect(x0 + lengthM - penD, penY, penD, penW, { stroke: color, strokeWidth: lw }));
+
+  // Doelen (3m breed)
+  const goalW = 3 * s;
+  el.push(rect(x0 - 0.5, cy - goalW / 2, 0.5, goalW, { stroke: color, strokeWidth: lw, fill: 'rgba(0,0,0,0.15)' }));
+  el.push(rect(x0 + lengthM, cy - goalW / 2, 0.5, goalW, { stroke: color, strokeWidth: lw, fill: 'rgba(0,0,0,0.15)' }));
+
+  return el;
+};
+
+// ---------------------------------------------------------------------------
+// Korfbal — veld met middenlijn en korf-stippen op 1/3 en 2/3
+// ---------------------------------------------------------------------------
+
+const buildKorfballGeometry = (x0, y0, lengthM, widthM, color) => {
+  const el = [];
+  const cx = x0 + lengthM / 2;
+  const cy = y0 + widthM / 2;
+  const lw = LINE_WIDTH;
+
+  el.push(rect(x0, y0, lengthM, widthM, { stroke: color, strokeWidth: lw }));
+  el.push(line(cx, y0, cx, y0 + widthM, { stroke: color, strokeWidth: lw }));
+
+  // Korf-stippen op 1/3 en 2/3 van de veldlengte
+  const korfOffset = lengthM / 3;
+  el.push(circle(x0 + korfOffset, cy, 0.15, { fill: color, stroke: color, strokeWidth: lw }));
+  el.push(circle(x0 + lengthM - korfOffset, cy, 0.15, { fill: color, stroke: color, strokeWidth: lw }));
+
+  // Strafworpstip 2.5m voor de korf
+  el.push(circle(x0 + korfOffset + 2.5, cy, 0.15, { fill: color, stroke: color, strokeWidth: lw }));
+  el.push(circle(x0 + lengthM - korfOffset - 2.5, cy, 0.15, { fill: color, stroke: color, strokeWidth: lw }));
+
+  return el;
+};
+
+// ---------------------------------------------------------------------------
+// Zaalhockey — veld met middenlijn, centercirkel en schietcirkels
+// ---------------------------------------------------------------------------
+
+const buildZaalhockeyGeometry = (x0, y0, lengthM, widthM, color) => {
+  const el = [];
+  const cx = x0 + lengthM / 2;
+  const cy = y0 + widthM / 2;
+  const lw = LINE_WIDTH;
+
+  el.push(rect(x0, y0, lengthM, widthM, { stroke: color, strokeWidth: lw }));
+  el.push(line(cx, y0, cx, y0 + widthM, { stroke: color, strokeWidth: lw }));
+
+  // Schietcirkel: 9m straal D-vorm bij elk doel
+  const circleR = Math.min(9, lengthM / 3);
+  el.push(path(
+    `M ${r(x0)} ${r(cy - circleR * 0.7)} ` +
+    `A ${r(circleR)} ${r(circleR)} 0 0 1 ${r(x0 + circleR * 0.85)} ${r(cy)} ` +
+    `A ${r(circleR)} ${r(circleR)} 0 0 1 ${r(x0)} ${r(cy + circleR * 0.7)}`,
+    { stroke: color, strokeWidth: lw }
+  ));
+  el.push(path(
+    `M ${r(x0 + lengthM)} ${r(cy - circleR * 0.7)} ` +
+    `A ${r(circleR)} ${r(circleR)} 0 0 0 ${r(x0 + lengthM - circleR * 0.85)} ${r(cy)} ` +
+    `A ${r(circleR)} ${r(circleR)} 0 0 0 ${r(x0 + lengthM)} ${r(cy + circleR * 0.7)}`,
+    { stroke: color, strokeWidth: lw }
+  ));
+
+  return el;
+};
+
+// ---------------------------------------------------------------------------
+// Tennis — mini tennisbaan voor gymzaal
+// ---------------------------------------------------------------------------
+
+const buildTennisGeometry = (x0, y0, lengthM, widthM, color) => {
+  const el = [];
+  const cx = x0 + lengthM / 2;
+  const cy = y0 + widthM / 2;
+  const lw = LINE_WIDTH;
+
+  // Veldgrens (dubbel)
+  el.push(rect(x0, y0, lengthM, widthM, { stroke: color, strokeWidth: lw }));
+
+  // Singles zijlijnen
+  const singlesInset = widthM * 0.15;
+  el.push(line(x0, y0 + singlesInset, x0 + lengthM, y0 + singlesInset, { stroke: color, strokeWidth: lw * 0.7 }));
+  el.push(line(x0, y0 + widthM - singlesInset, x0 + lengthM, y0 + widthM - singlesInset, { stroke: color, strokeWidth: lw * 0.7 }));
+
+  // Netlijn (midden)
+  el.push(line(cx, y0, cx, y0 + widthM, { stroke: color, strokeWidth: lw }));
+
+  // Service Lines (halverwege net en baseline)
+  const serviceOffset = lengthM / 4;
+  el.push(line(cx - serviceOffset, y0 + singlesInset, cx - serviceOffset, y0 + widthM - singlesInset, { stroke: color, strokeWidth: lw }));
+  el.push(line(cx + serviceOffset, y0 + singlesInset, cx + serviceOffset, y0 + widthM - singlesInset, { stroke: color, strokeWidth: lw }));
+
+  // Midden service lijn
+  el.push(line(cx - serviceOffset, cy, cx + serviceOffset, cy, { stroke: color, strokeWidth: lw }));
+
+  return el;
+};
+
+// ---------------------------------------------------------------------------
+// Court variant definities
+// Elke variant: officiele afmetingen, runoff, orientaties, geometrie-builder
+// zOrder: NISAV laagvolgorde — grootste veld onderop (1), kleinste bovenop (hoogst)
+// ---------------------------------------------------------------------------
+
+export const COURT_VARIANTS = [
+  // --- Basketbal ---
+  {
+    id: 'basketball_school',
+    sport: 'basketbal',
+    label: 'Basketbal',
+    lengthM: 21,           // schoolvariant (FIBA 28m × 0.75)
+    widthM: 11.25,         // (FIBA 15m × 0.75)
+    runoffMin: { side: 0.5, end: 0.5 },
+    orientations: ['lengthwise'],
+    color: NISAV_COLORS.basketball,
+    zOrder: 3,
+    defaultOn: true,
+    buildGeometry: buildBasketballGeometry,
+    source: 'FIBA 28×15m geschaald ×0.75 voor gymzaal (schoolvariant)',
+  },
+  {
+    id: 'basketball_full',
+    sport: 'basketbal',
+    label: 'Basketbal (volledig 28×15m)',
+    lengthM: 28,
+    widthM: 15,
+    runoffMin: { side: 0, end: 0 },
+    runoffOfficial: { side: 2, end: 2 },
+    orientations: ['lengthwise'],
+    color: NISAV_COLORS.basketball,
+    zOrder: 3,
+    defaultOn: false,
+    buildGeometry: buildBasketballGeometry,
+    source: 'FIBA officieel 28×15m — past alleen in sporthal',
+  },
+
+  // --- Volleybal ---
+  {
+    id: 'volleyball',
+    sport: 'volleybal',
+    label: 'Volleybal',
+    lengthM: 18,
+    widthM: 9,
+    runoffMin: { side: 2, end: 2 },
+    runoffOfficial: { side: 3, end: 3 },
+    orientations: ['lengthwise', 'crosswise'],
+    color: NISAV_COLORS.volleyball,
+    zOrder: 4,
+    defaultOn: true,
+    buildGeometry: buildVolleyballGeometry,
+    source: 'FIVB 18×9m, vrije zone ≥3m (min 2m gymzaal)',
+  },
+  {
+    id: 'volleyball_2',
+    sport: 'volleybal',
+    label: 'Volleybal (2 velden)',
+    lengthM: 18,
+    widthM: 9,
+    copies: 2,
+    sharedGapM: 1,
+    runoffMin: { side: 1, end: 2 },
+    orientations: ['crosswise'],
+    color: NISAV_COLORS.volleyball,
+    zOrder: 4,
+    defaultOn: false,
+    buildGeometry: buildVolleyballGeometry,
+    source: 'FIVB 18×9m, 2 velden naast elkaar',
+  },
+
+  // --- Badminton ---
+  {
+    id: 'badminton',
+    sport: 'badminton',
+    label: 'Badminton',
+    lengthM: 13.40,
+    widthM: 6.10,
+    runoffMin: { side: 0.3, end: 0.3 },
+    runoffOfficial: { side: 1.5, end: 2 },
+    orientations: ['lengthwise', 'crosswise'],
+    color: NISAV_COLORS.badminton,
+    zOrder: 5,
+    defaultOn: true,
+    buildGeometry: buildBadmintonGeometry,
+    source: 'BWF dubbel 13.40×6.10m',
+  },
+  {
+    id: 'badminton_2',
+    sport: 'badminton',
+    label: 'Badminton (2 velden)',
+    lengthM: 13.40,
+    widthM: 6.10,
+    copies: 2,
+    sharedGapM: 0.3,
+    runoffMin: { side: 0.3, end: 0.3 },
+    orientations: ['lengthwise'],
+    color: NISAV_COLORS.badminton,
+    zOrder: 5,
+    defaultOn: false,
+    buildGeometry: buildBadmintonGeometry,
+    source: 'BWF dubbel 13.40×6.10m, 2 velden naast elkaar',
+  },
+  {
+    id: 'badminton_3',
+    sport: 'badminton',
+    label: 'Badminton (3 velden dwars)',
+    lengthM: 13.40,
+    widthM: 6.10,
+    copies: 3,
+    sharedGapM: 0.3,
+    runoffMin: { side: 0.3, end: 0.3 },
+    orientations: ['crosswise'],
+    color: NISAV_COLORS.badminton,
+    zOrder: 5,
+    defaultOn: false,
+    buildGeometry: buildBadmintonGeometry,
+    source: 'BWF dubbel 13.40×6.10m, 3 velden dwars over de zaal',
+  },
+
+  // --- Handbal (combiveld = zwart) ---
+  {
+    id: 'handball_small',
+    sport: 'handbal',
+    label: 'Handbal',
+    lengthM: 22,
+    widthM: 13,
+    runoffMin: { side: 0.25, end: 0.25 },
+    orientations: ['lengthwise'],
+    color: NISAV_COLORS.combiveld,
+    zOrder: 2,
+    defaultOn: false,
+    buildGeometry: buildHandballGeometry,
+    source: 'IHF 40×20m geschaald voor gymzaal',
+  },
+  {
+    id: 'handball_full',
+    sport: 'handbal',
+    label: 'Handbal (volledig 40×20m)',
+    lengthM: 40,
+    widthM: 20,
+    runoffMin: { side: 0, end: 0 },
+    orientations: ['lengthwise'],
+    color: NISAV_COLORS.combiveld,
+    zOrder: 2,
+    defaultOn: false,
+    buildGeometry: buildHandballGeometry,
+    source: 'IHF officieel 40×20m — past alleen in sporthal',
+  },
+
+  // --- Zaalvoetbal (combiveld = zwart) ---
+  {
+    id: 'zaalvoetbal',
+    sport: 'zaalvoetbal',
+    label: 'Zaalvoetbal',
+    lengthM: 22,
+    widthM: 13,
+    runoffMin: { side: 0.2, end: 0.2 },
+    orientations: ['lengthwise'],
+    color: NISAV_COLORS.combiveld,
+    zOrder: 1,
+    defaultOn: false,
+    buildGeometry: buildZaalvoetbalGeometry,
+    source: 'KNVB zaalvoetbal geschaald voor gymzaal',
+  },
+
+  // --- Korfbal (combiveld = zwart) ---
+  {
+    id: 'korfbal',
+    sport: 'korfbal',
+    label: 'Korfbal',
+    lengthM: 22,
+    widthM: 13,
+    runoffMin: { side: 0.25, end: 0.25 },
+    orientations: ['lengthwise'],
+    color: NISAV_COLORS.combiveld,
+    zOrder: 1,
+    defaultOn: false,
+    buildGeometry: buildKorfballGeometry,
+    source: 'KNKV zaalkorfbal geschaald voor gymzaal',
+  },
+
+  // --- Zaalhockey (combiveld = zwart) ---
+  {
+    id: 'zaalhockey',
+    sport: 'zaalhockey',
+    label: 'Zaalhockey',
+    lengthM: 22,
+    widthM: 13,
+    runoffMin: { side: 0.25, end: 0.25 },
+    orientations: ['lengthwise'],
+    color: NISAV_COLORS.combiveld,
+    zOrder: 1,
+    defaultOn: false,
+    buildGeometry: buildZaalhockeyGeometry,
+    source: 'KNHB zaalhockey geschaald voor gymzaal',
+  },
+
+  // --- Tennis ---
+  {
+    id: 'tennis',
+    sport: 'tennis',
+    label: 'Tennis (mini)',
+    lengthM: 12,
+    widthM: 5,
+    runoffMin: { side: 0.5, end: 0.5 },
+    orientations: ['lengthwise', 'crosswise'],
+    color: NISAV_COLORS.tennis,
+    zOrder: 5,
+    defaultOn: false,
+    buildGeometry: buildTennisGeometry,
+    source: 'Mini-tennis voor gymzaal (officieel 23.77×10.97m past niet)',
+  },
+];
+
+export const courtVariantLookup = Object.fromEntries(
+  COURT_VARIANTS.map((v) => [v.id, v])
+);
+
+// ---------------------------------------------------------------------------
+// Fit-validatie (geport van HAN GymWiki courtFit.ts)
+// ---------------------------------------------------------------------------
+
+const EPS = 1e-9;
+
+/**
+ * Aantal velden dat past in een zaal-dimensie.
+ * hallDim: beschikbare zaalmaat, fieldDim: veldmaat,
+ * runoff: vrije ruimte aan beide uiteinden, gap: ruimte tussen velden
+ */
+const countFit = (hallDim, fieldDim, runoff, gap) => {
+  const free = hallDim - 2 * runoff + gap + EPS;
+  return Math.max(0, Math.floor(free / (fieldDim + gap)));
+};
+
+/**
+ * Benodigde zaalmaat voor N velden naast elkaar.
+ */
+export const neededHall = (variant, copies = 1, orientation = 'lengthwise') => {
+  const n = copies || variant.copies || 1;
+  const gap = variant.sharedGapM ?? 2 * variant.runoffMin.side;
+  const across = n * variant.widthM + (n - 1) * gap + 2 * variant.runoffMin.side;
+  const along = variant.lengthM + 2 * variant.runoffMin.end;
+  return orientation === 'lengthwise'
+    ? { widthM: along, heightM: across }
+    : { widthM: across, heightM: along };
+};
+
+/**
+ * Hoeveel velden van deze variant passen in de zaal (beste orientatie).
+ * Retourneert { fits, copies, orientation, cols, rows }.
+ */
+export const computeMaxCopies = (variant, hall) => {
+  const requestedCopies = variant.copies || 1;
+  const gap = variant.sharedGapM ?? 2 * variant.runoffMin.side;
+  let best = { fits: false, copies: 0, orientation: null, cols: 0, rows: 0 };
+
+  for (const orientation of variant.orientations) {
+    // lengthwise: veldlengte langs zaal.width, veldbreedte langs zaal.height
+    const [alongDim, acrossDim] = orientation === 'lengthwise'
+      ? [hall.width, hall.height]
+      : [hall.height, hall.width];
+
+    const cols = countFit(alongDim, variant.lengthM, variant.runoffMin.end, 2 * variant.runoffMin.end);
+    const rows = countFit(acrossDim, variant.widthM, variant.runoffMin.side, gap);
+    const totalCopies = cols * rows;
+
+    if (totalCopies > best.copies) {
+      best = { fits: totalCopies > 0, copies: totalCopies, orientation, cols, rows };
+    }
+  }
+
+  // Voldoe aan het gevraagde aantal kopieen?
+  best.fits = best.copies >= requestedCopies;
+  return best;
+};
+
+/**
+ * Past deze variant (met het gevraagde aantal velden) in de zaal?
+ */
+export const fitsInHall = (variant, hall) => {
+  return computeMaxCopies(variant, hall).fits;
+};
+
+/**
+ * Nederlandse reden waarom een variant niet past, of null als hij wel past.
+ */
+export const misfitReason = (variant, hall) => {
+  if (fitsInHall(variant, hall)) return null;
+  const copies = variant.copies || 1;
+  const orientation = variant.orientations[0] || 'lengthwise';
+  const need = neededHall(variant, copies, orientation);
+  const fmt = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
+  return `Past niet in ${fmt(hall.width)}×${fmt(hall.height)} m: minimaal ${fmt(need.widthM)}×${fmt(need.heightM)} m nodig`;
+};
+
+/**
+ * Hint: welke sporten passen in deze zaal?
+ */
+export const hallHint = (hall, variants = COURT_VARIANTS) => {
+  const bySport = new Map();
+  for (const variant of variants) {
+    const fit = computeMaxCopies(variant, hall);
+    if (fit.copies > 0) {
+      const prev = bySport.get(variant.sport);
+      if (!prev || fit.copies > prev.copies) {
+        bySport.set(variant.sport, { sport: variant.sport, copies: fit.copies });
+      }
+    }
+  }
+  if (bySport.size === 0) return 'In deze zaal past geen van de bekende sportvelden.';
+  return `Deze zaal past: ${[...bySport.values()]
+    .map((e) => `${e.copies} ${e.sport}veld${e.copies === 1 ? '' : 'en'}`)
+    .join(', ')}.`;
+};
+
+// ---------------------------------------------------------------------------
+// Positionering: waar worden de velden in de zaal geplaatst?
+// ---------------------------------------------------------------------------
+
+/**
+ * Bereken de posities van alle velden voor een variant in de zaal.
+ * Retourneert een array van { x0, y0, lengthM, widthM } in zaal-coordinaten.
+ */
+export const computeCourtPlacements = (variant, hall) => {
+  const fit = computeMaxCopies(variant, hall);
+  if (!fit.fits || fit.copies === 0) return [];
+
+  const requestedCopies = variant.copies || 1;
+  const copies = Math.min(fit.copies, requestedCopies);
+  const gap = variant.sharedGapM ?? 2 * variant.runoffMin.side;
+  const placements = [];
+
+  if (fit.orientation === 'lengthwise') {
+    // Veldlengte langs zaal.width (X-as), veldbreedte langs zaal.height (Y-as)
+    const totalWidthNeeded = copies * variant.widthM + (copies - 1) * gap;
+    const startY = (hall.height - totalWidthNeeded) / 2;
+    const x0 = (hall.width - variant.lengthM) / 2;
+
+    for (let i = 0; i < copies; i++) {
+      placements.push({
+        x0,
+        y0: startY + i * (variant.widthM + gap),
+        lengthM: variant.lengthM,
+        widthM: variant.widthM,
+      });
+    }
+  } else {
+    // crosswise: veldlengte langs zaal.height (Y-as), veldbreedte langs zaal.width (X-as)
+    // Velden worden 90° gedraaid getekend
+    const totalWidthNeeded = copies * variant.widthM + (copies - 1) * gap;
+    const startX = (hall.width - totalWidthNeeded) / 2;
+    const y0 = (hall.height - variant.lengthM) / 2;
+
+    for (let i = 0; i < copies; i++) {
+      placements.push({
+        x0: startX + i * (variant.widthM + gap),
+        y0,
+        lengthM: variant.lengthM,
+        widthM: variant.widthM,
+        rotated: true, // geometrie moet 90° geroteerd worden
+      });
+    }
+  }
+
+  return placements;
+};
+
+/**
+ * Bouw de lijn-elementen voor een variant in de zaal.
+ * Handelt rotatie af voor crosswise orientatie via x/y-swap transformatie.
+ */
+export const buildVariantLines = (variant, hall) => {
+  const placements = computeCourtPlacements(variant, hall);
+  const allElements = [];
+
+  for (const p of placements) {
+    if (p.rotated) {
+      // Crosswise: bouw geometrie op origin (0,0), transformeer dan.
+      // Transformatie: court-local (x,y) -> hall (p.x0 + y, p.y0 + x)
+      // Dit roteert het veld 90° zodat de lengte langs de Y-as loopt.
+      const localElements = variant.buildGeometry(0, 0, p.lengthM, p.widthM, variant.color);
+      for (const el of localElements) {
+        const transformed = transformCrosswise(el, p.x0, p.y0);
+        if (transformed) allElements.push(transformed);
+      }
+    } else {
+      allElements.push(...variant.buildGeometry(p.x0, p.y0, p.lengthM, p.widthM, variant.color));
+    }
+  }
+
+  return allElements;
+};
+
+/**
+ * Transformeer een element van court-local naar crosswise hall-coordinaten.
+ * (x, y) -> (offsetX + y, offsetY + x)
+ * Alleen rect/line/circle — paths worden niet ondersteund voor crosswise
+ * (badminton en volleybal gebruiken geen paths).
+ */
+const transformCrosswise = (el, offsetX, offsetY) => {
+  switch (el.type) {
+    case 'rect':
+      return {
+        ...el,
+        x: r(offsetX + el.y),
+        y: r(offsetY + el.x),
+        width: r(el.height),
+        height: r(el.width),
+      };
+    case 'line':
+      return {
+        ...el,
+        x1: r(offsetX + el.y1),
+        y1: r(offsetY + el.x1),
+        x2: r(offsetX + el.y2),
+        y2: r(offsetY + el.x2),
+      };
+    case 'circle':
+      return {
+        ...el,
+        cx: r(offsetX + el.cy),
+        cy: r(offsetY + el.cx),
+      };
+    default:
+      // Paths niet ondersteund voor crosswise — return null om over te slaan
+      return null;
+  }
+};

@@ -1,6 +1,6 @@
 import { getVenueDimensions, migrateLegacyPlacement } from './calculations';
 import { inventoryLookup } from './inventory';
-import { venueLookup, getDefaultActiveLineModes } from './plattegrond/venueLines';
+import { venueLookup, getDefaultActiveLineModes, courtVariantLookup, fitsInHall } from './plattegrond/venueLines';
 import { createLvf } from './lvf/lvfDataModel';
 
 const generateId = () => {
@@ -55,20 +55,28 @@ const normalizeLesson = (lesson) => {
   // Migrate old single lineMode to activeLineModes array
   let activeLineModes = lesson.activeLineModes;
   if (!activeLineModes && lesson.lineMode) {
-    // Old format: single string. Convert to array.
-    // Map old mode names to new ones
+    // Old format: single string. Convert to array of new variant ids.
     const modeMap = {
       blanco: [],
-      all: getDefaultActiveLineModes(venue),
-      basketball: ['basketball'],
+      all: getDefaultActiveLineModes(venue, venueDimensions),
+      basketball: ['basketball_school'],
       volleyball: ['volleyball'],
       badminton: ['badminton'],
-      handball: ['handball'],
+      handball: ['handball_small'],
     };
-    activeLineModes = modeMap[lesson.lineMode] || getDefaultActiveLineModes(venue);
+    activeLineModes = modeMap[lesson.lineMode] || getDefaultActiveLineModes(venue, venueDimensions);
   }
   if (!activeLineModes) {
-    activeLineModes = getDefaultActiveLineModes(venue);
+    activeLineModes = getDefaultActiveLineModes(venue, venueDimensions);
+  }
+
+  // Filter uit actieve modi die niet (meer) passen in de zaal
+  if (venue.kind !== 'outdoor') {
+    const hall = { width: venueDimensions.width, height: venueDimensions.height };
+    activeLineModes = activeLineModes.filter((id) => {
+      const v = courtVariantLookup[id];
+      return !v || fitsInHall(v, hall);
+    });
   }
 
   // Normalize phase placements
