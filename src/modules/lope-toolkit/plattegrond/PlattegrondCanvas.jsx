@@ -262,6 +262,7 @@ export const PlattegrondCanvas = ({
   onSelectPlacement,
   onUpdatePlacement,
   onDeletePlacement,
+  onDuplicatePlacement,
   showGrid = true,
   snapToGrid = true,
   readOnly = false,
@@ -302,19 +303,28 @@ export const PlattegrondCanvas = ({
     const point = screenToMeters(event.clientX, event.clientY);
     if (!point) return;
 
-    onSelectPlacement(placement.id);
+    // ALT + sleep = dupliceer het item en sleep de kopie (gymspiratie-pattern)
+    let targetPlacement = placement;
+    if (event.altKey && onDuplicatePlacement) {
+      const copy = onDuplicatePlacement(placement);
+      if (copy) {
+        targetPlacement = copy;
+      }
+    }
+
+    onSelectPlacement(targetPlacement.id);
 
     dragRef.current = {
       mode: 'move',
-      placementId: placement.id,
-      offsetX: point.xM - placement.xM,
-      offsetY: point.yM - placement.yM,
+      placementId: targetPlacement.id,
+      offsetX: point.xM - targetPlacement.xM,
+      offsetY: point.yM - targetPlacement.yM,
       startX: point.xM,
       startY: point.yM,
     };
     setIsDragging(true);
     event.target.setPointerCapture(event.pointerId);
-  }, [readOnly, screenToMeters, onSelectPlacement]);
+  }, [readOnly, screenToMeters, onSelectPlacement, onDuplicatePlacement]);
 
   const handleRotatePointerDown = useCallback((event, placement) => {
     if (readOnly) return;
@@ -350,6 +360,20 @@ export const PlattegrondCanvas = ({
       let newX = point.xM - drag.offsetX;
       let newY = point.yM - drag.offsetY;
 
+      // SHIFT + sleep = verplaats over een rechte lijn (horizontaal of verticaal)
+      // Gymspiratie-pattern: lock naar de as met de grootste beweging
+      if (event.shiftKey) {
+        const itemStartX = drag.startX - drag.offsetX;
+        const itemStartY = drag.startY - drag.offsetY;
+        const moveDeltaX = Math.abs(newX - itemStartX);
+        const moveDeltaY = Math.abs(newY - itemStartY);
+        if (moveDeltaX > moveDeltaY) {
+          newY = itemStartY; // lock verticaal — alleen horizontaal bewegen
+        } else {
+          newX = itemStartX; // lock horizontaal — alleen verticaal bewegen
+        }
+      }
+
       if (snapToGrid) {
         newX = snap(newX);
         newY = snap(newY);
@@ -365,8 +389,10 @@ export const PlattegrondCanvas = ({
       const deltaAngle = currentAngle - drag.startAngle;
       let newRotation = drag.startRotation + (deltaAngle * 180) / Math.PI;
 
-      if (snapToGrid) {
-        newRotation = Math.round(newRotation / 15) * 15; // snap to 15 degrees
+      // SHIFT + draai = snap naar 15° stappen (gymspiratie-pattern)
+      // Of snapToGrid aan staat: ook 15° snapping
+      if (event.shiftKey || snapToGrid) {
+        newRotation = Math.round(newRotation / 15) * 15;
       }
 
       // Normalize to -180..180

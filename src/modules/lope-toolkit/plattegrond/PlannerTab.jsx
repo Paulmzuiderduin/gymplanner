@@ -170,6 +170,42 @@ const PlannerTab = ({
     showToast?.('Plaatsing gedupliceerd');
   };
 
+  // Duplicate voor ALT+slepen in de canvas — retourneert de kopie zodat de canvas hem kan slepen
+  const handleDuplicateForCanvas = (placement) => {
+    const copy = {
+      ...placement,
+      id: `placement_${generateId()}`,
+      xM: Math.min(placement.xM + 0.5, venueDimensions.width - placement.widthM),
+      yM: Math.min(placement.yM + 0.5, venueDimensions.height - placement.heightM),
+      zIndex: placements.length + 1,
+    };
+    updatePlacements((prev) => [...prev, copy]);
+    return copy;
+  };
+
+  // Z-order: verplaats item naar voren of naar achteren
+  const handleZOrder = (direction) => {
+    if (!selectedPlacement) return;
+    updatePlacements((prev) => {
+      const sorted = [...prev].sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0));
+      const idx = sorted.findIndex((p) => p.id === selectedPlacement.id);
+      if (idx === -1) return prev;
+      if (direction === 'forward' && idx < sorted.length - 1) {
+        [sorted[idx], sorted[idx + 1]] = [sorted[idx + 1], sorted[idx]];
+      } else if (direction === 'backward' && idx > 0) {
+        [sorted[idx], sorted[idx - 1]] = [sorted[idx - 1], sorted[idx]];
+      } else if (direction === 'front') {
+        const [item] = sorted.splice(idx, 1);
+        sorted.push(item);
+      } else if (direction === 'back') {
+        const [item] = sorted.splice(idx, 1);
+        sorted.unshift(item);
+      }
+      // Her-number zIndex
+      return sorted.map((p, i) => ({ ...p, zIndex: i + 1 }));
+    });
+  };
+
   const handleVenueChange = (venueTemplateId) => {
     const newVenue = venueLookup[venueTemplateId];
     if (!newVenue) return;
@@ -478,13 +514,14 @@ const PlannerTab = ({
               onSelectPlacement={setSelectedPlacementId}
               onUpdatePlacement={updatePlacement}
               onDeletePlacement={deletePlacement}
+              onDuplicatePlacement={handleDuplicateForCanvas}
               showGrid={showGrid}
               snapToGrid={snapToGrid}
               activeLineModes={activeLineModes}
             />
           </div>
           <p className="mt-2 text-center text-xs text-slate-400">
-            Sleep om te verplaatsen · Blauw handvat = roteren · Pijltjes = 5cm (Shift = 1m) · Delete = verwijderen · Esc = deselecteren
+            Sleep = verplaatsen · Shift+sleep = rechte lijn · Alt+sleep = kopiëren · Blauw handvat = roteren (Shift = 15°) · Pijltjes = 5cm (Shift = 1m) · Delete = verwijderen · Esc = deselecteren
           </p>
         </div>
 
@@ -576,11 +613,51 @@ const PlannerTab = ({
                 </label>
               </div>
 
+              {/* Z-order knoppen (gymspiratie-pattern: voor-/achtergrond) */}
+              <div className="grid gap-1 text-xs font-medium text-slate-600">
+                <span>Volgorde (z-laag)</span>
+                <div className="grid grid-cols-4 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => handleZOrder('back')}
+                    className="rounded-lg bg-slate-100 px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-200"
+                    title="Naar heel achteren"
+                  >
+                    ↔ Achter
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleZOrder('backward')}
+                    className="rounded-lg bg-slate-100 px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-200"
+                    title="Eén laag naar achteren"
+                  >
+                    ← 
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleZOrder('forward')}
+                    className="rounded-lg bg-slate-100 px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-200"
+                    title="Eén laag naar voren"
+                  >
+                    →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleZOrder('front')}
+                    className="rounded-lg bg-slate-100 px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-200"
+                    title="Naar heel voren"
+                  >
+                    Voor ↔
+                  </button>
+                </div>
+              </div>
+
               <div className="flex gap-2 pt-2">
                 <button
                   type="button"
                   onClick={duplicatePlacement}
                   className="flex-1 rounded-full bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                  title="Dupliceer (of ALT+sleep in de canvas)"
                 >
                   Dupliceer
                 </button>
