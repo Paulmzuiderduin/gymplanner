@@ -68,8 +68,8 @@ describe('planner calculations', () => {
 
     assert.equal(migrated.xM, 7);
     assert.equal(migrated.yM, 8);
-    assert.equal(migrated.widthM, 0.9);
-    assert.equal(migrated.heightM, 0.9);
+    assert.equal(migrated.widthM, 0.5);
+    assert.equal(migrated.heightM, 0.5);
   });
 
   it('recomputes rendered percentages when the venue size changes', () => {

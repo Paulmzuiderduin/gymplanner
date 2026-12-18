@@ -1,0 +1,444 @@
+import React, { useCallback, useRef, useState } from 'react';
+import { ItemGlyphSVG } from './svgGlyphs';
+import { getVenueBackground } from './venueLines';
+
+/**
+ * PlattegrondCanvas — pure SVG floor plan editor.
+ *
+ * Design principles:
+ * - Single SVG with viewBox in meters (1 unit = 1 meter)
+ * - All rendering (venue lines, materials) as SVG elements
+ * - Direct manipulation: drag to move, handle to rotate
+ * - Snap-to-grid for precise placement
+ * - Symbol items have a minimum visual size so they stay visible
+ *
+ * Coordinate system:
+ * - SVG user units = meters
+ * - viewBox="0 0 {venueWidth} {venueHeight}"
+ * - Y axis points down (standard SVG)
+ */
+
+const SNAP_GRID = 0.25; // meters
+const MIN_SYMBOL_SIZE = 0.6; // meters — minimum visual size for symbol items
+const ROTATE_HANDLE_RADIUS = 0.4; // meters
+
+const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
+const snap = (v, grid = SNAP_GRID) => Math.round(v / grid) * grid;
+
+// ---------------------------------------------------------------------------
+// Venue line renderer
+// ---------------------------------------------------------------------------
+
+const VenueLineElements = ({ elements }) => {
+  return elements.map((el, i) => {
+    const key = `venue-${i}`;
+    const common = {
+      stroke: el.stroke,
+      strokeWidth: el.strokeWidth,
+      fill: el.fill,
+      strokeDasharray: el.dash,
+    };
+
+    switch (el.type) {
+      case 'rect':
+        return <rect key={key} x={el.x} y={el.y} width={el.width} height={el.height} rx={el.rx} {...common} />;
+      case 'line':
+        return <line key={key} x1={el.x1} y1={el.y1} x2={el.x2} y2={el.y2} {...common} />;
+      case 'circle':
+        return <circle key={key} cx={el.cx} cy={el.cy} r={el.r} {...common} />;
+      case 'ellipse':
+        return <ellipse key={key} cx={el.cx} cy={el.cy} rx={el.rx} ry={el.ry} {...common} />;
+      case 'path':
+        return <path key={key} d={el.d} {...common} />;
+      default:
+        return null;
+    }
+  });
+};
+
+// ---------------------------------------------------------------------------
+// Placement renderer
+// ---------------------------------------------------------------------------
+
+const PlacementElement = ({
+  placement,
+  item,
+  isSelected,
+  onPointerDown,
+}) => {
+  if (!item) return null;
+
+  const isFootprint = item.renderMode === 'footprint';
+  const color = item.color || '#9ca3af';
+
+  // Center point of the placement
+  const centerX = placement.xM + placement.widthM / 2;
+  const centerY = placement.yM + placement.heightM / 2;
+
+  if (isFootprint) {
+    // Footprint: drawn to scale, anchored at top-left with rotation around center
+    return (
+      <g
+        onPointerDown={(e) => onPointerDown(e, placement)}
+        style={{ cursor: 'grab' }}
+      >
+        {/* Selection highlight */}
+        {isSelected && (
+          <rect
+            x={placement.xM - 0.1}
+            y={placement.yM - 0.1}
+            width={placement.widthM + 0.2}
+            height={placement.heightM + 0.2}
+            fill="none"
+            stroke="#2563eb"
+            strokeWidth={0.06}
+            strokeDasharray="0.2 0.1"
+            rx={0.1}
+            transform={`rotate(${placement.rotation} ${centerX} ${centerY})`}
+          />
+        )}
+        <ItemGlyphSVG
+          item={item}
+          x={placement.xM}
+          y={placement.yM}
+          width={placement.widthM}
+          height={placement.heightM}
+          rotation={placement.rotation}
+        />
+        {/* Invisible hit area for easier grabbing */}
+        <rect
+          x={placement.xM}
+          y={placement.yM}
+          width={placement.widthM}
+          height={placement.heightM}
+          fill="transparent"
+          transform={`rotate(${placement.rotation} ${centerX} ${centerY})`}
+        />
+      </g>
+    );
+  }
+
+  // Symbol: fixed visual size centered on the placement point
+  const symbolSize = Math.max(MIN_SYMBOL_SIZE, placement.widthM);
+  const halfSize = symbolSize / 2;
+  const symbolX = centerX - halfSize;
+  const symbolY = centerY - halfSize;
+
+  return (
+    <g
+      onPointerDown={(e) => onPointerDown(e, placement)}
+      style={{ cursor: 'grab' }}
+    >
+      {/* Selection ring */}
+      {isSelected && (
+        <circle
+          cx={centerX}
+          cy={centerY}
+          r={halfSize + 0.15}
+          fill="none"
+          stroke="#2563eb"
+          strokeWidth={0.05}
+          strokeDasharray="0.15 0.1"
+        />
+      )}
+      <ItemGlyphSVG
+        item={item}
+        x={symbolX}
+        y={symbolY}
+        width={symbolSize}
+        height={symbolSize}
+        rotation={placement.rotation}
+      />
+      {/* Larger invisible hit circle for easier grabbing */}
+      <circle cx={centerX} cy={centerY} r={halfSize + 0.1} fill="transparent" />
+    </g>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// Selection overlay (rotate handle, delete button)
+// ---------------------------------------------------------------------------
+
+const SelectionOverlay = ({ placement, item, venueDimensions, onRotate, onDelete }) => {
+  if (!placement || !item) return null;
+
+  const centerX = placement.xM + placement.widthM / 2;
+  const centerY = placement.yM + placement.heightM / 2;
+  const isFootprint = item.renderMode === 'footprint';
+
+  // Position of the rotate handle (above the item)
+  const handleDistance = isFootprint
+    ? Math.max(placement.widthM, placement.heightM) / 2 + 0.8
+    : Math.max(MIN_SYMBOL_SIZE, placement.widthM) / 2 + 0.8;
+
+  const rad = ((placement.rotation - 90) * Math.PI) / 180;
+  const handleX = centerX + Math.cos(rad) * handleDistance;
+  const handleY = centerY + Math.sin(rad) * handleDistance;
+
+  return (
+    <g>
+      {/* Line from center to rotate handle */}
+      <line
+        x1={centerX}
+        y1={centerY}
+        x2={handleX}
+        y2={handleY}
+        stroke="#2563eb"
+        strokeWidth={0.03}
+        strokeDasharray="0.1 0.05"
+      />
+      {/* Rotate handle */}
+      <circle
+        cx={handleX}
+        cy={handleY}
+        r={ROTATE_HANDLE_RADIUS}
+        fill="#2563eb"
+        stroke="#ffffff"
+        strokeWidth={0.05}
+        style={{ cursor: 'grab' }}
+        onPointerDown={(e) => {
+          e.stopPropagation();
+          onRotate(e, placement);
+        }}
+      >
+        <title>Slepen om te roteren</title>
+      </circle>
+      {/* Rotate icon inside handle */}
+      <path
+        d={`M ${handleX - 0.15} ${handleY} A 0.15 0.15 0 1 1 ${handleX + 0.15} ${handleY}`}
+        fill="none"
+        stroke="#ffffff"
+        strokeWidth={0.04}
+        pointerEvents="none"
+      />
+      <polygon
+        points={`${handleX + 0.1},${handleY - 0.1} ${handleX + 0.2},${handleY} ${handleX + 0.1},${handleY + 0.05}`}
+        fill="#ffffff"
+        pointerEvents="none"
+      />
+    </g>
+  );
+};
+
+// ---------------------------------------------------------------------------
+// Grid overlay
+// ---------------------------------------------------------------------------
+
+const GridOverlay = ({ width, height, gridSize = 1 }) => {
+  const lines = [];
+  for (let x = gridSize; x < width; x += gridSize) {
+    lines.push(
+      <line key={`v${x}`} x1={x} y1={0} x2={x} y2={height} stroke="rgba(0,0,0,0.06)" strokeWidth={0.02} />
+    );
+  }
+  for (let y = gridSize; y < height; y += gridSize) {
+    lines.push(
+      <line key={`h${y}`} x1={0} y1={y} x2={width} y2={y} stroke="rgba(0,0,0,0.06)" strokeWidth={0.02} />
+    );
+  }
+  return <g pointerEvents="none">{lines}</g>;
+};
+
+// ---------------------------------------------------------------------------
+// Main canvas component
+// ---------------------------------------------------------------------------
+
+export const PlattegrondCanvas = ({
+  venue,
+  venueDimensions,
+  placements,
+  inventoryLookup,
+  selectedPlacementId,
+  onSelectPlacement,
+  onUpdatePlacement,
+  onDeletePlacement,
+  showGrid = true,
+  snapToGrid = true,
+  readOnly = false,
+  className = '',
+}) => {
+  const svgRef = useRef(null);
+  const dragRef = useRef(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  const { width, height } = venueDimensions;
+  const bg = getVenueBackground(venue);
+  const lineElements = venue.buildLineLayers ? venue.buildLineLayers(venueDimensions) : [];
+
+  // Convert screen coordinates to SVG meter coordinates
+  const screenToMeters = useCallback((clientX, clientY) => {
+    if (!svgRef.current) return null;
+    const svg = svgRef.current;
+    const pt = svg.createSVGPoint();
+    pt.x = clientX;
+    pt.y = clientY;
+    const ctm = svg.getScreenCTM();
+    if (!ctm) return null;
+    const transformed = pt.matrixTransform(ctm.inverse());
+    return { xM: transformed.x, yM: transformed.y };
+  }, []);
+
+  // -------------------------------------------------------------------------
+  // Drag handling
+  // -------------------------------------------------------------------------
+
+  const handlePlacementPointerDown = useCallback((event, placement) => {
+    if (readOnly) return;
+    event.stopPropagation();
+    const point = screenToMeters(event.clientX, event.clientY);
+    if (!point) return;
+
+    onSelectPlacement(placement.id);
+
+    dragRef.current = {
+      mode: 'move',
+      placementId: placement.id,
+      offsetX: point.xM - placement.xM,
+      offsetY: point.yM - placement.yM,
+      startX: point.xM,
+      startY: point.yM,
+    };
+    setIsDragging(true);
+    event.target.setPointerCapture(event.pointerId);
+  }, [readOnly, screenToMeters, onSelectPlacement]);
+
+  const handleRotatePointerDown = useCallback((event, placement) => {
+    if (readOnly) return;
+    event.stopPropagation();
+    const point = screenToMeters(event.clientX, event.clientY);
+    if (!point) return;
+
+    const centerX = placement.xM + placement.widthM / 2;
+    const centerY = placement.yM + placement.heightM / 2;
+
+    dragRef.current = {
+      mode: 'rotate',
+      placementId: placement.id,
+      centerX,
+      centerY,
+      startAngle: Math.atan2(point.yM - centerY, point.xM - centerX),
+      startRotation: placement.rotation,
+    };
+    setIsDragging(true);
+    event.target.setPointerCapture(event.pointerId);
+  }, [readOnly, screenToMeters]);
+
+  const handlePointerMove = useCallback((event) => {
+    if (!dragRef.current || readOnly) return;
+    const point = screenToMeters(event.clientX, event.clientY);
+    if (!point) return;
+
+    const drag = dragRef.current;
+    const placement = placements.find((p) => p.id === drag.placementId);
+    if (!placement) return;
+
+    if (drag.mode === 'move') {
+      let newX = point.xM - drag.offsetX;
+      let newY = point.yM - drag.offsetY;
+
+      if (snapToGrid) {
+        newX = snap(newX);
+        newY = snap(newY);
+      }
+
+      // Clamp to venue bounds
+      newX = clamp(newX, 0, Math.max(0, width - placement.widthM));
+      newY = clamp(newY, 0, Math.max(0, height - placement.heightM));
+
+      onUpdatePlacement(placement.id, { xM: newX, yM: newY });
+    } else if (drag.mode === 'rotate') {
+      const currentAngle = Math.atan2(point.yM - drag.centerY, point.xM - drag.centerX);
+      const deltaAngle = currentAngle - drag.startAngle;
+      let newRotation = drag.startRotation + (deltaAngle * 180) / Math.PI;
+
+      if (snapToGrid) {
+        newRotation = Math.round(newRotation / 15) * 15; // snap to 15 degrees
+      }
+
+      // Normalize to -180..180
+      while (newRotation > 180) newRotation -= 360;
+      while (newRotation < -180) newRotation += 360;
+
+      onUpdatePlacement(placement.id, { rotation: Math.round(newRotation) });
+    }
+  }, [readOnly, screenToMeters, placements, width, height, snapToGrid, onUpdatePlacement]);
+
+  const handlePointerUp = useCallback((event) => {
+    if (dragRef.current) {
+      try {
+        event.target.releasePointerCapture(event.pointerId);
+      } catch {
+        // Pointer may have been released already
+      }
+    }
+    dragRef.current = null;
+    setIsDragging(false);
+  }, []);
+
+  const handleCanvasPointerDown = useCallback(() => {
+    if (!readOnly) {
+      onSelectPlacement('');
+    }
+  }, [readOnly, onSelectPlacement]);
+
+  // -------------------------------------------------------------------------
+  // Render
+  // -------------------------------------------------------------------------
+
+  const selectedPlacement = placements.find((p) => p.id === selectedPlacementId);
+  const selectedItem = selectedPlacement ? inventoryLookup[selectedPlacement.inventoryItemId] : null;
+
+  return (
+    <svg
+      ref={svgRef}
+      viewBox={`0 0 ${width} ${height}`}
+      className={`select-none touch-none ${className}`}
+      style={{
+        width: '100%',
+        height: 'auto',
+        aspectRatio: `${width} / ${height}`,
+        display: 'block',
+        cursor: isDragging ? 'grabbing' : 'default',
+      }}
+      onPointerDown={handleCanvasPointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerLeave={handlePointerUp}
+    >
+      {/* Venue background */}
+      <rect x={0} y={0} width={width} height={height} fill={bg.fill} rx={Math.min(width, height) * 0.02} />
+
+      {/* Grid */}
+      {showGrid && <GridOverlay width={width} height={height} gridSize={1} />}
+
+      {/* Venue lines */}
+      <VenueLineElements elements={lineElements} />
+
+      {/* Placements (sorted by zIndex) */}
+      {[...placements]
+        .sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0))
+        .map((placement) => (
+          <PlacementElement
+            key={placement.id}
+            placement={placement}
+            item={inventoryLookup[placement.inventoryItemId]}
+            isSelected={placement.id === selectedPlacementId}
+            onPointerDown={handlePlacementPointerDown}
+          />
+        ))}
+
+      {/* Selection overlay with rotate handle */}
+      {!readOnly && selectedPlacement && selectedItem && (
+        <SelectionOverlay
+          placement={selectedPlacement}
+          item={selectedItem}
+          venueDimensions={venueDimensions}
+          onRotate={handleRotatePointerDown}
+          onDelete={() => onDeletePlacement(selectedPlacement.id)}
+        />
+      )}
+    </svg>
+  );
+};
+
+export default PlattegrondCanvas;

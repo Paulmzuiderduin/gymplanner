@@ -8,13 +8,13 @@ export const getVenueDimensions = (lesson, venue) => {
 
 export const getPlacementMeterSize = (item) => {
   if (!item) {
-    return { widthM: 0.9, heightM: 0.9, renderMode: 'icon' };
+    return { widthM: 0.5, heightM: 0.5, renderMode: 'icon' };
   }
 
   if (item.renderMode === 'icon') {
     return {
-      widthM: 0.9,
-      heightM: 0.9,
+      widthM: 0.5,
+      heightM: 0.5,
       renderMode: 'icon'
     };
   }

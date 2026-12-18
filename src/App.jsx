@@ -1,9 +1,8 @@
 import React from 'react';
-import ToolkitApp from './modules/lope-toolkit/ToolkitApp.jsx';
+import NewApp from './modules/lope-toolkit/NewApp.jsx';
 
 const App = () => {
-  return <ToolkitApp />;
+  return <NewApp />;
 };
 
 export default App;
-
