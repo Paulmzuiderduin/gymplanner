@@ -366,11 +366,15 @@ const buildAthleticsLines = ({ width, height }) => {
     `M ${round(hjCX - hjR)} ${round(hjCY)} A ${round(hjR)} ${round(hjR)} 0 0 1 ${round(hjCX + hjR)} ${round(hjCY)}`,
     { stroke: color, strokeWidth: LINE_WIDTH * 0.5, dash: '0.3 0.2' }
   ));
-  // Landingsmat
-  elements.push(rect(hjCX - 2, hjCY - 1.5, 4, 3, { stroke: color, strokeWidth: LINE_WIDTH * 0.8, fill: 'rgba(65, 105, 225, 0.3)' }));
-  // Hoogspringstandaarden (twee kleine cirkels)
-  elements.push(circle(hjCX - 2.5, hjCY, 0.15, { fill: color, stroke: color }));
-  elements.push(circle(hjCX + 2.5, hjCY, 0.15, { fill: color, stroke: color }));
+  // Landingsmat: twee matten naast elkaar (zoals in de praktijk)
+  // Totale afmeting ca. 5×3m per mat
+  const matW = 2.5;
+  const matH = 3;
+  elements.push(rect(hjCX - matW - 0.1, hjCY - matH / 2, matW, matH, { stroke: color, strokeWidth: LINE_WIDTH * 0.8, fill: 'rgba(65, 105, 225, 0.4)' }));
+  elements.push(rect(hjCX + 0.1, hjCY - matH / 2, matW, matH, { stroke: color, strokeWidth: LINE_WIDTH * 0.8, fill: 'rgba(65, 105, 225, 0.4)' }));
+  // Hoogspringstandaarden (twee kleine cirkels tussen de matten)
+  elements.push(circle(hjCX, hjCY - 1.5, 0.15, { fill: color, stroke: color }));
+  elements.push(circle(hjCX, hjCY + 1.5, 0.15, { fill: color, stroke: color }));
 
   // --- Discuswerpen: cirkel + sector (in de infield, rechtsonder) ---
   const discR = 1.25; // officiële cirkel straal 2.50m diameter
