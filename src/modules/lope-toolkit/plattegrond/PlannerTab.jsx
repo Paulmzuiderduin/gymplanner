@@ -308,6 +308,26 @@ const PlannerTab = ({
             <div className="flex flex-col gap-1">
               <span className="text-xs font-medium text-slate-500">Belijning</span>
               <div className="flex flex-wrap gap-1.5">
+                {/* Blanco optie — geen belijning */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveLineModes([]);
+                    onUpdateLesson((l) => { l.activeLineModes = []; });
+                  }}
+                  className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
+                    activeLineModes.length === 0
+                      ? 'border-slate-400 bg-slate-200 text-slate-700'
+                      : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
+                  }`}
+                  title="Blanco zaal — geen sportbelijning"
+                >
+                  <span
+                    className="h-2 w-2 rounded-full border border-slate-400"
+                    style={{ backgroundColor: activeLineModes.length === 0 ? '#94A3B8' : 'transparent' }}
+                  />
+                  Blanco
+                </button>
                 {lineModes.map((mode) => {
                   const isActive = activeLineModes.includes(mode.id);
                   const isDisabled = !mode.fits && !isActive;
