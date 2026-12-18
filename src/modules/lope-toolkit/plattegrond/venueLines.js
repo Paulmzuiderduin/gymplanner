@@ -231,36 +231,43 @@ const buildAthleticsLines = ({ width, height }) => {
   const laneCount = 8;
   const color = '#FFFFFF';
 
-  // Ovale atletiekbaan: twee rechten + twee halve cirkels
-  // De baan past binnen de venue dimensies met marge
+  // Ovale atletiekbaan: twee rechten (boven/onder) + twee halve cirkels (links/rechts)
+  // Geometrie: de bochten hebben straal r = trackH/2. De rechten verbinden de
+  // bochtcentra. Totale breedte = rechteLengte + 2*r, totale hoogte = 2*r.
   const margin = Math.max(3, Math.min(width, height) * 0.06);
   const trackW = width - margin * 2;
   const trackH = height - margin * 2;
 
-  // Straal van de bochten = halve hoogte van de baan
-  const curveR = trackH / 2;
-  // Lengte van de rechten = totale breedte - 2x straal
-  const straightLen = Math.max(0, trackW - curveR * 2);
+  const curveR = trackH / 2;          // straal van de bochten
   const x0 = margin;
   const y0 = margin;
-  const cy = y0 + curveR; // middenlijn van de baan (Y)
+  const cy = y0 + curveR;             // verticale middenlijn van de baan
 
-  // Helper: teken een ovale baanlijn op gegeven inset
+  // Bochtcentra: links en rechts, op de middenlijn
+  // De rechten lopen horizontaal tussen de bochtcentra
+  const leftCenterX = x0 + curveR;
+  const rightCenterX = x0 + trackW - curveR;
+
+  // Helper: teken een ovale baanlijn op gegeven inset (naar binnen toe)
+  // Looprichting: tegen de klok in (standaard atletiek)
   const ovalPath = (inset) => {
     const r = curveR - inset;
     if (r <= 0) return null;
-    const leftCurveX = x0 + inset + curveR - r; // x waar linker bocht begint
-    const rightCurveX = x0 + trackW - inset - curveR + r; // x waar rechter bocht begint
-    const topY = y0 + inset;
-    const botY = y0 + trackH - inset;
-    const midY = cy;
+    // Bochtcentra verschuiven naar binnen bij kleinere banen
+    const lcX = leftCenterX;            // linker bochtcentrum blijft op dezelfde x
+    const rcX = rightCenterX;           // rechter bochtcentrum blijft op dezelfde x
+    const topY = cy - r;                // bovenkant van deze baanlijn
+    const botY = cy + r;                // onderkant van deze baanlijn
 
-    // Start linksboven, ga met de klok mee
-    return `M ${round(leftCurveX)} ${round(topY)} ` +
-      `L ${round(rightCurveX)} ${round(topY)} ` +
-      `A ${round(r)} ${round(r)} 0 0 1 ${round(rightCurveX)} ${round(botY)} ` +
-      `L ${round(leftCurveX)} ${round(botY)} ` +
-      `A ${round(r)} ${round(r)} 0 0 1 ${round(leftCurveX)} ${round(topY)}`;
+    return `M ${round(lcX)} ${round(topY)} ` +
+      // Top rechte: van linker bochtcentrum naar rechter bochtcentrum
+      `L ${round(rcX)} ${round(topY)} ` +
+      // Rechterbocht: halve cirkel om (rcX, cy), bulgt naar RECHTS → sweep=0
+      `A ${round(r)} ${round(r)} 0 0 0 ${round(rcX)} ${round(botY)} ` +
+      // Bottom rechte: van rechter naar linker bochtcentrum
+      `L ${round(lcX)} ${round(botY)} ` +
+      // Linkerbocht: halve cirkel om (lcX, cy), bulgt naar LINKS → sweep=1
+      `A ${round(r)} ${round(r)} 0 0 1 ${round(lcX)} ${round(topY)}`;
   };
 
   // Buitenlijn van de baan (dikke lijn)
@@ -269,7 +276,7 @@ const buildAthleticsLines = ({ width, height }) => {
     elements.push(path(outerPath, { stroke: color, strokeWidth: 0.1 }));
   }
 
-  // Binnenlijn + baanlijnen
+  // Binnenlijn + baanlijnen (concentrische ovalen)
   for (let lane = 1; lane <= laneCount; lane++) {
     const lanePath = ovalPath(lane * laneWidth);
     if (lanePath) {
@@ -280,23 +287,128 @@ const buildAthleticsLines = ({ width, height }) => {
     }
   }
 
-  // Start/finishlijn: verticale lijn op de rechter rechte stuk
-  const finishX = x0 + trackW - curveR;
+  // Start/finishlijn: verticale lijn over alle banen, op de rechter rechte
+  // gepositioneerd net na de rechterbocht
+  const finishX = rightCenterX + curveR * 0.15;
   elements.push(line(finishX, y0, finishX, y0 + trackH, { stroke: color, strokeWidth: 0.08 }));
 
-  // 100m startlijn: verticale lijn op de linker rechte stuk  
-  const startX = x0 + curveR;
+  // 100m startlijn: op de linker rechte (tegenover de finish), gestippeld
+  const startX = leftCenterX - curveR * 0.15;
   elements.push(line(startX, y0, startX, y0 + trackH, { stroke: color, strokeWidth: LINE_WIDTH * 0.6, dash: '0.3 0.2' }));
 
-  // Infield: middengebied met gras (lichtere vulling)
-  const infieldPath = ovalPath(laneCount * laneWidth);
+  // Wisselzones (estafette): gestippelde lijnen 10m voor en na de finish
+  const exchangeOffset = Math.min(10, curveR * 0.3);
+  elements.push(line(finishX - exchangeOffset, y0, finishX - exchangeOffset, y0 + trackH, { stroke: color, strokeWidth: LINE_WIDTH * 0.5, dash: '0.2 0.15' }));
+  elements.push(line(finishX + exchangeOffset, y0, finishX + exchangeOffset, y0 + trackH, { stroke: color, strokeWidth: LINE_WIDTH * 0.5, dash: '0.2 0.15' }));
+
+  // === INFIELD: grasveld met veldnummer-onderdelen ===
+  const infieldInset = laneCount * laneWidth;
+  const infieldR = curveR - infieldInset;
+  const infieldTopY = cy - infieldR;
+  const infieldBotY = cy + infieldR;
+  const infieldLeftX = leftCenterX;
+  const infieldRightX = rightCenterX;
+
+  // Grasveld: groene vulling van de infield (binnen de binnenste baanlijn)
+  const infieldPath = ovalPath(infieldInset);
   if (infieldPath) {
     elements.push(path(infieldPath, {
       stroke: color,
       strokeWidth: LINE_WIDTH * 0.6,
-      fill: 'rgba(255,255,255,0.08)',
+      fill: 'rgba(34, 139, 34, 0.35)', // grasgroen, semi-transparant over tartan
     }));
   }
+
+  // --- Kogelstoten: cirkel + sector (in de infield, links) ---
+  const shotPutR = 1.065; // officiële cirkel straal 2.135m diameter
+  const shotPutCX = infieldLeftX + infieldR * 0.3;
+  const shotPutCY = cy;
+  // Cirkel
+  elements.push(circle(shotPutCX, shotPutCY, shotPutR, { stroke: color, strokeWidth: LINE_WIDTH * 0.8, fill: 'rgba(255,255,255,0.15)' }));
+  // Stopbord (voorkant van de cirkel)
+  elements.push(line(shotPutCX - shotPutR, shotPutCY - 0.6, shotPutCX - shotPutR, shotPutCY + 0.6, { stroke: color, strokeWidth: LINE_WIDTH * 1.2 }));
+  // Worps sector (34.92°): twee lijnen vanuit het centrum
+  const sectorAngle = 34.92 * Math.PI / 180;
+  const sectorLen = Math.min(infieldR * 0.8, 15);
+  const a1 = -sectorAngle / 2;
+  const a2 = sectorAngle / 2;
+  elements.push(line(shotPutCX, shotPutCY, shotPutCX + Math.cos(a1) * sectorLen, shotPutCY + Math.sin(a1) * sectorLen, { stroke: color, strokeWidth: LINE_WIDTH * 0.5, dash: '0.3 0.2' }));
+  elements.push(line(shotPutCX, shotPutCY, shotPutCX + Math.cos(a2) * sectorLen, shotPutCY + Math.sin(a2) * sectorLen, { stroke: color, strokeWidth: LINE_WIDTH * 0.5, dash: '0.3 0.2' }));
+  // Boog van de sector
+  elements.push(path(
+    `M ${round(shotPutCX + Math.cos(a1) * sectorLen)} ${round(shotPutCY + Math.sin(a1) * sectorLen)} ` +
+    `A ${round(sectorLen)} ${round(sectorLen)} 0 0 1 ${round(shotPutCX + Math.cos(a2) * sectorLen)} ${round(shotPutCY + Math.sin(a2) * sectorLen)}`,
+    { stroke: color, strokeWidth: LINE_WIDTH * 0.5, dash: '0.3 0.2' }
+  ));
+
+  // --- Verspringen: aanloop + zandbak (in de infield, onder) ---
+  const ljRunwayW = 1.22;
+  const ljRunwayL = Math.min(30, infieldRightX - infieldLeftX - 10);
+  const ljPitL = 8;   // zandbak lengte
+  const ljPitW = 2.75; // zandbak breedte
+  const ljY = infieldBotY - infieldR * 0.25; // positie in de onderste infield
+  const ljStartX = infieldLeftX + 3;
+  // Aanloopstrook (twee parallelle lijnen)
+  elements.push(line(ljStartX, ljY - ljRunwayW / 2, ljStartX + ljRunwayL, ljY - ljRunwayW / 2, { stroke: color, strokeWidth: LINE_WIDTH * 0.5 }));
+  elements.push(line(ljStartX, ljY + ljRunwayW / 2, ljStartX + ljRunwayL, ljY + ljRunwayW / 2, { stroke: color, strokeWidth: LINE_WIDTH * 0.5 }));
+  // Afzetbalk (1m voor de zandbak)
+  const takeoffX = ljStartX + ljRunwayL;
+  elements.push(line(takeoffX, ljY - ljRunwayW / 2, takeoffX, ljY + ljRunwayW / 2, { stroke: color, strokeWidth: LINE_WIDTH * 1.5 }));
+  // Zandbak (rechthoek met zandkleur)
+  elements.push(rect(takeoffX, ljY - ljPitW / 2, ljPitL, ljPitW, { stroke: color, strokeWidth: LINE_WIDTH * 0.8, fill: 'rgba(222, 184, 135, 0.5)' }));
+
+  // --- Hoogspringen: halve cirkel + mat (in de infield, rechts) ---
+  const hjR = 5;
+  const hjCX = infieldRightX - infieldR * 0.25;
+  const hjCY = infieldTopY + infieldR * 0.3;
+  // Halve cirkel (sector) voor de aanloop
+  elements.push(path(
+    `M ${round(hjCX - hjR)} ${round(hjCY)} A ${round(hjR)} ${round(hjR)} 0 0 1 ${round(hjCX + hjR)} ${round(hjCY)}`,
+    { stroke: color, strokeWidth: LINE_WIDTH * 0.5, dash: '0.3 0.2' }
+  ));
+  // Landingsmat
+  elements.push(rect(hjCX - 2, hjCY - 1.5, 4, 3, { stroke: color, strokeWidth: LINE_WIDTH * 0.8, fill: 'rgba(65, 105, 225, 0.3)' }));
+  // Hoogspringstandaarden (twee kleine cirkels)
+  elements.push(circle(hjCX - 2.5, hjCY, 0.15, { fill: color, stroke: color }));
+  elements.push(circle(hjCX + 2.5, hjCY, 0.15, { fill: color, stroke: color }));
+
+  // --- Discuswerpen: cirkel + sector (in de infield, rechtsonder) ---
+  const discR = 1.25; // officiële cirkel straal 2.50m diameter
+  const discCX = infieldRightX - infieldR * 0.2;
+  const discCY = infieldBotY - infieldR * 0.2;
+  elements.push(circle(discCX, discCY, discR, { stroke: color, strokeWidth: LINE_WIDTH * 0.8, fill: 'rgba(255,255,255,0.15)' }));
+  // Discus sector (34.92°)
+  const discSectorLen = Math.min(infieldR * 0.6, 12);
+  const da1 = Math.PI - sectorAngle / 2; // richt naar links (infield in)
+  const da2 = Math.PI + sectorAngle / 2;
+  elements.push(line(discCX, discCY, discCX + Math.cos(da1) * discSectorLen, discCY + Math.sin(da1) * discSectorLen, { stroke: color, strokeWidth: LINE_WIDTH * 0.5, dash: '0.3 0.2' }));
+  elements.push(line(discCX, discCY, discCX + Math.cos(da2) * discSectorLen, discCY + Math.sin(da2) * discSectorLen, { stroke: color, strokeWidth: LINE_WIDTH * 0.5, dash: '0.3 0.2' }));
+  elements.push(path(
+    `M ${round(discCX + Math.cos(da1) * discSectorLen)} ${round(discCY + Math.sin(da1) * discSectorLen)} ` +
+    `A ${round(discSectorLen)} ${round(discSectorLen)} 0 0 1 ${round(discCX + Math.cos(da2) * discSectorLen)} ${round(discCY + Math.sin(da2) * discSectorLen)}`,
+    { stroke: color, strokeWidth: LINE_WIDTH * 0.5, dash: '0.3 0.2' }
+  ));
+
+  // --- Speerwerpen: aanloop + worpboog (in de infield, boven) ---
+  const javRunwayW = 4; // speerwerp-aanloop is 4m breed
+  const javRunwayL = Math.min(30, infieldRightX - infieldLeftX - 15);
+  const javY = infieldTopY + infieldR * 0.15;
+  const javStartX = infieldLeftX + 5;
+  // Aanloopstrook (twee parallelle lijnen)
+  elements.push(line(javStartX, javY - javRunwayW / 2, javStartX + javRunwayL, javY - javRunwayW / 2, { stroke: color, strokeWidth: LINE_WIDTH * 0.5 }));
+  elements.push(line(javStartX, javY + javRunwayW / 2, javStartX + javRunwayL, javY + javRunwayW / 2, { stroke: color, strokeWidth: LINE_WIDTH * 0.5 }));
+  // Worparc (boog waarvandaan geworpen wordt)
+  const javArcR = 8;
+  const javArcCX = javStartX + javRunwayL;
+  elements.push(path(
+    `M ${round(javArcCX)} ${round(javY - javRunwayW / 2)} A ${round(javArcR)} ${round(javArcR)} 0 0 1 ${round(javArcCX)} ${round(javY + javRunwayW / 2)}`,
+    { stroke: color, strokeWidth: LINE_WIDTH * 1.2 }
+  ))
+  // Sectorlijnen voor speerwerpen (29° sector)
+  const javSectorAngle = 29 * Math.PI / 180;
+  const javSectorLen = Math.min(infieldR * 0.7, 20);
+  elements.push(line(javArcCX, javY, javArcCX + Math.cos(-javSectorAngle / 2) * javSectorLen, javY + Math.sin(-javSectorAngle / 2) * javSectorLen, { stroke: color, strokeWidth: LINE_WIDTH * 0.5, dash: '0.3 0.2' }));
+  elements.push(line(javArcCX, javY, javArcCX + Math.cos(javSectorAngle / 2) * javSectorLen, javY + Math.sin(javSectorAngle / 2) * javSectorLen, { stroke: color, strokeWidth: LINE_WIDTH * 0.5, dash: '0.3 0.2' }));
 
   return elements;
 };
@@ -356,7 +468,7 @@ export const VENUE_TEMPLATES = [
     nameNl: 'Atletiekbaan',
     kind: 'outdoor',
     background: 'track',
-    defaultDimensions: { width: 120, height: 80 },
+    defaultDimensions: { width: 180, height: 100 },
     dimensionEditable: false,
     buildLineLayers: buildAthleticsLines,
   },
