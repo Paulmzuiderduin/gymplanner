@@ -1,4 +1,4 @@
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ItemGlyphSVG } from './svgGlyphs';
 import { getVenueBackground } from './venueLines';
 
@@ -98,7 +98,7 @@ const PlacementElement = ({
           />
         )}
         <ItemGlyphSVG
-          item={item}
+          item={placement.colorOverride ? { ...item, color: placement.colorOverride } : item}
           x={placement.xM}
           y={placement.yM}
           width={placement.widthM}
@@ -142,7 +142,7 @@ const PlacementElement = ({
         />
       )}
       <ItemGlyphSVG
-        item={item}
+        item={placement.colorOverride ? { ...item, color: placement.colorOverride } : item}
         x={symbolX}
         y={symbolY}
         width={symbolSize}
@@ -382,6 +382,58 @@ export const PlattegrondCanvas = ({
   }, [readOnly, onSelectPlacement]);
 
   // -------------------------------------------------------------------------
+  // Keyboard shortcuts (Gymkaart-style)
+  // Delete/Backspace: remove selected · Arrows: nudge · Escape: deselect
+  // -------------------------------------------------------------------------
+
+  const handleKeyDown = useCallback((event) => {
+    if (readOnly || !selectedPlacementId) return;
+
+    const placement = placements.find((p) => p.id === selectedPlacementId);
+    if (!placement) return;
+
+    const nudgeAmount = event.shiftKey ? 1.0 : 0.05; // Shift = 1m, default = 5cm
+
+    switch (event.key) {
+      case 'Delete':
+      case 'Backspace':
+        event.preventDefault();
+        onDeletePlacement(selectedPlacementId);
+        break;
+      case 'ArrowLeft':
+        event.preventDefault();
+        onUpdatePlacement(selectedPlacementId, {
+          xM: clamp(placement.xM - nudgeAmount, 0, Math.max(0, width - placement.widthM)),
+        });
+        break;
+      case 'ArrowRight':
+        event.preventDefault();
+        onUpdatePlacement(selectedPlacementId, {
+          xM: clamp(placement.xM + nudgeAmount, 0, Math.max(0, width - placement.widthM)),
+        });
+        break;
+      case 'ArrowUp':
+        event.preventDefault();
+        onUpdatePlacement(selectedPlacementId, {
+          yM: clamp(placement.yM - nudgeAmount, 0, Math.max(0, height - placement.heightM)),
+        });
+        break;
+      case 'ArrowDown':
+        event.preventDefault();
+        onUpdatePlacement(selectedPlacementId, {
+          yM: clamp(placement.yM + nudgeAmount, 0, Math.max(0, height - placement.heightM)),
+        });
+        break;
+      case 'Escape':
+        event.preventDefault();
+        onSelectPlacement('');
+        break;
+      default:
+        break;
+    }
+  }, [readOnly, selectedPlacementId, placements, width, height, onDeletePlacement, onUpdatePlacement, onSelectPlacement]);
+
+  // -------------------------------------------------------------------------
   // Render
   // -------------------------------------------------------------------------
 
@@ -392,7 +444,8 @@ export const PlattegrondCanvas = ({
     <svg
       ref={svgRef}
       viewBox={`0 0 ${width} ${height}`}
-      className={`select-none touch-none ${className}`}
+      tabIndex={readOnly ? -1 : 0}
+      className={`select-none touch-none outline-none ${className}`}
       style={{
         width: '100%',
         height: 'auto',
@@ -404,6 +457,7 @@ export const PlattegrondCanvas = ({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerLeave={handlePointerUp}
+      onKeyDown={handleKeyDown}
     >
       {/* Venue background */}
       <rect x={0} y={0} width={width} height={height} fill={bg.fill} rx={Math.min(width, height) * 0.02} />

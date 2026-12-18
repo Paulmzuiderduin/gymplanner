@@ -318,7 +318,7 @@ const PlannerTab = ({
             />
           </div>
           <p className="mt-2 text-center text-xs text-slate-400">
-            Sleep materialen om te verplaatsen · Selecteer en sleep het blauwe handvat om te roteren
+            Sleep materialen om te verplaatsen · Sleep het blauwe handvat om te roteren · Pijltjes = 5cm (Shift = 1m) · Delete = verwijderen · Esc = deselecteren
           </p>
         </div>
 
@@ -363,6 +363,27 @@ const PlannerTab = ({
                   className="rounded-lg border-slate-200 text-sm"
                 />
               </label>
+
+              <div className="grid gap-1 text-xs font-medium text-slate-600">
+                <span>Kleur</span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="color"
+                    value={selectedPlacement.colorOverride || selectedItem.color || '#64748b'}
+                    onChange={(e) => updatePlacement(selectedPlacement.id, { colorOverride: e.target.value })}
+                    className="h-8 w-12 cursor-pointer rounded-lg border border-slate-200"
+                  />
+                  {selectedPlacement.colorOverride && (
+                    <button
+                      type="button"
+                      onClick={() => updatePlacement(selectedPlacement.id, { colorOverride: undefined })}
+                      className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-semibold text-slate-500 hover:bg-slate-200"
+                    >
+                      Reset
+                    </button>
+                  )}
+                </div>
+              </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <label className="grid gap-1 text-xs font-medium text-slate-600">
