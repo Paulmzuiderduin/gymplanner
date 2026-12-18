@@ -53,10 +53,14 @@ export const buildPlattegrondSvgString = ({
   placements,
   inventoryLookup,
   width = 800,
+  lineMode = null,
 }) => {
   const { width: w, height: h } = venueDimensions;
-  const bg = getVenueBackground(venue);
-  const lineElements = venue.buildLineLayers ? venue.buildLineLayers(venueDimensions) : [];
+  const effectiveLineMode = lineMode || venue.defaultLineMode || 'all';
+  const bg = getVenueBackground(venue, effectiveLineMode);
+  const lineElements = venue.buildLineLayers
+    ? venue.buildLineLayers(venueDimensions, effectiveLineMode)
+    : [];
   const height = Math.round((width * h) / w);
 
   // Render venue lines
@@ -166,6 +170,7 @@ export const renderPlattegrondToPng = async ({
   placements,
   inventoryLookup,
   width = 800,
+  lineMode = null,
 }) => {
   const { width: w, height: h } = venueDimensions;
   const pixelHeight = Math.round((width * h) / w);
@@ -175,6 +180,7 @@ export const renderPlattegrondToPng = async ({
     placements,
     inventoryLookup,
     width,
+    lineMode,
   });
   return svgStringToPngDataUrl(svgString, width, pixelHeight);
 };

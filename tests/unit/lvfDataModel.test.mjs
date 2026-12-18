@@ -12,6 +12,7 @@ import {
   VERSCHIJNINGSVORMEN,
   DIDACTISCHE_ROLLEN,
   DOELDOMEINEN,
+  LEERLIJNEN_PO,
   STROM_LETTERS,
   LVF_FORMATS,
   lvfFormatLookup,
@@ -156,7 +157,7 @@ describe('LVF data model — multi-format', () => {
 
   it('has correct HAN ALO didactische rollen', () => {
     assert.deepEqual(DIDACTISCHE_ROLLEN, [
-      'Animator', 'Instructeur', 'Coach', 'Scheidsrechter', 'Organisator', 'Docent',
+      'Adviseur', 'Regisseur', 'Expert', 'Coach', 'Instructeur', 'Animator',
     ]);
   });
 
@@ -169,6 +170,38 @@ describe('LVF data model — multi-format', () => {
   it('has correct STROM letters', () => {
     const labels = STROM_LETTERS.map((s) => s.label);
     assert.deepEqual(labels, ['Spelers', 'Tijd', 'Regels', 'Opdracht', 'Organisatie', 'Materialen']);
+  });
+
+  it('has correct LEERLIJNEN_PO from HAN source image', () => {
+    assert.ok(LEERLIJNEN_PO.includes('Balanmeren'));
+    assert.ok(LEERLIJNEN_PO.includes('Klimmen'));
+    assert.ok(LEERLIJNEN_PO.includes('Zwaaien'));
+    assert.ok(LEERLIJNEN_PO.includes('Over de kop gaan'));
+    assert.ok(LEERLIJNEN_PO.includes('Springen'));
+    assert.ok(LEERLIJNEN_PO.includes('Hardlopen'));
+    assert.ok(LEERLIJNEN_PO.includes('Mikken'));
+    assert.ok(LEERLIJNEN_PO.includes('Jongleren'));
+    assert.ok(LEERLIJNEN_PO.includes('Doelspelen'));
+    assert.ok(LEERLIJNEN_PO.includes('Tikspelen'));
+    assert.ok(LEERLIJNEN_PO.includes('Stoeispelen'));
+    assert.ok(LEERLIJNEN_PO.includes('Bewegen op muziek'));
+    assert.equal(LEERLIJNEN_PO.length, 12);
+  });
+
+  it('has correct DOELDOMEINEN from HAN source image', () => {
+    assert.deepEqual(DOELDOMEINEN, [
+      'Bewegen verbeteren',
+      'Bewegen regelen',
+      'Gezond bewegen',
+      'Bewegen beleven',
+      'Samen Bewegen',
+    ]);
+  });
+
+  it('persoonlijkDoel uses criterium (Dutch spelling, not criterion)', () => {
+    const lvf = createLvf('hoofdfase-2-n3');
+    assert.ok('criterium' in lvf.persoonlijkDoel);
+    assert.ok(!('criterion' in lvf.persoonlijkDoel));
   });
 
   // --- Arrangement management (both kern types) ---

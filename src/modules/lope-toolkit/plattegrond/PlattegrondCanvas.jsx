@@ -255,6 +255,7 @@ export const PlattegrondCanvas = ({
   showGrid = true,
   snapToGrid = true,
   readOnly = false,
+  lineMode = null,
   className = '',
 }) => {
   const svgRef = useRef(null);
@@ -262,8 +263,11 @@ export const PlattegrondCanvas = ({
   const [isDragging, setIsDragging] = useState(false);
 
   const { width, height } = venueDimensions;
-  const bg = getVenueBackground(venue);
-  const lineElements = venue.buildLineLayers ? venue.buildLineLayers(venueDimensions) : [];
+  const effectiveLineMode = lineMode || venue.defaultLineMode || 'all';
+  const bg = getVenueBackground(venue, effectiveLineMode);
+  const lineElements = venue.buildLineLayers
+    ? venue.buildLineLayers(venueDimensions, effectiveLineMode)
+    : [];
 
   // Convert screen coordinates to SVG meter coordinates
   const screenToMeters = useCallback((clientX, clientY) => {

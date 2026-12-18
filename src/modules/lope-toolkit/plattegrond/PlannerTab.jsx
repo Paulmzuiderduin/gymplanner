@@ -1,17 +1,28 @@
 import React, { useMemo, useState } from 'react';
-import { Search, RotateCcw, Trash2, Grid3X3, Magnet } from 'lucide-react';
-import PlattegrondCanvas from '../plattegrond/PlattegrondCanvas';
-import Overzichtstekening from '../plattegrond/Overzichtstekening';
-import { ItemLegendIcon } from '../plattegrond/svgGlyphs';
+import { Search, Trash2, Grid3X3, Magnet } from 'lucide-react';
+import PlattegrondCanvas from './PlattegrondCanvas';
+import Overzichtstekening from './Overzichtstekening';
+import { ItemLegendIcon } from './svgGlyphs';
 import { INVENTORY_CATEGORIES, INVENTORY_ITEMS, inventoryLookup } from '../inventory';
-import { VENUE_TEMPLATES, venueLookup } from '../plattegrond/venueLines';
+import { VENUE_TEMPLATES, venueLookup } from './venueLines';
+import { getSectionPlacements, setSectionPlacements } from '../lvf/lvfDataModel';
 
 /**
- * PlannerTab — material placement editor using the new SVG-based PlattegrondCanvas.
+ * PlannerTab — phase-based material placement editor.
  *
- * Layout: inventory sidebar | SVG canvas | properties panel
- * Below: overzichtstekening preview (plattegrond + legenda + materialenlijst)
+ * Key design: tabs for Inleiding / Kern / Afsluiting at the top.
+ * Placements are edited DIRECTLY in the LVF phase data — no copying needed.
+ * Each phase has its own independent plattegrond.
+ *
+ * Also includes a line-mode selector for indoor venues (HAN-style):
+ * blanco / basketball / volleyball / badminton / all
  */
+
+const PHASE_TABS = [
+  { id: 'inleiding', label: 'Inleiding', color: '#3B82F6' },
+  { id: 'kern', label: 'Kern', color: '#22C55E' },
+  { id: 'afsluiting', label: 'Afsluiting', color: '#F59E0B' },
+];
 
 const generateId = () => {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -25,6 +36,7 @@ const PlannerTab = ({
   onUpdateLesson,
   showToast,
 }) => {
+  const [activePhase, setActivePhase] = useState('inleiding');
   const [inventorySearch, setInventorySearch] = useState('');
   const [selectedPlacementId, setSelectedPlacementId] = useState('');
   const [showGrid, setShowGrid] = useState(true);
@@ -33,10 +45,20 @@ const PlannerTab = ({
 
   const venue = venueLookup[lesson.venueTemplateId] || VENUE_TEMPLATES[0];
   const venueDimensions = lesson.venueDimensions || venue.defaultDimensions;
-  const placements = lesson.layoutPlacements || [];
+  const lvf = lesson.lvf;
+
+  // Line mode state — stored per lesson
+  const [lineMode, setLineMode] = useState(
+    lesson.lineMode || venue.defaultLineMode || 'all'
+  );
+
+  // Get placements for the active phase directly from LVF
+  const placements = lvf ? getSectionPlacements(lesson, activePhase) : (lesson.layoutPlacements || []);
 
   const selectedPlacement = placements.find((p) => p.id === selectedPlacementId) || null;
   const selectedItem = selectedPlacement ? inventoryLookup[selectedPlacement.inventoryItemId] : null;
+
+  const activePhaseTab = PHASE_TABS.find((t) => t.id === activePhase);
 
   // Filter inventory by venue kind and search query
   const filteredInventory = useMemo(() => {
@@ -56,8 +78,21 @@ const PlannerTab = ({
   }, [filteredInventory]);
 
   // -------------------------------------------------------------------------
-  // Placement operations
+  // Placement operations — write directly to LVF phase
   // -------------------------------------------------------------------------
+
+  const updatePlacements = (updater) => {
+    onUpdateLesson((l) => {
+      if (l.lvf) {
+        const current = getSectionPlacements(l, activePhase);
+        const next = updater([...current]);
+        setSectionPlacements(l.lvf, activePhase, next);
+      } else {
+        // Fallback for lessons without LVF
+        l.layoutPlacements = updater([...(l.layoutPlacements || [])]);
+      }
+    });
+  };
 
   const placeItem = (itemId) => {
     const item = inventoryLookup[itemId];
@@ -67,7 +102,6 @@ const PlannerTab = ({
     const widthM = isFootprint ? item.width : 0.5;
     const heightM = isFootprint ? item.height : 0.5;
 
-    // Spawn position: spread placements across the venue
     const count = placements.length;
     const xM = Math.min(
       Math.max(0.5, (venueDimensions.width * 0.2) + (count % 5) * 2),
@@ -91,27 +125,19 @@ const PlannerTab = ({
       zIndex: placements.length + 1,
     };
 
-    onUpdateLesson((l) => {
-      l.layoutPlacements.push(placement);
-    });
-
+    updatePlacements((prev) => [...prev, placement]);
     setSelectedPlacementId(placement.id);
-    showToast?.(`${item.nameNl} geplaatst`);
+    showToast?.(`${item.nameNl} geplaatst in ${activePhaseTab?.label}`);
   };
 
   const updatePlacement = (placementId, updates) => {
-    onUpdateLesson((l) => {
-      const placement = l.layoutPlacements.find((p) => p.id === placementId);
-      if (placement) {
-        Object.assign(placement, updates);
-      }
-    });
+    updatePlacements((prev) =>
+      prev.map((p) => (p.id === placementId ? { ...p, ...updates } : p))
+    );
   };
 
   const deletePlacement = (placementId) => {
-    onUpdateLesson((l) => {
-      l.layoutPlacements = l.layoutPlacements.filter((p) => p.id !== placementId);
-    });
+    updatePlacements((prev) => prev.filter((p) => p.id !== placementId));
     if (selectedPlacementId === placementId) {
       setSelectedPlacementId('');
     }
@@ -126,9 +152,7 @@ const PlannerTab = ({
       yM: Math.min(selectedPlacement.yM + 1, venueDimensions.height - selectedPlacement.heightM),
       zIndex: placements.length + 1,
     };
-    onUpdateLesson((l) => {
-      l.layoutPlacements.push(copy);
-    });
+    updatePlacements((prev) => [...prev, copy]);
     setSelectedPlacementId(copy.id);
     showToast?.('Plaatsing gedupliceerd');
   };
@@ -140,12 +164,9 @@ const PlannerTab = ({
     onUpdateLesson((l) => {
       l.venueTemplateId = venueTemplateId;
       l.venueDimensions = newVenue.dimensionEditable ? newVenue.defaultDimensions : null;
-      // Remove placements that aren't allowed in the new venue kind
-      l.layoutPlacements = l.layoutPlacements.filter((p) => {
-        const item = inventoryLookup[p.inventoryItemId];
-        return item?.allowedVenueKinds.includes(newVenue.kind);
-      });
+      l.lineMode = newVenue.defaultLineMode || null;
     });
+    setLineMode(newVenue.defaultLineMode || 'all');
     setSelectedPlacementId('');
   };
 
@@ -160,12 +181,52 @@ const PlannerTab = ({
     });
   };
 
+  const handleLineModeChange = (mode) => {
+    setLineMode(mode);
+    onUpdateLesson((l) => {
+      l.lineMode = mode;
+    });
+  };
+
+  const handlePhaseChange = (phase) => {
+    setActivePhase(phase);
+    setSelectedPlacementId('');
+  };
+
   // -------------------------------------------------------------------------
   // Render
   // -------------------------------------------------------------------------
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
+      {/* Phase tabs — the primary navigation */}
+      <div className="flex items-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5">
+        {PHASE_TABS.map((tab) => {
+          const isActive = activePhase === tab.id;
+          const phasePlacements = lvf ? getSectionPlacements(lesson, tab.id) : [];
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => handlePhaseChange(tab.id)}
+              className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
+                isActive
+                  ? 'text-white shadow-sm'
+                  : 'text-slate-600 hover:bg-slate-50'
+              }`}
+              style={isActive ? { backgroundColor: tab.color } : undefined}
+            >
+              {tab.label}
+              <span className={`rounded-full px-2 py-0.5 text-xs ${
+                isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
+              }`}>
+                {phasePlacements.length}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white/80 px-4 py-3">
         <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
@@ -182,28 +243,54 @@ const PlannerTab = ({
         </label>
 
         {venue.dimensionEditable && (
+          <label className="flex items-center gap-1 text-sm text-slate-600">
+            <input
+              type="number"
+              min="5"
+              max="100"
+              step="0.5"
+              value={venueDimensions.width}
+              onChange={(e) => handleDimensionChange('width', e.target.value)}
+              className="w-20 rounded-lg border-slate-300 text-sm"
+            />
+            ×
+            <input
+              type="number"
+              min="5"
+              max="100"
+              step="0.5"
+              value={venueDimensions.height}
+              onChange={(e) => handleDimensionChange('height', e.target.value)}
+              className="w-20 rounded-lg border-slate-300 text-sm"
+            />
+            m
+          </label>
+        )}
+
+        {/* Line mode selector — only for indoor venues with multiple modes */}
+        {venue.lineModes && (
           <>
-            <label className="flex items-center gap-1 text-sm text-slate-600">
-              <input
-                type="number"
-                min="5"
-                max="100"
-                step="0.5"
-                value={venueDimensions.width}
-                onChange={(e) => handleDimensionChange('width', e.target.value)}
-                className="w-20 rounded-lg border-slate-300 text-sm"
-              />
-              ×
-              <input
-                type="number"
-                min="5"
-                max="100"
-                step="0.5"
-                value={venueDimensions.height}
-                onChange={(e) => handleDimensionChange('height', e.target.value)}
-                className="w-20 rounded-lg border-slate-300 text-sm"
-              />
-              m
+            <div className="mx-2 h-6 w-px bg-slate-200" />
+            <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
+              Belijning
+              <div className="flex gap-1">
+                {venue.lineModes.map((mode) => (
+                  <button
+                    key={mode.id}
+                    type="button"
+                    onClick={() => handleLineModeChange(mode.id)}
+                    className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
+                      lineMode === mode.id
+                        ? 'text-white'
+                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                    }`}
+                    style={lineMode === mode.id ? { backgroundColor: mode.color } : undefined}
+                    title={mode.label}
+                  >
+                    {mode.label}
+                  </button>
+                ))}
+              </div>
             </label>
           </>
         )}
@@ -240,7 +327,7 @@ const PlannerTab = ({
             showOverzicht ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
           }`}
         >
-          {showOverzicht ? 'Verberg overzichtstekening' : 'Toon overzichtstekening'}
+          {showOverzicht ? 'Verberg overzicht' : 'Toon overzicht'}
         </button>
       </div>
 
@@ -249,7 +336,9 @@ const PlannerTab = ({
         {/* Inventory sidebar */}
         <div className="order-2 rounded-2xl border border-slate-200 bg-white/80 p-4 xl:order-1">
           <h3 className="text-sm font-bold text-slate-900">Inventaris</h3>
-          <p className="mt-0.5 text-xs text-slate-500">Klik om te plaatsen</p>
+          <p className="mt-0.5 text-xs text-slate-500">
+            Klik om te plaatsen in <span style={{ color: activePhaseTab?.color }} className="font-semibold">{activePhaseTab?.label}</span>
+          </p>
 
           <div className="relative mt-3">
             <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
@@ -303,7 +392,10 @@ const PlannerTab = ({
 
         {/* SVG Canvas */}
         <div className="order-1 xl:order-2">
-          <div className="overflow-hidden rounded-2xl border border-slate-300 bg-white shadow-sm">
+          <div
+            className="overflow-hidden rounded-2xl border-2 bg-white shadow-sm transition-colors"
+            style={{ borderColor: activePhaseTab?.color || '#E2E8F0' }}
+          >
             <PlattegrondCanvas
               venue={venue}
               venueDimensions={venueDimensions}
@@ -315,10 +407,11 @@ const PlannerTab = ({
               onDeletePlacement={deletePlacement}
               showGrid={showGrid}
               snapToGrid={snapToGrid}
+              lineMode={lineMode}
             />
           </div>
           <p className="mt-2 text-center text-xs text-slate-400">
-            Sleep materialen om te verplaatsen · Sleep het blauwe handvat om te roteren · Pijltjes = 5cm (Shift = 1m) · Delete = verwijderen · Esc = deselecteren
+            Sleep om te verplaatsen · Blauw handvat = roteren · Pijltjes = 5cm (Shift = 1m) · Delete = verwijderen · Esc = deselecteren
           </p>
         </div>
 
@@ -439,7 +532,7 @@ const PlannerTab = ({
       {showOverzicht && (
         <div className="rounded-2xl border border-slate-200 bg-white/80 p-5">
           <h3 className="mb-4 text-sm font-bold text-slate-900">
-            Overzichtstekening — voorbeeld voor export
+            Overzichtstekening — {activePhaseTab?.label}
           </h3>
           <Overzichtstekening
             id="overzichtstekening-preview"
@@ -448,7 +541,8 @@ const PlannerTab = ({
             placements={placements}
             inventoryLookup={inventoryLookup}
             title={lesson.title}
-            subtitle={`${venue.nameNl} · ${venueDimensions.width}×${venueDimensions.height} m`}
+            subtitle={`${activePhaseTab?.label} · ${venue.nameNl} · ${venueDimensions.width}×${venueDimensions.height} m`}
+            lineMode={lineMode}
           />
         </div>
       )}

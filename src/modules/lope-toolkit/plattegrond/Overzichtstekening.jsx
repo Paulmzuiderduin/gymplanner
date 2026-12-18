@@ -146,10 +146,11 @@ export const Overzichtstekening = ({
   showLegenda = true,
   showMaterialen = true,
   showScale = true,
+  lineMode = null,
   id,
   className = '',
 }) => {
-  const bg = getVenueBackground(venue);
+  const bg = getVenueBackground(venue, lineMode);
 
   return (
     <div
@@ -178,6 +179,7 @@ export const Overzichtstekening = ({
           onDeletePlacement={() => {}}
           showGrid={false}
           readOnly
+          lineMode={lineMode}
           className="overflow-hidden rounded-lg border border-slate-200"
         />
       </div>

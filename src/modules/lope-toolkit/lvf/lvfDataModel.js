@@ -49,12 +49,12 @@ export const VERSCHIJNINGSVORMEN = [
 ];
 
 export const DIDACTISCHE_ROLLEN = [
-  'Animator',
-  'Instructeur',
+  'Adviseur',
+  'Regisseur',
+  'Expert',
   'Coach',
-  'Scheidsrechter',
-  'Organisator',
-  'Docent',
+  'Instructeur',
+  'Animator',
 ];
 
 export const ONDERWIJS_TYPES = [
@@ -63,10 +63,18 @@ export const ONDERWIJS_TYPES = [
 ];
 
 export const LEERLIJNEN_PO = [
-  'Spel en beweging',
-  'Ziel en kwaliteit van bewegen',
-  'Bewegen en gezondheid',
-  'Bewegen en cultuur',
+  'Balanmeren',
+  'Klimmen',
+  'Zwaaien',
+  'Over de kop gaan',
+  'Springen',
+  'Hardlopen',
+  'Mikken',
+  'Jongleren',
+  'Doelspelen',
+  'Tikspelen',
+  'Stoeispelen',
+  'Bewegen op muziek',
 ];
 
 export const LEERLIJNEN_VO = [
@@ -81,14 +89,11 @@ export const LEERLIJNEN_VO = [
 ];
 
 export const DOELDOMEINEN = [
-  'Doelspellen',
-  'Netspelen',
-  'Tikspelen',
-  'Slagspelen',
-  'Atletiek',
-  'Turnen',
-  'Bewegen op muziek',
-  'Zelfverdediging',
+  'Bewegen verbeteren',
+  'Bewegen regelen',
+  'Gezond bewegen',
+  'Bewegen beleven',
+  'Samen Bewegen',
 ];
 
 export const REFLECTIE_MODELLEN = [
@@ -206,7 +211,7 @@ export const createLeerlijnEnBeweegdoel = (config) => {
 
 export const createPersoonlijkDoel = (config) => ({
   beroepsbekwaamheidId: config.persoonlijkDoelPrefilled || '',
-  criterion: '',
+  criterium: '',
   beschrijving: '',
 });
 
@@ -509,7 +514,7 @@ export const migrateLvfFormat = (lvf, newFormatId) => {
   if (oldConfig.svsCriteria !== newConfig.svsCriteria) {
     migrated.persoonlijkDoel = {
       beroepsbekwaamheidId: newConfig.persoonlijkDoelPrefilled || '',
-      criterion: '',
+      criterium: '',
       beschrijving: lvf.persoonlijkDoel.beschrijving || '',
     };
   }

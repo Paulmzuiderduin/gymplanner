@@ -269,6 +269,7 @@ const buildOverzichtstekening = async (layout, { lesson, sectionKey, venue, venu
       placements,
       inventoryLookup,
       width: 800,
+      lineMode: lesson.lineMode,
     });
 
     const aspectRatio = venueDimensions.height / venueDimensions.width;
@@ -470,7 +471,7 @@ export const exportLvfAsPdf = async ({ lesson, lvf }) => {
     layout.addKeyValue('Beroepsbekwaamheid', beroepsbekwaamheid.naam);
     layout.addKeyValue('Dimensie', beroepsbekwaamheid.dimensie);
   }
-  layout.addKeyValue('Criterion', lvf.persoonlijkDoel.criterion);
+  layout.addKeyValue('Criterium', lvf.persoonlijkDoel.criterium);
   layout.addKeyValue('Beschrijving', lvf.persoonlijkDoel.beschrijving);
   layout.addSpacer(4);
 
@@ -523,6 +524,7 @@ export const exportOverzichtstekeningAsPng = async ({
     placements,
     inventoryLookup,
     width: 1200,
+    lineMode: lesson.lineMode,
   });
 
   const link = document.createElement('a');

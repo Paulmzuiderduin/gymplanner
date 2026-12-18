@@ -326,6 +326,7 @@ const App = () => {
                   lesson={currentLesson}
                   onUpdateLesson={updateCurrentLesson}
                   onExportPdf={handleExportPdf}
+                  onGoToPlanner={() => setActiveTab('planner')}
                 />
               )}
             </>

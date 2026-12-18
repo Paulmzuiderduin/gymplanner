@@ -21,6 +21,7 @@ export const createLesson = (overrides = {}) => {
     notes: '',
     venueTemplateId: 'gymzaal-standard',
     venueDimensions: null,
+    lineMode: 'basketball',
     layoutPlacements: [],
     lvf: createLvf(formatId),
     createdAt: new Date().toISOString(),
@@ -99,7 +100,7 @@ export const createSampleData = () => {
   sampleLvf.kern.instructiekern.arrangementen[1].leertaak = 'Setshot na aannemen van de bal in beweging.';
   sampleLvf.afsluiting.activiteitMethodiek.leertaak = 'Korte spelvorm 3-tegen-3 op twee baskets.';
   sampleLvf.persoonlijkDoel.beroepsbekwaamheidId = 'instructie';
-  sampleLvf.persoonlijkDoel.criterion = 'Stemt instructie en aanwijzingen af op het niveau van de doelgroep';
+  sampleLvf.persoonlijkDoel.criterium = 'Stemt instructie en aanwijzingen af op het niveau van de doelgroep';
   sampleLvf.persoonlijkDoel.beschrijving = 'Ik wil deze week concreter differentiëren in mijn instructies.';
 
   // Sample placements for the general planner
