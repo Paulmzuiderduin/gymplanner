@@ -446,6 +446,103 @@ const SymbolGlyphs = {
       <line x1="42" y1="48" x2="22" y2="85" strokeWidth={STROKE_WIDTH * 1.2} />
     </g>
   ),
+  // --- Leerlingen en personen ---
+  leerling: (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Hoofd */}
+      <circle cx="50" cy="22" r="12" />
+      {/* Lichaam */}
+      <path d="M50 34 L50 62" />
+      {/* Arm links */}
+      <path d="M50 42 L30 55" />
+      {/* Arm rechts */}
+      <path d="M50 42 L70 55" />
+      {/* Been links */}
+      <path d="M50 62 L35 88" />
+      {/* Been rechts */}
+      <path d="M50 62 L65 88" />
+    </g>
+  ),
+  'leerling-groep': (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Persoon 1 (links) */}
+      <circle cx="28" cy="28" r="9" />
+      <path d="M28 37 L28 58" />
+      <path d="M28 44 L16 52" />
+      <path d="M28 44 L40 52" />
+      <path d="M28 58 L20 78" />
+      <path d="M28 58 L36 78" />
+      {/* Persoon 2 (rechts) */}
+      <circle cx="72" cy="28" r="9" />
+      <path d="M72 37 L72 58" />
+      <path d="M72 44 L60 52" />
+      <path d="M72 44 L84 52" />
+      <path d="M72 58 L64 78" />
+      <path d="M72 58 L80 78" />
+      {/* Persoon 3 (midden, voor) */}
+      <circle cx="50" cy="52" r="9" />
+      <path d="M50 61 L50 80" />
+      <path d="M50 67 L40 74" />
+      <path d="M50 67 L60 74" />
+      <path d="M50 80 L44 95" />
+      <path d="M50 80 L56 95" />
+    </g>
+  ),
+  // --- Pijlen en looplijnen ---
+  'pijl-rechts': (color) => (
+    <g stroke={color} {...STROKE_PROPS} fill="none">
+      <line x1="10" y1="50" x2="80" y2="50" strokeWidth={STROKE_WIDTH * 1.2} />
+      <polyline points="62,30 86,50 62,70" strokeWidth={STROKE_WIDTH * 1.2} strokeLinecap="round" strokeLinejoin="round" />
+    </g>
+  ),
+  'pijl-links': (color) => (
+    <g stroke={color} {...STROKE_PROPS} fill="none">
+      <line x1="90" y1="50" x2="20" y2="50" strokeWidth={STROKE_WIDTH * 1.2} />
+      <polyline points="38,30 14,50 38,70" strokeWidth={STROKE_WIDTH * 1.2} strokeLinecap="round" strokeLinejoin="round" />
+    </g>
+  ),
+  'pijl-omhoog': (color) => (
+    <g stroke={color} {...STROKE_PROPS} fill="none">
+      <line x1="50" y1="90" x2="50" y2="20" strokeWidth={STROKE_WIDTH * 1.2} />
+      <polyline points="30,38 50,14 70,38" strokeWidth={STROKE_WIDTH * 1.2} strokeLinecap="round" strokeLinejoin="round" />
+    </g>
+  ),
+  'pijl-omlaag': (color) => (
+    <g stroke={color} {...STROKE_PROPS} fill="none">
+      <line x1="50" y1="10" x2="50" y2="80" strokeWidth={STROKE_WIDTH * 1.2} />
+      <polyline points="30,62 50,86 70,62" strokeWidth={STROKE_WIDTH * 1.2} strokeLinecap="round" strokeLinejoin="round" />
+    </g>
+  ),
+  'pijl-bocht': (color) => (
+    <g stroke={color} {...STROKE_PROPS} fill="none">
+      <path d="M15 80 Q15 30 65 30" strokeWidth={STROKE_WIDTH * 1.2} />
+      <polyline points="48,14 72,30 48,46" strokeWidth={STROKE_WIDTH * 1.2} strokeLinecap="round" strokeLinejoin="round" />
+    </g>
+  ),
+  looplijn: (color) => (
+    <g stroke={color} {...STROKE_PROPS} fill="none">
+      <path d="M10 70 Q30 30 50 50 T90 30" strokeWidth={STROKE_WIDTH} strokeDasharray="8 6" strokeLinecap="round" />
+      <polyline points="75,18 92,28 78,42" strokeWidth={STROKE_WIDTH} strokeLinecap="round" strokeLinejoin="round" />
+    </g>
+  ),
+  // --- Overig ---
+  docent: (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Hoofd met cap */}
+      <circle cx="50" cy="22" r="12" />
+      <path d="M38 18 Q50 10 62 18" strokeWidth={STROKE_WIDTH * 0.8} />
+      {/* Lichaam */}
+      <path d="M50 34 L50 62" />
+      {/* Arm met fluitje omhoog */}
+      <path d="M50 42 L72 30" />
+      <circle cx="76" cy="26" r="4" strokeWidth={STROKE_WIDTH * 0.6} />
+      {/* Andere arm */}
+      <path d="M50 42 L30 55" />
+      {/* Benen */}
+      <path d="M50 62 L35 88" />
+      <path d="M50 62 L65 88" />
+    </g>
+  ),
 };
 
 // ---------------------------------------------------------------------------

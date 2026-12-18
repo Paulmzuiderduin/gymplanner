@@ -236,6 +236,48 @@ const SymbolStrings = {
   paddle: (c) => `
     <circle cx="55" cy="32" r="20" stroke="${c}" ${STROKE}/>
     <line x1="42" y1="48" x2="22" y2="85" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round"/>`,
+  // --- Leerlingen en personen ---
+  leerling: (c) => `
+    <circle cx="50" cy="22" r="12" stroke="${c}" ${STROKE}/>
+    <path d="M50 34 L50 62" stroke="${c}" ${STROKE}/>
+    <path d="M50 42 L30 55" stroke="${c}" ${STROKE}/>
+    <path d="M50 42 L70 55" stroke="${c}" ${STROKE}/>
+    <path d="M50 62 L35 88" stroke="${c}" ${STROKE}/>
+    <path d="M50 62 L65 88" stroke="${c}" ${STROKE}/>`,
+  'leerling-groep': (c) => `
+    <circle cx="28" cy="28" r="9" stroke="${c}" ${STROKE}/>
+    <path d="M28 37 L28 58 M28 44 L16 52 M28 44 L40 52 M28 58 L20 78 M28 58 L36 78" stroke="${c}" ${STROKE}/>
+    <circle cx="72" cy="28" r="9" stroke="${c}" ${STROKE}/>
+    <path d="M72 37 L72 58 M72 44 L60 52 M72 44 L84 52 M72 58 L64 78 M72 58 L80 78" stroke="${c}" ${STROKE}/>
+    <circle cx="50" cy="52" r="9" stroke="${c}" ${STROKE}/>
+    <path d="M50 61 L50 80 M50 67 L40 74 M50 67 L60 74 M50 80 L44 95 M50 80 L56 95" stroke="${c}" ${STROKE}/>`,
+  docent: (c) => `
+    <circle cx="50" cy="22" r="12" stroke="${c}" ${STROKE}/>
+    <path d="M38 18 Q50 10 62 18" stroke="${c}" stroke-width="${SW * 0.8}" fill="none" stroke-linecap="round"/>
+    <path d="M50 34 L50 62" stroke="${c}" ${STROKE}/>
+    <path d="M50 42 L72 30" stroke="${c}" ${STROKE}/>
+    <circle cx="76" cy="26" r="4" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>
+    <path d="M50 42 L30 55" stroke="${c}" ${STROKE}/>
+    <path d="M50 62 L35 88 M50 62 L65 88" stroke="${c}" ${STROKE}/>`,
+  // --- Pijlen en looplijnen ---
+  'pijl-rechts': (c) => `
+    <line x1="10" y1="50" x2="80" y2="50" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round"/>
+    <polyline points="62,30 86,50 62,70" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  'pijl-links': (c) => `
+    <line x1="90" y1="50" x2="20" y2="50" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round"/>
+    <polyline points="38,30 14,50 38,70" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  'pijl-omhoog': (c) => `
+    <line x1="50" y1="90" x2="50" y2="20" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round"/>
+    <polyline points="30,38 50,14 70,38" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  'pijl-omlaag': (c) => `
+    <line x1="50" y1="10" x2="50" y2="80" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round"/>
+    <polyline points="30,62 50,86 70,62" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  'pijl-bocht': (c) => `
+    <path d="M15 80 Q15 30 65 30" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round"/>
+    <polyline points="48,14 72,30 48,46" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  looplijn: (c) => `
+    <path d="M10 70 Q30 30 50 50 T90 30" stroke="${c}" stroke-width="${SW}" fill="none" stroke-dasharray="8 6" stroke-linecap="round"/>
+    <polyline points="75,18 92,28 78,42" stroke="${c}" stroke-width="${SW}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
 };
 
 // ---------------------------------------------------------------------------
