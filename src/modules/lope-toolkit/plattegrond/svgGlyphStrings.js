@@ -89,6 +89,35 @@ const FootprintStrings = {
   stick: (c) => `
     <line x1="15" y1="85" x2="80" y2="20" stroke="${c}" ${STROKE}/>
     <path d="M80 20 Q90 15 85 30" stroke="${c}" ${STROKE}/>`,
+  'floorball-stick': (c) => `
+    <line x1="30" y1="10" x2="55" y2="70" stroke="${c}" stroke-width="${SW * 1.1}" fill="none" stroke-linecap="round"/>
+    <line x1="26" y1="14" x2="34" y2="6" stroke="${c}" stroke-width="${SW * 1.4}" fill="none" stroke-linecap="round"/>
+    <path d="M55 70 Q58 85 75 88 Q85 89 88 82" stroke="${c}" stroke-width="${SW * 1.3}" fill="none" stroke-linecap="round"/>`,
+  'relay-baton': (c) => `
+    <rect x="15" y="40" width="70" height="20" rx="10" stroke="${c}" ${STROKE}/>
+    <line x1="30" y1="40" x2="30" y2="60" stroke="${c}" stroke-width="${SW * 0.5}" fill="none"/>
+    <line x1="70" y1="40" x2="70" y2="60" stroke="${c}" stroke-width="${SW * 0.5}" fill="none"/>`,
+  bat: (c) => `
+    <path d="M10 62 Q10 58 18 55 L55 38 Q75 28 88 35 Q95 40 90 50 Q85 58 70 62 L25 72 Q12 74 10 68 Z" stroke="${c}" ${STROKE} stroke-linejoin="round"/>
+    <line x1="18" y1="60" x2="22" y2="66" stroke="${c}" stroke-width="${SW * 0.5}" fill="none"/>
+    <line x1="26" y1="56" x2="30" y2="62" stroke="${c}" stroke-width="${SW * 0.5}" fill="none"/>`,
+  'measuring-stick': (c) => `
+    <rect x="10" y="42" width="80" height="16" rx="2" stroke="${c}" ${STROKE}/>
+    <line x1="30" y1="42" x2="30" y2="50" stroke="${c}" stroke-width="${SW * 0.5}" fill="none"/>
+    <line x1="50" y1="42" x2="50" y2="54" stroke="${c}" stroke-width="${SW * 0.5}" fill="none"/>
+    <line x1="70" y1="42" x2="70" y2="50" stroke="${c}" stroke-width="${SW * 0.5}" fill="none"/>`,
+  'jump-rope': (c) => `
+    <path d="M25 20 Q25 80 50 85 Q75 80 75 20" stroke="${c}" stroke-width="${SW * 0.8}" fill="none" stroke-linecap="round"/>
+    <rect x="20" y="10" width="10" height="18" rx="3" stroke="${c}" stroke-width="${SW * 0.8}" fill="none"/>
+    <rect x="70" y="10" width="10" height="18" rx="3" stroke="${c}" stroke-width="${SW * 0.8}" fill="none"/>`,
+  'tug-rope': (c) => `
+    <line x1="5" y1="50" x2="95" y2="50" stroke="${c}" stroke-width="${SW * 0.8}" fill="none" stroke-linecap="round"/>
+    <rect x="45" y="42" width="10" height="16" rx="2" stroke="${c}" stroke-width="${SW * 0.6}" fill="${c}" fill-opacity="0.3"/>
+    <circle cx="38" cy="50" r="3" fill="${c}"/>
+    <circle cx="62" cy="50" r="3" fill="${c}"/>`,
+  'elastic-band': (c) => `
+    <ellipse cx="50" cy="50" rx="35" ry="20" stroke="${c}" stroke-width="${SW * 0.8}" fill="none" stroke-dasharray="6 4"/>
+    <ellipse cx="50" cy="50" rx="25" ry="12" stroke="${c}" stroke-width="${SW * 0.6}" fill="none" stroke-dasharray="6 4" opacity="0.6"/>`,
   tape: (c) => `<line x1="5" y1="50" x2="95" y2="50" stroke="${c}" ${STROKE} stroke-dasharray="12 8"/>`,
   cart: (c) => `
     <rect x="12" y="20" width="76" height="45" rx="4" stroke="${c}" ${STROKE}/>
