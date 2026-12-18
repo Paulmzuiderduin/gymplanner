@@ -1,6 +1,6 @@
 import { getVenueDimensions, migrateLegacyPlacement } from './calculations';
 import { inventoryLookup } from './inventory';
-import { venueLookup } from './plattegrond/venueLines';
+import { venueLookup, getDefaultActiveLineModes } from './plattegrond/venueLines';
 import { createLvf } from './lvf/lvfDataModel';
 
 const generateId = () => {
@@ -21,7 +21,7 @@ export const createLesson = (overrides = {}) => {
     notes: '',
     venueTemplateId: 'gymzaal-standard',
     venueDimensions: null,
-    lineMode: 'basketball',
+    activeLineModes: null, // null = use venue defaults
     layoutPlacements: [],
     lvf: createLvf(formatId),
     createdAt: new Date().toISOString(),
@@ -52,6 +52,25 @@ const normalizeLesson = (lesson) => {
   const formatId = lesson.lvf?.format || 'hoofdfase-2-n3';
   const lvf = lesson.lvf ? { ...createLvf(formatId), ...lesson.lvf } : createLvf(formatId);
 
+  // Migrate old single lineMode to activeLineModes array
+  let activeLineModes = lesson.activeLineModes;
+  if (!activeLineModes && lesson.lineMode) {
+    // Old format: single string. Convert to array.
+    // Map old mode names to new ones
+    const modeMap = {
+      blanco: [],
+      all: getDefaultActiveLineModes(venue),
+      basketball: ['basketball'],
+      volleyball: ['volleyball'],
+      badminton: ['badminton'],
+      handball: ['handball'],
+    };
+    activeLineModes = modeMap[lesson.lineMode] || getDefaultActiveLineModes(venue);
+  }
+  if (!activeLineModes) {
+    activeLineModes = getDefaultActiveLineModes(venue);
+  }
+
   // Normalize phase placements
   ['inleiding', 'kern', 'afsluiting'].forEach((phase) => {
     if (lvf[phase]?.organisatie?.placements) {
@@ -65,6 +84,8 @@ const normalizeLesson = (lesson) => {
   return createLesson({
     ...lesson,
     lvf,
+    activeLineModes,
+    lineMode: undefined, // remove old field
     layoutPlacements: normalizePlacements(lesson.layoutPlacements, venueDimensions)
   });
 };
@@ -103,18 +124,18 @@ export const createSampleData = () => {
   sampleLvf.persoonlijkDoel.criterium = 'Stemt instructie en aanwijzingen af op het niveau van de doelgroep';
   sampleLvf.persoonlijkDoel.beschrijving = 'Ik wil deze week concreter differentiëren in mijn instructies.';
 
-  // Sample placements for the general planner
+  // Sample placements for the general planner (24×14m gymzaal)
   const plannerPlacements = [
     {
       id: `placement_${generateId()}`,
       inventoryItemId: 'basketbal',
-      xM: 8.4, yM: 5.3, widthM: 0.5, heightM: 0.5,
+      xM: 7.0, yM: 4.5, widthM: 0.5, heightM: 0.5,
       rotation: 0, quantity: 6, renderMode: 'icon', zIndex: 1
     },
     {
       id: `placement_${generateId()}`,
       inventoryItemId: 'pilon',
-      xM: 13.2, yM: 3.8, widthM: 0.5, heightM: 0.5,
+      xM: 11.0, yM: 3.0, widthM: 0.5, heightM: 0.5,
       rotation: 0, quantity: 8, renderMode: 'icon', zIndex: 2
     },
     {
@@ -126,7 +147,7 @@ export const createSampleData = () => {
   ];
 
   // Copy planner placements to each phase as starting point
-  const VenueDim = { width: 28, height: 16 };
+  // Standard gymzaal is now 24×14m
   sampleLvf.inleiding.organisatie.placements = plannerPlacements.map((p) => ({ ...p, id: `placement_${generateId()}` }));
   sampleLvf.kern.organisatie.placements = plannerPlacements.map((p) => ({ ...p, id: `placement_${generateId()}` }));
   sampleLvf.afsluiting.organisatie.placements = plannerPlacements.slice(0, 2).map((p) => ({ ...p, id: `placement_${generateId()}` }));

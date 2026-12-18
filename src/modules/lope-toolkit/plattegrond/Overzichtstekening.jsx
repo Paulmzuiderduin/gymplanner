@@ -1,6 +1,6 @@
 import React from 'react';
 import { ItemLegendIcon } from './svgGlyphs';
-import { getVenueBackground } from './venueLines';
+import { getVenueBackground, getDefaultActiveLineModes } from './venueLines';
 import PlattegrondCanvas from './PlattegrondCanvas';
 
 /**
@@ -146,11 +146,12 @@ export const Overzichtstekening = ({
   showLegenda = true,
   showMaterialen = true,
   showScale = true,
-  lineMode = null,
+  activeLineModes = null,
   id,
   className = '',
 }) => {
-  const bg = getVenueBackground(venue, lineMode);
+  const effectiveLineModes = activeLineModes || getDefaultActiveLineModes(venue);
+  const bg = getVenueBackground(venue, effectiveLineModes);
 
   return (
     <div
@@ -179,7 +180,7 @@ export const Overzichtstekening = ({
           onDeletePlacement={() => {}}
           showGrid={false}
           readOnly
-          lineMode={lineMode}
+          activeLineModes={effectiveLineModes}
           className="overflow-hidden rounded-lg border border-slate-200"
         />
       </div>

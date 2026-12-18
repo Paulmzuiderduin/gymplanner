@@ -4,7 +4,7 @@ import PlattegrondCanvas from './PlattegrondCanvas';
 import Overzichtstekening from './Overzichtstekening';
 import { ItemLegendIcon } from './svgGlyphs';
 import { INVENTORY_CATEGORIES, INVENTORY_ITEMS, inventoryLookup } from '../inventory';
-import { VENUE_TEMPLATES, venueLookup } from './venueLines';
+import { VENUE_TEMPLATES, venueLookup, getDefaultActiveLineModes } from './venueLines';
 import { getSectionPlacements, setSectionPlacements } from '../lvf/lvfDataModel';
 
 /**
@@ -14,8 +14,8 @@ import { getSectionPlacements, setSectionPlacements } from '../lvf/lvfDataModel'
  * Placements are edited DIRECTLY in the LVF phase data — no copying needed.
  * Each phase has its own independent plattegrond.
  *
- * Also includes a line-mode selector for indoor venues (HAN-style):
- * blanco / basketball / volleyball / badminton / all
+ * Line modes: HAN gymplanner style — each sport is an independent toggle.
+ * Multiple sports can be active simultaneously (activeLineModes array).
  */
 
 const PHASE_TABS = [
@@ -48,9 +48,9 @@ const PlannerTab = ({
   const venueDimensions = lesson.venueDimensions || venue.defaultDimensions;
   const lvf = lesson.lvf;
 
-  // Line mode state — stored per lesson
-  const [lineMode, setLineMode] = useState(
-    lesson.lineMode || venue.defaultLineMode || 'all'
+  // Line modes state — array of active sport toggles, stored per lesson
+  const [activeLineModes, setActiveLineModes] = useState(
+    lesson.activeLineModes || getDefaultActiveLineModes(venue)
   );
 
   // Get placements for the active phase directly from LVF
@@ -162,12 +162,13 @@ const PlannerTab = ({
     const newVenue = venueLookup[venueTemplateId];
     if (!newVenue) return;
 
+    const defaultModes = getDefaultActiveLineModes(newVenue);
     onUpdateLesson((l) => {
       l.venueTemplateId = venueTemplateId;
       l.venueDimensions = newVenue.dimensionEditable ? newVenue.defaultDimensions : null;
-      l.lineMode = newVenue.defaultLineMode || null;
+      l.activeLineModes = defaultModes;
     });
-    setLineMode(newVenue.defaultLineMode || 'all');
+    setActiveLineModes(defaultModes);
     setSelectedPlacementId('');
   };
 
@@ -182,10 +183,13 @@ const PlannerTab = ({
     });
   };
 
-  const handleLineModeChange = (mode) => {
-    setLineMode(mode);
+  const handleLineModeToggle = (modeId) => {
+    const next = activeLineModes.includes(modeId)
+      ? activeLineModes.filter((m) => m !== modeId)
+      : [...activeLineModes, modeId];
+    setActiveLineModes(next);
     onUpdateLesson((l) => {
-      l.lineMode = mode;
+      l.activeLineModes = next;
     });
   };
 
@@ -268,31 +272,41 @@ const PlannerTab = ({
           </label>
         )}
 
-        {/* Line mode selector — only for indoor venues with multiple modes */}
+        {/* Line mode toggles — HAN gymplanner style: each sport is a checkbox */}
         {venue.lineModes && (
           <>
             <div className="mx-2 h-6 w-px bg-slate-200" />
-            <label className="flex items-center gap-2 text-sm font-medium text-slate-700">
-              Belijning
-              <div className="flex gap-1">
-                {venue.lineModes.map((mode) => (
-                  <button
-                    key={mode.id}
-                    type="button"
-                    onClick={() => handleLineModeChange(mode.id)}
-                    className={`rounded-full px-3 py-1 text-xs font-semibold transition ${
-                      lineMode === mode.id
-                        ? 'text-white'
-                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                    }`}
-                    style={lineMode === mode.id ? { backgroundColor: mode.color } : undefined}
-                    title={mode.label}
-                  >
-                    {mode.label}
-                  </button>
-                ))}
+            <div className="flex flex-col gap-1">
+              <span className="text-xs font-medium text-slate-500">Belijning</span>
+              <div className="flex flex-wrap gap-1.5">
+                {venue.lineModes.map((mode) => {
+                  const isActive = activeLineModes.includes(mode.id);
+                  return (
+                    <button
+                      key={mode.id}
+                      type="button"
+                      onClick={() => handleLineModeToggle(mode.id)}
+                      className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
+                        isActive
+                          ? 'border-transparent text-white'
+                          : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
+                      }`}
+                      style={isActive ? { backgroundColor: mode.color } : undefined}
+                      title={mode.label}
+                    >
+                      <span
+                        className="h-2 w-2 rounded-full border"
+                        style={{
+                          backgroundColor: isActive ? 'rgba(255,255,255,0.9)' : mode.color,
+                          borderColor: isActive ? 'rgba(255,255,255,0.9)' : mode.color,
+                        }}
+                      />
+                      {mode.label}
+                    </button>
+                  );
+                })}
               </div>
-            </label>
+            </div>
           </>
         )}
 
@@ -408,7 +422,7 @@ const PlannerTab = ({
               onDeletePlacement={deletePlacement}
               showGrid={showGrid}
               snapToGrid={snapToGrid}
-              lineMode={lineMode}
+              activeLineModes={activeLineModes}
             />
           </div>
           <p className="mt-2 text-center text-xs text-slate-400">
@@ -543,7 +557,7 @@ const PlannerTab = ({
             inventoryLookup={inventoryLookup}
             title={lesson.title}
             subtitle={`${activePhaseTab?.label} · ${venue.nameNl} · ${venueDimensions.width}×${venueDimensions.height} m`}
-            lineMode={lineMode}
+            activeLineModes={activeLineModes}
           />
         </div>
       )}

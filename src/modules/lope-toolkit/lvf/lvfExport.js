@@ -269,7 +269,7 @@ const buildOverzichtstekening = async (layout, { lesson, sectionKey, venue, venu
       placements,
       inventoryLookup,
       width: 800,
-      lineMode: lesson.lineMode,
+      activeLineModes: lesson.activeLineModes,
     });
 
     const aspectRatio = venueDimensions.height / venueDimensions.width;
@@ -524,7 +524,7 @@ export const exportOverzichtstekeningAsPng = async ({
     placements,
     inventoryLookup,
     width: 1200,
-    lineMode: lesson.lineMode,
+    activeLineModes: lesson.activeLineModes,
   });
 
   const link = document.createElement('a');

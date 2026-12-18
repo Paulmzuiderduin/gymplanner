@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ItemGlyphSVG } from './svgGlyphs';
-import { getVenueBackground } from './venueLines';
+import { getVenueBackground, getDefaultActiveLineModes } from './venueLines';
 
 /**
  * PlattegrondCanvas — pure SVG floor plan editor.
@@ -255,7 +255,7 @@ export const PlattegrondCanvas = ({
   showGrid = true,
   snapToGrid = true,
   readOnly = false,
-  lineMode = null,
+  activeLineModes = null,
   className = '',
 }) => {
   const svgRef = useRef(null);
@@ -263,10 +263,10 @@ export const PlattegrondCanvas = ({
   const [isDragging, setIsDragging] = useState(false);
 
   const { width, height } = venueDimensions;
-  const effectiveLineMode = lineMode || venue.defaultLineMode || 'all';
-  const bg = getVenueBackground(venue, effectiveLineMode);
+  const effectiveLineModes = activeLineModes || getDefaultActiveLineModes(venue);
+  const bg = getVenueBackground(venue, effectiveLineModes);
   const lineElements = venue.buildLineLayers
-    ? venue.buildLineLayers(venueDimensions, effectiveLineMode)
+    ? venue.buildLineLayers(venueDimensions, effectiveLineModes)
     : [];
 
   // Convert screen coordinates to SVG meter coordinates

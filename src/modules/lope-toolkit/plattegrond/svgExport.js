@@ -1,5 +1,5 @@
 import { itemGlyphToSvgString } from './svgGlyphStrings';
-import { getVenueBackground } from './venueLines';
+import { getVenueBackground, getDefaultActiveLineModes } from './venueLines';
 
 /**
  * SVG-to-PNG utility for PDF export.
@@ -51,13 +51,13 @@ export const buildPlattegrondSvgString = ({
   placements,
   inventoryLookup,
   width = 800,
-  lineMode = null,
+  activeLineModes = null,
 }) => {
   const { width: w, height: h } = venueDimensions;
-  const effectiveLineMode = lineMode || venue.defaultLineMode || 'all';
-  const bg = getVenueBackground(venue, effectiveLineMode);
+  const effectiveLineModes = activeLineModes || getDefaultActiveLineModes(venue);
+  const bg = getVenueBackground(venue, effectiveLineModes);
   const lineElements = venue.buildLineLayers
-    ? venue.buildLineLayers(venueDimensions, effectiveLineMode)
+    ? venue.buildLineLayers(venueDimensions, effectiveLineModes)
     : [];
   const height = Math.round((width * h) / w);
 
@@ -160,7 +160,7 @@ export const renderPlattegrondToPng = async ({
   placements,
   inventoryLookup,
   width = 800,
-  lineMode = null,
+  activeLineModes = null,
 }) => {
   const { width: w, height: h } = venueDimensions;
   const pixelHeight = Math.round((width * h) / w);
@@ -170,7 +170,7 @@ export const renderPlattegrondToPng = async ({
     placements,
     inventoryLookup,
     width,
-    lineMode,
+    activeLineModes,
   });
   return svgStringToPngDataUrl(svgString, width, pixelHeight);
 };

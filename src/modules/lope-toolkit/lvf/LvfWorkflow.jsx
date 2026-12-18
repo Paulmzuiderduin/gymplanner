@@ -225,7 +225,7 @@ const PhasePlattegrondPreview = ({
   onUpdateLvf,
   venue,
   venueDimensions,
-  lineMode,
+  activeLineModes,
   onGoToPlanner,
 }) => {
   const placements = getSectionPlacements(lesson, sectionKey);
@@ -240,7 +240,7 @@ const PhasePlattegrondPreview = ({
           venueDimensions={venueDimensions}
           placements={placements}
           inventoryLookup={inventoryLookup}
-          lineMode={lineMode}
+          activeLineModes={activeLineModes}
           title={`Plattegrond ${phaseLabel}`}
           subtitle={`${placements.length} materiaal${placements.length !== 1 ? 'en' : ''} geplaatst`}
         />
@@ -571,7 +571,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onGoToPlanner }) => 
               onUpdateLvf={updateLvf}
               venue={venue}
               venueDimensions={venueDimensions}
-              lineMode={lesson.lineMode}
+              activeLineModes={lesson.activeLineModes}
               onGoToPlanner={onGoToPlanner}
             />
           </div>
@@ -610,7 +610,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onGoToPlanner }) => 
               onUpdateLvf={updateLvf}
               venue={venue}
               venueDimensions={venueDimensions}
-              lineMode={lesson.lineMode}
+              activeLineModes={lesson.activeLineModes}
               onGoToPlanner={onGoToPlanner}
             />
           </div>
@@ -719,7 +719,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onGoToPlanner }) => 
               onUpdateLvf={updateLvf}
               venue={venue}
               venueDimensions={venueDimensions}
-              lineMode={lesson.lineMode}
+              activeLineModes={lesson.activeLineModes}
               onGoToPlanner={onGoToPlanner}
             />
           </div>
