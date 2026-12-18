@@ -639,6 +639,119 @@ const SymbolGlyphs = {
       <path d="M50 62 L65 88" />
     </g>
   ),
+  // --- Extra materialen (HAN gymplanner vergelijking) ---
+  // Airtrack: opblaasbare turnbaan met segmenten
+  airtrack: (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      <rect x="5" y="30" width="90" height="40" rx="8" />
+      <line x1="28" y1="30" x2="28" y2="70" strokeWidth={STROKE_WIDTH * 0.5} />
+      <line x1="50" y1="30" x2="50" y2="70" strokeWidth={STROKE_WIDTH * 0.5} />
+      <line x1="72" y1="30" x2="72" y2="70" strokeWidth={STROKE_WIDTH * 0.5} />
+    </g>
+  ),
+  // Brug: gymnastiekbrug (boogvorm)
+  brug: (color) => (
+    <g stroke={color} {...STROKE_PROPS} fill="none">
+      <path d="M10 80 Q50 20 90 80" strokeWidth={STROKE_WIDTH * 1.2} strokeLinecap="round" />
+      <line x1="10" y1="80" x2="10" y2="92" strokeWidth={STROKE_WIDTH} />
+      <line x1="90" y1="80" x2="90" y2="92" strokeWidth={STROKE_WIDTH} />
+      <line x1="5" y1="92" x2="18" y2="92" strokeWidth={STROKE_WIDTH} strokeLinecap="round" />
+      <line x1="82" y1="92" x2="95" y2="92" strokeWidth={STROKE_WIDTH} strokeLinecap="round" />
+    </g>
+  ),
+  // Balansbalk: horizontale balk op twee poten
+  balansbalk: (color) => (
+    <g stroke={color} {...STROKE_PROPS} fill="none">
+      <rect x="5" y="30" width="90" height="10" rx="2" />
+      <line x1="25" y1="40" x2="25" y2="85" strokeWidth={STROKE_WIDTH} />
+      <line x1="75" y1="40" x2="75" y2="85" strokeWidth={STROKE_WIDTH} />
+      <line x1="15" y1="85" x2="35" y2="85" strokeWidth={STROKE_WIDTH} strokeLinecap="round" />
+      <line x1="65" y1="85" x2="85" y2="85" strokeWidth={STROKE_WIDTH} strokeLinecap="round" />
+    </g>
+  ),
+  // Dopje: plat rond markeerdopje (bovenaanzicht)
+  dopje: (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      <circle cx="50" cy="50" r="30" />
+      <circle cx="50" cy="50" r="18" strokeWidth={STROKE_WIDTH * 0.6} />
+      <circle cx="50" cy="50" r="4" fill={color} />
+    </g>
+  ),
+  // Dumbbell: halter met twee gewichten
+  dumbbell: (color) => (
+    <g stroke={color} {...STROKE_PROPS} fill="none">
+      <line x1="30" y1="50" x2="70" y2="50" strokeWidth={STROKE_WIDTH * 1.2} strokeLinecap="round" />
+      <rect x="12" y="30" width="14" height="40" rx="4" />
+      <rect x="74" y="30" width="14" height="40" rx="4" />
+    </g>
+  ),
+  // Kettlebell: kettlebell met handvat
+  kettlebell: (color) => (
+    <g stroke={color} {...STROKE_PROPS} fill="none">
+      <path d="M35 30 Q35 10 50 10 Q65 10 65 30" strokeWidth={STROKE_WIDTH} strokeLinecap="round" />
+      <circle cx="50" cy="60" r="28" />
+      <line x1="35" y1="30" x2="35" y2="38" strokeWidth={STROKE_WIDTH * 0.8} />
+      <line x1="65" y1="30" x2="65" y2="38" strokeWidth={STROKE_WIDTH * 0.8} />
+    </g>
+  ),
+  // Balansboard: wipplank / balance board
+  balansboard: (color) => (
+    <g stroke={color} {...STROKE_PROPS} fill="none">
+      <rect x="10" y="35" width="80" height="12" rx="6" />
+      <path d="M50 47 L35 80 L65 80 Z" strokeWidth={STROKE_WIDTH} strokeLinejoin="round" />
+    </g>
+  ),
+  // EHBO-kit: EHBO tas met kruis
+  ehbo: (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      <rect x="15" y="25" width="70" height="55" rx="6" />
+      <path d="M35 25 L35 15 L65 15 L65 25" fill="none" strokeWidth={STROKE_WIDTH * 0.8} />
+      {/* Kruis */}
+      <line x1="50" y1="38" x2="50" y2="68" strokeWidth={STROKE_WIDTH * 1.2} strokeLinecap="round" />
+      <line x1="35" y1="53" x2="65" y2="53" strokeWidth={STROKE_WIDTH * 1.2} strokeLinecap="round" />
+    </g>
+  ),
+  // Ballenrek: rek met ballen
+  ballenrek: (color) => (
+    <g stroke={color} {...STROKE_PROPS} fill="none">
+      <line x1="15" y1="90" x2="15" y2="20" strokeWidth={STROKE_WIDTH} />
+      <line x1="85" y1="90" x2="85" y2="20" strokeWidth={STROKE_WIDTH} />
+      <line x1="15" y1="35" x2="85" y2="35" strokeWidth={STROKE_WIDTH * 0.8} />
+      <line x1="15" y1="60" x2="85" y2="60" strokeWidth={STROKE_WIDTH * 0.8} />
+      <circle cx="35" cy="25" r="8" strokeWidth={STROKE_WIDTH * 0.6} />
+      <circle cx="60" cy="25" r="8" strokeWidth={STROKE_WIDTH * 0.6} />
+      <circle cx="40" cy="50" r="8" strokeWidth={STROKE_WIDTH * 0.6} />
+      <circle cx="65" cy="50" r="8" strokeWidth={STROKE_WIDTH * 0.6} />
+    </g>
+  ),
+  // Korfbalpaal: paal met korf (footprint-weergave)
+  korfpaal: (color) => (
+    <g stroke={color} {...STROKE_PROPS} fill="none">
+      <line x1="50" y1="95" x2="50" y2="30" strokeWidth={STROKE_WIDTH * 1.2} strokeLinecap="round" />
+      <path d="M32 30 L36 10 L64 10 L68 30 Z" strokeWidth={STROKE_WIDTH} />
+      <ellipse cx="50" cy="10" rx="14" ry="4" strokeWidth={STROKE_WIDTH * 0.8} />
+      <line x1="40" y1="95" x2="60" y2="95" strokeWidth={STROKE_WIDTH} strokeLinecap="round" />
+    </g>
+  ),
+  // Rechte lijn (plaatsbaar als footprint)
+  'lijn-recht': (color) => (
+    <g stroke={color} {...STROKE_PROPS} fill="none">
+      <line x1="5" y1="50" x2="95" y2="50" strokeWidth={STROKE_WIDTH * 1.5} strokeLinecap="round" />
+    </g>
+  ),
+  // Gestippelde lijn
+  'lijn-gestippeld': (color) => (
+    <g stroke={color} {...STROKE_PROPS} fill="none">
+      <line x1="5" y1="50" x2="95" y2="50" strokeWidth={STROKE_WIDTH * 1.5} strokeDasharray="10 8" strokeLinecap="round" />
+    </g>
+  ),
+  // Pijllijn: lijn met pijlpunt
+  'lijn-pijl': (color) => (
+    <g stroke={color} {...STROKE_PROPS} fill="none">
+      <line x1="5" y1="50" x2="80" y2="50" strokeWidth={STROKE_WIDTH * 1.5} strokeLinecap="round" />
+      <polyline points="65,35 92,50 65,65" strokeWidth={STROKE_WIDTH * 1.5} strokeLinecap="round" strokeLinejoin="round" />
+    </g>
+  ),
 };
 
 // ---------------------------------------------------------------------------

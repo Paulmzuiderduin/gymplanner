@@ -4,8 +4,9 @@ export const INVENTORY_CATEGORIES = [
   { id: 'spelmateriaal', label: 'Spel- en oefenmateriaal' },
   { id: 'slagmateriaal', label: 'Handgereedschap / slagmateriaal' },
   { id: 'markering', label: 'Afbakening en markering' },
+  { id: 'lijnen', label: 'Lijnen en pijlen' },
   { id: 'personen', label: 'Leerlingen en begeleiders' },
-  { id: 'pijlen', label: 'Pijlen en looplijnen' },
+  { id: 'fitness', label: 'Fitness' },
   { id: 'diversen', label: 'Diversen' }
 ];
 
@@ -73,6 +74,10 @@ export const INVENTORY_ITEMS = [
   footprintItem('voetbaldoel-klein', 'Klein voetbaldoel', 'toestellen', '#457b9d', 2, 1, ['indoor', 'outdoor'], 'goal'),
   footprintItem('volleybalnet', 'Volleybalnet', 'toestellen', '#4895ef', 9.5, 1, ['indoor'], 'net'),
   footprintItem('badmintonnet', 'Badmintonnet', 'toestellen', '#4cc9f0', 6.1, 0.9, ['indoor'], 'net'),
+  footprintItem('airtrack', 'Airtrack (opblaasbaar)', 'toestellen', '#e76f51', 6, 2, ['indoor'], 'airtrack'),
+  footprintItem('brug', 'Brug (gymnastiek)', 'toestellen', '#b08968', 1.5, 1.2, ['indoor'], 'brug'),
+  footprintItem('balansbalk', 'Balansbalk', 'toestellen', '#9c6644', 4, 0.3, ['indoor'], 'balansbalk'),
+  footprintItem('korfpaal', 'Korfbalpaal', 'toestellen', '#e9c46a', 0.5, 0.5, ['indoor', 'outdoor'], 'korfpaal'),
   iconItem('basketbal', 'Basketbal', 'ballen', '#ff8f3d', ['indoor', 'outdoor'], 'basketball'),
   iconItem('volleybal', 'Volleybal', 'ballen', '#59c3c3', ['indoor', 'outdoor'], 'volleyball'),
   iconItem('zaalvoetbal', 'Zaalvoetbal', 'ballen', '#3d5a80', ['indoor'], 'soccerball'),
@@ -118,17 +123,28 @@ export const INVENTORY_ITEMS = [
   iconItem('leerling', 'Leerling', 'personen', '#2563eb', ['indoor', 'outdoor'], 'leerling'),
   iconItem('leerling-groep', 'Groep leerlingen', 'personen', '#1d4ed8', ['indoor', 'outdoor'], 'leerling-groep'),
   iconItem('docent', 'Docent / begeleider', 'personen', '#dc2626', ['indoor', 'outdoor'], 'docent'),
-  // --- Pijlen en looplijnen ---
-  iconItem('pijl-rechts', 'Pijl rechts', 'pijlen', '#374151', ['indoor', 'outdoor'], 'pijl-rechts'),
-  iconItem('pijl-links', 'Pijl links', 'pijlen', '#374151', ['indoor', 'outdoor'], 'pijl-links'),
-  iconItem('pijl-omhoog', 'Pijl omhoog', 'pijlen', '#374151', ['indoor', 'outdoor'], 'pijl-omhoog'),
-  iconItem('pijl-omlaag', 'Pijl omlaag', 'pijlen', '#374151', ['indoor', 'outdoor'], 'pijl-omlaag'),
-  iconItem('pijl-bocht', 'Pijl met bocht', 'pijlen', '#374151', ['indoor', 'outdoor'], 'pijl-bocht'),
-  iconItem('looplijn', 'Looplijn (gestippeld)', 'pijlen', '#6b7280', ['indoor', 'outdoor'], 'looplijn'),
+  // --- Lijnen en pijlen ---
+  footprintItem('lijn-recht', 'Rechte lijn', 'lijnen', '#374151', 3, 0.08, ['indoor', 'outdoor'], 'lijn-recht'),
+  footprintItem('lijn-gestippeld', 'Gestippelde lijn', 'lijnen', '#6b7280', 3, 0.08, ['indoor', 'outdoor'], 'lijn-gestippeld'),
+  footprintItem('lijn-pijl', 'Pijllijn', 'lijnen', '#374151', 3, 0.08, ['indoor', 'outdoor'], 'lijn-pijl'),
+  iconItem('pijl-rechts', 'Pijl rechts', 'lijnen', '#374151', ['indoor', 'outdoor'], 'pijl-rechts'),
+  iconItem('pijl-links', 'Pijl links', 'lijnen', '#374151', ['indoor', 'outdoor'], 'pijl-links'),
+  iconItem('pijl-omhoog', 'Pijl omhoog', 'lijnen', '#374151', ['indoor', 'outdoor'], 'pijl-omhoog'),
+  iconItem('pijl-omlaag', 'Pijl omlaag', 'lijnen', '#374151', ['indoor', 'outdoor'], 'pijl-omlaag'),
+  iconItem('pijl-bocht', 'Pijl met bocht', 'lijnen', '#374151', ['indoor', 'outdoor'], 'pijl-bocht'),
+  iconItem('looplijn', 'Looplijn (gestippeld)', 'lijnen', '#6b7280', ['indoor', 'outdoor'], 'looplijn'),
   // --- Afbakening en markering ---
   iconItem('markeringsbol', 'Afbaken-/markeringsbol', 'markering', '#ff8800', ['indoor', 'outdoor'], 'marker'),
+  iconItem('dopje', 'Dopje (plat markeerdopje)', 'markering', '#fb8500', ['indoor', 'outdoor'], 'dopje'),
   iconItem('honken', 'Honken', 'markering', '#8338ec', ['indoor', 'outdoor'], 'base'),
   iconItem('markeerschijf', 'Markeerschijf', 'markering', '#3a86ff', ['indoor', 'outdoor'], 'disc'),
+  // --- Fitness ---
+  iconItem('dumbbell', 'Dumbbell / halter', 'fitness', '#495057', ['indoor', 'outdoor'], 'dumbbell'),
+  iconItem('kettlebell', 'Kettlebell', 'fitness', '#343a40', ['indoor', 'outdoor'], 'kettlebell'),
+  footprintItem('balansboard', 'Balansboard', 'fitness', '#b08968', 0.6, 0.4, ['indoor', 'outdoor'], 'balansboard'),
+  // --- Diversen ---
+  iconItem('ehbo', 'EHBO-kit', 'diversen', '#dc2626', ['indoor', 'outdoor'], 'ehbo'),
+  footprintItem('ballenrek', 'Ballenrek', 'diversen', '#6d6875', 1.2, 0.5, ['indoor', 'outdoor'], 'ballenrek'),
   iconItem('shuttles', 'Shuttles', 'diversen', '#f1faee', ['indoor'], 'shuttle'),
   footprintItem('toverkoord', 'Toverkoord', 'diversen', '#5e60ce', 6, 0.04, ['indoor', 'outdoor'], 'rope'),
   footprintItem('elastische-band', 'Elastische band', 'diversen', '#80ed99', 2.5, 0.05, ['indoor', 'outdoor'], 'elastic-band'),

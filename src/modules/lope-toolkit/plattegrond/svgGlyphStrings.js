@@ -319,6 +319,66 @@ const SymbolStrings = {
   looplijn: (c) => `
     <path d="M10 70 Q30 30 50 50 T90 30" stroke="${c}" stroke-width="${SW}" fill="none" stroke-dasharray="8 6" stroke-linecap="round"/>
     <polyline points="75,18 92,28 78,42" stroke="${c}" stroke-width="${SW}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  // --- Extra materialen ---
+  airtrack: (c) => `
+    <rect x="5" y="30" width="90" height="40" rx="8" stroke="${c}" ${STROKE}/>
+    <line x1="28" y1="30" x2="28" y2="70" stroke="${c}" stroke-width="${SW * 0.5}" fill="none"/>
+    <line x1="50" y1="30" x2="50" y2="70" stroke="${c}" stroke-width="${SW * 0.5}" fill="none"/>
+    <line x1="72" y1="30" x2="72" y2="70" stroke="${c}" stroke-width="${SW * 0.5}" fill="none"/>`,
+  brug: (c) => `
+    <path d="M10 80 Q50 20 90 80" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round"/>
+    <line x1="10" y1="80" x2="10" y2="92" stroke="${c}" ${STROKE}/>
+    <line x1="90" y1="80" x2="90" y2="92" stroke="${c}" ${STROKE}/>
+    <line x1="5" y1="92" x2="18" y2="92" stroke="${c}" ${STROKE} stroke-linecap="round"/>
+    <line x1="82" y1="92" x2="95" y2="92" stroke="${c}" ${STROKE} stroke-linecap="round"/>`,
+  balansbalk: (c) => `
+    <rect x="5" y="30" width="90" height="10" rx="2" stroke="${c}" ${STROKE}/>
+    <line x1="25" y1="40" x2="25" y2="85" stroke="${c}" ${STROKE}/>
+    <line x1="75" y1="40" x2="75" y2="85" stroke="${c}" ${STROKE}/>
+    <line x1="15" y1="85" x2="35" y2="85" stroke="${c}" ${STROKE} stroke-linecap="round"/>
+    <line x1="65" y1="85" x2="85" y2="85" stroke="${c}" ${STROKE} stroke-linecap="round"/>`,
+  dopje: (c) => `
+    <circle cx="50" cy="50" r="30" stroke="${c}" ${STROKE}/>
+    <circle cx="50" cy="50" r="18" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>
+    <circle cx="50" cy="50" r="4" fill="${c}"/>`,
+  dumbbell: (c) => `
+    <line x1="30" y1="50" x2="70" y2="50" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round"/>
+    <rect x="12" y="30" width="14" height="40" rx="4" stroke="${c}" ${STROKE}/>
+    <rect x="74" y="30" width="14" height="40" rx="4" stroke="${c}" ${STROKE}/>`,
+  kettlebell: (c) => `
+    <path d="M35 30 Q35 10 50 10 Q65 10 65 30" stroke="${c}" ${STROKE} fill="none" stroke-linecap="round"/>
+    <circle cx="50" cy="60" r="28" stroke="${c}" ${STROKE}/>
+    <line x1="35" y1="30" x2="35" y2="38" stroke="${c}" stroke-width="${SW * 0.8}" fill="none"/>
+    <line x1="65" y1="30" x2="65" y2="38" stroke="${c}" stroke-width="${SW * 0.8}" fill="none"/>`,
+  balansboard: (c) => `
+    <rect x="10" y="35" width="80" height="12" rx="6" stroke="${c}" ${STROKE}/>
+    <path d="M50 47 L35 80 L65 80 Z" stroke="${c}" ${STROKE} fill="none" stroke-linejoin="round"/>`,
+  ehbo: (c) => `
+    <rect x="15" y="25" width="70" height="55" rx="6" stroke="${c}" ${STROKE}/>
+    <path d="M35 25 L35 15 L65 15 L65 25" stroke="${c}" stroke-width="${SW * 0.8}" fill="none"/>
+    <line x1="50" y1="38" x2="50" y2="68" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round"/>
+    <line x1="35" y1="53" x2="65" y2="53" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round"/>`,
+  ballenrek: (c) => `
+    <line x1="15" y1="90" x2="15" y2="20" stroke="${c}" ${STROKE}/>
+    <line x1="85" y1="90" x2="85" y2="20" stroke="${c}" ${STROKE}/>
+    <line x1="15" y1="35" x2="85" y2="35" stroke="${c}" stroke-width="${SW * 0.8}" fill="none"/>
+    <line x1="15" y1="60" x2="85" y2="60" stroke="${c}" stroke-width="${SW * 0.8}" fill="none"/>
+    <circle cx="35" cy="25" r="8" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>
+    <circle cx="60" cy="25" r="8" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>
+    <circle cx="40" cy="50" r="8" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>
+    <circle cx="65" cy="50" r="8" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>`,
+  korfpaal: (c) => `
+    <line x1="50" y1="95" x2="50" y2="30" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round"/>
+    <path d="M32 30 L36 10 L64 10 L68 30 Z" stroke="${c}" ${STROKE}/>
+    <ellipse cx="50" cy="10" rx="14" ry="4" stroke="${c}" stroke-width="${SW * 0.8}" fill="none"/>
+    <line x1="40" y1="95" x2="60" y2="95" stroke="${c}" ${STROKE} stroke-linecap="round"/>`,
+  'lijn-recht': (c) => `
+    <line x1="5" y1="50" x2="95" y2="50" stroke="${c}" stroke-width="${SW * 1.5}" fill="none" stroke-linecap="round"/>`,
+  'lijn-gestippeld': (c) => `
+    <line x1="5" y1="50" x2="95" y2="50" stroke="${c}" stroke-width="${SW * 1.5}" fill="none" stroke-dasharray="10 8" stroke-linecap="round"/>`,
+  'lijn-pijl': (c) => `
+    <line x1="5" y1="50" x2="80" y2="50" stroke="${c}" stroke-width="${SW * 1.5}" fill="none" stroke-linecap="round"/>
+    <polyline points="65,35 92,50 65,65" stroke="${c}" stroke-width="${SW * 1.5}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
 };
 
 // ---------------------------------------------------------------------------
