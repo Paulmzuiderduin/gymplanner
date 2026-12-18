@@ -21,6 +21,7 @@ import {
   REFLECTIE_MODELLEN,
   SVS_VAARDIGHEDEN,
   STROM_LETTERS,
+  LVF_FORMATS,
   getLvfCompletion,
   getSectionPlacements,
 } from './lvfDataModel';
@@ -358,6 +359,50 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf }) => {
 
   return (
     <div className="space-y-4">
+      {/* Format selector */}
+      <div className="rounded-2xl border border-slate-200 bg-white px-5 py-4">
+        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+          Kies je LVF-formaat
+        </p>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+          {LVF_FORMATS.map((format) => {
+            const isActive = lvf.format === format.id;
+            const isAvailable = format.available;
+            return (
+              <button
+                key={format.id}
+                type="button"
+                disabled={!isAvailable}
+                onClick={() => {
+                  if (isAvailable && !isActive) {
+                    updateLvf((l) => {
+                      l.format = format.id;
+                      l.formatLabel = `${format.label} (jaar ${format.year})`;
+                    });
+                  }
+                }}
+                className={`rounded-xl border p-3 text-left transition ${
+                  isActive
+                    ? 'border-slate-900 bg-slate-900 text-white'
+                    : isAvailable
+                      ? 'border-slate-200 bg-white text-slate-700 hover:border-slate-400'
+                      : 'cursor-not-allowed border-slate-100 bg-slate-50 text-slate-300'
+                }`}
+                title={format.description}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold">{format.label}</span>
+                  {isActive && <Check size={14} className="shrink-0" />}
+                </div>
+                <p className={`mt-1 text-[10px] ${isActive ? 'text-white/60' : isAvailable ? 'text-slate-400' : 'text-slate-300'}`}>
+                  Jaar {format.year} {isAvailable ? '' : '· binnenkort'}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       {/* Header with progress and export */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4">
         <div>

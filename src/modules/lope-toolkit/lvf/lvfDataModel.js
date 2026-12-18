@@ -213,7 +213,7 @@ export const createLvfMeta = () => ({
   verschijningsvorm: '',
   didactischeRol: '',
   kenmerken: {
-    Gesundheit: '',
+    Gezondheid: '',
     Show: '',
     Wedstrijd: '',
     Spel: '',
@@ -251,6 +251,52 @@ export const createWeekreflectie = () => ({
 export const createBronnenlijst = () => ({
   bronnen: [''],
 });
+
+// ---------------------------------------------------------------------------
+// LVF Format Registry — architecture for supporting all 4 HAN year formats.
+// Currently only Hoofdfase-2 N3 (year 3) is implemented. Years 1, 2, and 4
+// can be added by creating new format definitions with their own data models
+// and workflow components.
+// ---------------------------------------------------------------------------
+
+export const LVF_FORMATS = [
+  {
+    id: 'hoofdfase-2-n3',
+    label: 'LVF Hoofdfase 2 — N3',
+    year: 3,
+    description: 'Lesvoorbereidingsformulier voor het derde jaar: inleiding, kern (instructie- en belevingskernen), afsluiting, persoonlijk doel en reflectie.',
+    available: true,
+    createFn: () => createLvf(),
+  },
+  {
+    id: 'hoofdfase-1-n1',
+    label: 'LVF Hoofdfase 1 — N1',
+    year: 1,
+    description: 'Lesvoorbereidingsformulier voor het eerste jaar. Nog niet beschikbaar — formaat wordt later toegevoegd.',
+    available: false,
+    createFn: null,
+  },
+  {
+    id: 'hoofdfase-1-n2',
+    label: 'LVF Hoofdfase 1 — N2',
+    year: 2,
+    description: 'Lesvoorbereidingsformulier voor het tweede jaar. Nog niet beschikbaar — formaat wordt later toegevoegd.',
+    available: false,
+    createFn: null,
+  },
+  {
+    id: 'hoofdfase-2-n4',
+    label: 'LVF Hoofdfase 2 — N4',
+    year: 4,
+    description: 'Lesvoorbereidingsformulier voor het vierde jaar. Nog niet beschikbaar — formaat wordt later toegevoegd.',
+    available: false,
+    createFn: null,
+  },
+];
+
+export const lvfFormatLookup = Object.fromEntries(LVF_FORMATS.map((f) => [f.id, f]));
+
+export const getAvailableFormats = () => LVF_FORMATS.filter((f) => f.available);
 
 // ---------------------------------------------------------------------------
 // Main LVF factory

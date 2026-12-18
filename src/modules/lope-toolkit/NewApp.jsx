@@ -3,7 +3,6 @@ import {
   Calendar,
   FileText,
   FolderPlus,
-  LayoutTemplate,
   Move3D,
   Sparkles,
 } from 'lucide-react';
@@ -35,7 +34,6 @@ const App = () => {
   const [toast, setToast] = useState('');
   const [exporting, setExporting] = useState(false);
   const toastTimerRef = useRef(null);
-  const overzichtRefs = useRef({});
 
   // -------------------------------------------------------------------------
   // Data loading & persistence
@@ -156,7 +154,6 @@ const App = () => {
       await exportLvfAsPdf({
         lesson: currentLesson,
         lvf: currentLesson.lvf,
-        overzichtElements: overzichtRefs.current,
       });
       showToast('PDF gedownload');
     } catch (error) {

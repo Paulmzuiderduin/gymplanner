@@ -9,6 +9,9 @@ import {
   VERSCHIJNINGSVORMEN,
   DIDACTISCHE_ROLLEN,
   STROM_LETTERS,
+  LVF_FORMATS,
+  lvfFormatLookup,
+  getAvailableFormats,
 } from '../../src/modules/lope-toolkit/lvf/lvfDataModel.js';
 
 describe('LVF data model', () => {
@@ -130,5 +133,40 @@ describe('LVF data model', () => {
     assert.ok(VERSCHIJNINGSVORMEN.includes('Gezondheid'));
     assert.ok(DIDACTISCHE_ROLLEN.length >= 5);
     assert.ok(DIDACTISCHE_ROLLEN.includes('Coach'));
+  });
+
+  it('has 4 LVF formats registered (one per study year)', () => {
+    assert.equal(LVF_FORMATS.length, 4);
+    const years = LVF_FORMATS.map((f) => f.year).sort();
+    assert.deepEqual(years, [1, 2, 3, 4]);
+  });
+
+  it('only Hoofdfase-2 N3 (year 3) is available', () => {
+    const available = getAvailableFormats();
+    assert.equal(available.length, 1);
+    assert.equal(available[0].id, 'hoofdfase-2-n3');
+    assert.equal(available[0].year, 3);
+  });
+
+  it('format lookup contains all formats', () => {
+    LVF_FORMATS.forEach((format) => {
+      assert.ok(lvfFormatLookup[format.id], `lookup should have ${format.id}`);
+    });
+  });
+
+  it('unavailable formats have no createFn', () => {
+    const unavailable = LVF_FORMATS.filter((f) => !f.available);
+    assert.equal(unavailable.length, 3);
+    unavailable.forEach((f) => {
+      assert.equal(f.createFn, null);
+    });
+  });
+
+  it('available format has a working createFn', () => {
+    const format = lvfFormatLookup['hoofdfase-2-n3'];
+    assert.ok(format.createFn);
+    const lvf = format.createFn();
+    assert.equal(lvf.format, 'hoofdfase-2-n3');
+    assert.ok(lvf.meta);
   });
 });
