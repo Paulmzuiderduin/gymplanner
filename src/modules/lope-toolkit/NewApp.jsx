@@ -227,8 +227,8 @@ const App = () => {
               onClick={() => setShowStandalone((v) => !v)}
               className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition ${
                 showStandalone
-                  ? 'bg-blue-600 text-white hover:bg-blue-500'
-                  : 'border border-blue-300 text-blue-700 hover:bg-blue-50'
+                  ? 'bg-slate-900 text-white hover:bg-slate-700'
+                  : 'border border-slate-300 text-slate-600 hover:bg-slate-50'
               }`}
               title="Zelfstandig tekenprogramma — zonder les of LVF"
             >

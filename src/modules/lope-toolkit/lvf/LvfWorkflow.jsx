@@ -133,19 +133,25 @@ const StromEditor = ({ value, onChange, label }) => (
   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
     <p className="mb-2 text-xs font-bold text-slate-700">{label}</p>
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-      {STROM_LETTERS.map(({ key, letter, label: letterLabel, description }) => (
-        <label key={key} className="grid gap-1">
-          <span className="text-[10px] font-bold text-slate-500" title={description}>
-            {letter} — {letterLabel}
-          </span>
-          <input
-            value={value?.[key] || ''}
-            onChange={(e) => onChange({ ...value, [key]: e.target.value })}
-            className="rounded-md border-slate-200 text-xs"
-            placeholder="..."
-          />
-        </label>
-      ))}
+      {STROM_LETTERS.map(({ key, letter, label: letterLabel, description }) => {
+        const descId = `strom-${key}-desc`;
+        return (
+          <label key={key} className="grid gap-1">
+            <span className="text-[10px] font-bold text-slate-500">
+              {letter} — {letterLabel}
+            </span>
+            <input
+              value={value?.[key] || ''}
+              onChange={(e) => onChange({ ...value, [key]: e.target.value })}
+              className="rounded-md border-slate-300 text-xs"
+              placeholder="..."
+              aria-label={`${letter} — ${letterLabel}`}
+              aria-describedby={descId}
+            />
+            <span id={descId} className="sr-only">{description}</span>
+          </label>
+        );
+      })}
     </div>
     <p className="mt-1.5 text-[10px] text-slate-600">Omschrijf alleen de gebruikte letters</p>
   </div>
@@ -165,12 +171,13 @@ const DidactiekEditor = ({ value, onChange }) => {
         <div className="space-y-1.5">
           {(value.beweegaanwijzingen || ['', '', '', '', '']).map((aanwijzing, i) => (
             <div key={i} className="flex items-center gap-2">
-              <span className="text-xs text-slate-600">—</span>
+              <span className="text-xs font-medium text-slate-600" aria-hidden="true">—</span>
               <input
                 value={aanwijzing}
                 onChange={(e) => updateAanwijzing(i, e.target.value)}
                 className="flex-1 rounded-md border-slate-300 text-sm"
                 placeholder={`Aanwijzing ${i + 1}`}
+                aria-label={`Beweegaanwijzing ${i + 1}`}
               />
             </div>
           ))}
