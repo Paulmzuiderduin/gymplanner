@@ -122,7 +122,7 @@ export const createSampleData = () => {
   sampleLvf.meta.classLabel = '2 vwo';
   sampleLvf.meta.verschijningsvorm = 'Spel';
   sampleLvf.meta.didactischeRol = 'Coach';
-  sampleLvf.leerlijnEnBeweegdoel.leerlijnVO = 'Doelspellen';
+  sampleLvf.leerlijnEnBeweegdoel.leerlijnVO = 'Doelspelen';
   sampleLvf.leerlijnEnBeweegdoel.doelstellingDoeldomein = 'Bewegen verbeteren';
   sampleLvf.leerlijnEnBeweegdoel.beweegdoel = {
     onderGemiddelde: 'Leerlingen kunnen vanuit stilstand een setshot uitvoeren van korte afstand.',

@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import PlannerTab from './plattegrond/PlannerTab';
 import StandalonePlanner from './plattegrond/StandalonePlanner';
+import FeedbackButton from './FeedbackButton';
 import LvfWorkflow, { DEFAULT_LVF_OPEN_SECTIONS } from './lvf/LvfWorkflow';
 import { createEmptyData, createLesson, createSampleData } from './dataModel';
 import { storage } from './storage';
@@ -348,6 +349,7 @@ const App = ({ initialStandalone = false, onHome }) => {
             >
               Voorbeeld
             </button>
+            <FeedbackButton />
           </div>
         </div>
       </header>

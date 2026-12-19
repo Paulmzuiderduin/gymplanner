@@ -75,18 +75,25 @@ const TextArea = ({ value, onChange, placeholder, rows = 3 }) => (
   />
 );
 
-const Select = ({ value, onChange, options, placeholder = 'Kies een item...' }) => (
-  <select
-    value={value || ''}
-    onChange={(e) => onChange(e.target.value)}
-    className="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-blue-400 focus:ring-blue-400"
-  >
-    <option value="">{placeholder}</option>
-    {options.map((opt) => (
-      <option key={opt} value={opt}>{opt}</option>
-    ))}
-  </select>
-);
+const Select = ({ value, onChange, options, placeholder = 'Kies een item...' }) => {
+  // Bewaar legacy-waarden in bestaande lessen zichtbaar in plaats van een
+  // lege select te tonen nadat de HAN-optielijst is bijgewerkt.
+  const selectOptions = typeof value === 'string' && value && !options.includes(value)
+    ? [value, ...options]
+    : options;
+  return (
+    <select
+      value={value || ''}
+      onChange={(e) => onChange(e.target.value)}
+      className="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-blue-400 focus:ring-blue-400"
+    >
+      <option value="">{placeholder}</option>
+      {selectOptions.map((opt) => (
+        <option key={opt} value={opt}>{opt}</option>
+      ))}
+    </select>
+  );
+};
 
 const Section = ({ title, subtitle, isOpen, onToggle, isComplete, children, accentColor }) => {
   const contentId = `section-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;

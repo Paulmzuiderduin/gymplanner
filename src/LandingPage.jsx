@@ -1,5 +1,6 @@
 import React from 'react';
 import { ArrowRight, FileText, Map, PenTool } from 'lucide-react';
+import FeedbackButton from './modules/lope-toolkit/FeedbackButton';
 
 const steps = [
   {
@@ -30,9 +31,12 @@ const LandingPage = ({ onOpenPlanner, onOpenStandalone }) => {
             </p>
             <p className="mt-1 text-sm text-slate-600">Lichamelijke Opvoeding · HAN</p>
           </div>
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
-            Lokaal in je browser
-          </span>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
+              Lokaal in je browser
+            </span>
+            <FeedbackButton />
+          </div>
         </div>
       </header>
 

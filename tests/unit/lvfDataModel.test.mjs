@@ -16,6 +16,7 @@ import {
   DIDACTISCHE_ROLLEN,
   DOELDOMEINEN,
   LEERLIJNEN_PO,
+  LEERLIJNEN_VO,
   STROM_LETTERS,
   LVF_FORMATS,
   lvfFormatLookup,
@@ -303,6 +304,30 @@ describe('LVF data model — multi-format', () => {
     assert.equal(normalizeLvf(lvf).meta.kennis, 'Wedstrijd met vaste teams');
   });
 
+  it('has the complete VO leerlijn list from the HAN source image', () => {
+    assert.deepEqual(LEERLIJNEN_VO, [
+      'Lopen',
+      'Springen (atletiek)',
+      'Werpen',
+      'Bewegen op Muziek',
+      'Doelspelen',
+      "Spelen met inblijven en uitmaken",
+      'Terugslagspelen',
+      'Balanceren',
+      'Springen (turnen)',
+      'Zwaaien (turnen)',
+      'Stoeispelen',
+      'Trefspelen (zelfverdediging)',
+      'Zwemmen',
+      'Golf',
+      'Kanovaren',
+      'Klimmen',
+      'Mountainbiken',
+      'Schaatsen',
+      'Skaten/skeeleren',
+    ]);
+  });
+
   it('migrates onderwijsType without overwriting it and preserves kern data', () => {
     const n1 = createLvf('propedeuse-n1');
     n1.leerlijnEnBeweegdoel.onderwijsType = 'Primair onderwijs';
@@ -353,7 +378,7 @@ describe('LVF data model — multi-format', () => {
     const lvf = createLvf('hoofdfase-2-n3');
     lvf.leerlijnEnBeweegdoel.onderwijsType = 'Primair / Speciaal onderwijs (PO/SO)';
     lvf.leerlijnEnBeweegdoel.leerlijnPO = '';
-    lvf.leerlijnEnBeweegdoel.leerlijnVO = 'Doelspellen';
+    lvf.leerlijnEnBeweegdoel.leerlijnVO = 'Doelspelen';
     lvf.leerlijnEnBeweegdoel.beweegdoel = { onderGemiddelde: '', gemiddelde: '', bovenGemiddelde: '' };
     const section = getLvfCompletion(lvf).sections.find((item) => item.id === 'leerlijn');
     assert.equal(section.complete, false);

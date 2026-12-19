@@ -8,8 +8,7 @@
  * Shared dropdown values (HAN ALO):
  * - Didactische rollen: Animator, Instructeur, Coach, Scheidsrechter, Organisator, Docent
  * - Verschijningsvormen: Wedstrijd, Show, Spel, Avontuur, Gezondheid, Recreatie
- * - Doeldomeinen VO: Doelspellen, Netspelen, Tikspelen, Slagspelen, Atletiek,
- *   Turnen, Bewegen op muziek, Zelfverdediging
+ * - Leerlijnen VO: de volledige HAN-lijst uit de bronafbeelding (LEERLIJNEN_VO)
  * - STROM: Spelers, Tijd, Regels, Opdracht, Organisatie, Materialen
  */
 
@@ -78,14 +77,25 @@ export const LEERLIJNEN_PO = [
 ];
 
 export const LEERLIJNEN_VO = [
-  'Doelspellen',
-  'Netspelen',
-  'Tikspelen',
-  'Slagspelen',
-  'Atletiek',
-  'Turnen',
-  'Bewegen op muziek',
-  'Zelfverdediging',
+  'Lopen',
+  'Springen (atletiek)',
+  'Werpen',
+  'Bewegen op Muziek',
+  'Doelspelen',
+  "Spelen met inblijven en uitmaken",
+  'Terugslagspelen',
+  'Balanceren',
+  'Springen (turnen)',
+  'Zwaaien (turnen)',
+  'Stoeispelen',
+  'Trefspelen (zelfverdediging)',
+  'Zwemmen',
+  'Golf',
+  'Kanovaren',
+  'Klimmen',
+  'Mountainbiken',
+  'Schaatsen',
+  'Skaten/skeeleren',
 ];
 
 export const DOELDOMEINEN = [

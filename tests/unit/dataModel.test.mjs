@@ -25,6 +25,6 @@ describe('lesson data model', () => {
     const sample = createSampleData();
     const leerlijn = sample.lessons[0].lvf.leerlijnEnBeweegdoel;
     assert.match(leerlijn.onderwijsType, /VO\/MBO/);
-    assert.equal(leerlijn.leerlijnVO, 'Doelspellen');
+    assert.equal(leerlijn.leerlijnVO, 'Doelspelen');
   });
 });
