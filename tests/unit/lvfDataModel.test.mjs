@@ -275,6 +275,26 @@ describe('LVF data model — multi-format', () => {
     assert.ok(c4.sections.some((s) => s.id === 'verantwoording'));
   });
 
+  it('completion includes activity, rules and didactics instead of only titles', () => {
+    const lvf = createLvf('hoofdfase-2-n3');
+    const introduction = () => getLvfCompletion(lvf).sections.find((section) => section.id === 'inleiding');
+    assert.equal(introduction().total, 4);
+    assert.equal(introduction().complete, false);
+
+    Object.assign(lvf.inleiding.activiteitMethodiek, {
+      leertaak: 'Bewegingstaak',
+      aandachtspunten: 'Let op technique',
+      spelregels: 'Vaste regels',
+    });
+    lvf.inleiding.didactiek.beweegaanwijzingen[0] = 'Docent geeft instructie';
+    assert.equal(introduction().filled, 4);
+    assert.equal(introduction().complete, true);
+
+    const kern = getLvfCompletion(lvf).sections.find((section) => section.id === 'kern');
+    assert.ok(kern.total >= 18, 'split kern must include every arrangement and belevingskern field');
+    assert.equal(kern.complete, false);
+  });
+
   it('includes the HAN kenmerken field in meta and completion', () => {
     const lvf = createLvf('hoofdfase-2-n3');
     assert.ok('kennis' in lvf.meta);

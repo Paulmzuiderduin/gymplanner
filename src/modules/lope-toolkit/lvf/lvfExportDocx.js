@@ -85,6 +85,7 @@ const getLeerlijnSelection = (lvf, config) => {
   const leerlijn = lvf.leerlijnEnBeweegdoel || {};
   const selected = getOnderwijsTypeOption(config, leerlijn.onderwijsType);
   return {
+    label: selected?.label || leerlijn.onderwijsType || '',
     isPO: selected?.id === 'PO',
     poValue: selected?.id === 'PO' ? leerlijn.leerlijnPO : '',
     voValue: selected?.id === 'VO' ? leerlijn.leerlijnVO : '',
@@ -370,8 +371,15 @@ const buildHeaderTable = (lvf, config) => {
     })
   );
 
-  // Rij 5: alleen de leerlijn van het geselecteerde onderwijstype gevuld.
+  // Rij 5: gekozen onderwijstype en alleen de leerlijn van dat type.
   const leerlijnSelection = getLeerlijnSelection(lvf, config);
+  rows.push(
+    new TableRow({
+      children: [
+        multiParagraphCell(labelValueParagraph('Onderwijstype:', leerlijnSelection.label), 4),
+      ],
+    })
+  );
   rows.push(
     new TableRow({
       children: [
@@ -1121,7 +1129,8 @@ export const exportLvfAsDocx = async (options) => {
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '')
     .toLowerCase() || 'les';
-  const date = lvf.meta.lessonDate || 'concept';
+  const rawDate = String(lvf.meta.lessonDate || '');
+  const date = /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? rawDate.slice(0, 10) : 'concept';
 
   const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');

@@ -412,6 +412,7 @@ const LvfWorkflow = ({
               <button
                 key={format.id}
                 type="button"
+                aria-pressed={isActive}
                 onClick={() => handleFormatChange(format.id)}
                 className={`rounded-xl border p-3 text-left transition ${
                   isActive

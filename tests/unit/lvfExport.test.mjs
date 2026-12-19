@@ -407,6 +407,20 @@ describe('LVF DOCX export and PDF/DOCX parity', () => {
     }
   });
 
+  it('exports the selected onderwijstype in both document formats', async () => {
+    const lesson = makeLesson('hoofdfase-2-n3');
+    lesson.lvf.leerlijnEnBeweegdoel.onderwijsType = 'Primair / Speciaal onderwijs (PO/SO)';
+    const [{ records }, docx] = await Promise.all([
+      buildPdf(lesson, { renderer: async () => null }),
+      buildDocx(lesson, { renderer: async () => null }),
+    ]);
+    const pdfText = allText(records);
+    assert.ok(pdfText.includes('Onderwijstype:'));
+    assert.ok(pdfText.includes('Primair / Speciaal onderwijs (PO/SO)'));
+    assert.ok(docx.xml.includes('Onderwijstype:'));
+    assert.ok(docx.xml.includes('Primair / Speciaal onderwijs (PO/SO)'));
+  });
+
   it('writes real line breaks and preserves Unicode in DOCX', async () => {
     const lesson = makeLesson();
     lesson.lvf.inleiding.activiteitMethodiek.leertaak = 'Eerste regel\r\nTweede regel\rDerde regel 😀 中文';

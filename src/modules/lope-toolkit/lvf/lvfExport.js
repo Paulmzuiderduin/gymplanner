@@ -67,6 +67,7 @@ const getLeerlijnSelection = (lvf, config) => {
   const leerlijn = lvf.leerlijnEnBeweegdoel || {};
   const selected = getOnderwijsTypeOption(config, leerlijn.onderwijsType);
   return {
+    label: selected?.label || leerlijn.onderwijsType || '',
     isPO: selected?.id === 'PO',
     poValue: selected?.id === 'PO' ? leerlijn.leerlijnPO : '',
     voValue: selected?.id === 'VO' ? leerlijn.leerlijnVO : '',
@@ -167,6 +168,7 @@ const buildHeaderTable = (lvf, config) => {
   const leerlijnSelection = getLeerlijnSelection(lvf, config);
   rows.push(
     sectionRow('Leerlijn en beweegdoel', config, 4),
+    row(cell([labelValue('Onderwijstype:', leerlijnSelection.label)], 4)),
     row(
       cell([labelValue(config.leerlijnPOLabel || 'Leerlijn Primair/Speciaal onderwijs', leerlijnSelection.poValue)], 2),
       cell([labelValue(config.leerlijnVOLabel || 'Leerlijn/activiteitgebied VO/MBO', leerlijnSelection.voValue)], 2),
@@ -450,7 +452,9 @@ const filenameFor = (lesson, lvf) => {
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '')
     .toLowerCase() || 'les';
-  return `LVF-${safeName}-${lvf.meta?.lessonDate || 'concept'}.pdf`;
+  const rawDate = String(lvf.meta?.lessonDate || '');
+  const date = /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? rawDate.slice(0, 10) : 'concept';
+  return `LVF-${safeName}-${date}.pdf`;
 };
 
 /**

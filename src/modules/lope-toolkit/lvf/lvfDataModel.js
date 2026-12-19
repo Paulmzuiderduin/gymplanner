@@ -660,6 +660,12 @@ export const getLvfCompletion = (lvf) => {
     config = getFormatConfig(data.format);
   }
   const sections = [];
+  const activityFields = (activity) => [
+    activity?.leertaak,
+    activity?.aandachtspunten,
+    activity?.spelregels,
+  ];
+  const didactiekField = (didactiek) => didactiek?.beweegaanwijzingen?.[0] || '';
 
   sections.push({
     id: 'meta',
@@ -715,17 +721,23 @@ export const getLvfCompletion = (lvf) => {
     id: 'inleiding',
     label: 'Inleiding',
     fields: [
-      data.inleiding.activiteitMethodiek.leertaak,
-      data.inleiding.didactiek.beweegaanwijzingen?.[0],
+      ...activityFields(data.inleiding.activiteitMethodiek),
+      didactiekField(data.inleiding.didactiek),
     ],
   });
 
   const kernArrangementen = getKernArrangementen(data.kern);
-  const kernFields = kernArrangementen.map((arr) => arr?.leertaak);
-  if (config.kernType === 'split' && Array.isArray(data.kern.belevingskernen)) {
-    data.kern.belevingskernen.forEach((bev) => {
-      kernFields.push(bev?.activiteitMethodiek?.leertaak);
-    });
+  const kernFields = kernArrangementen.flatMap((arr) => activityFields(arr));
+  if (config.kernType === 'split') {
+    kernFields.push(didactiekField(data.kern.instructiekern?.didactiek));
+    if (Array.isArray(data.kern.belevingskernen)) {
+      data.kern.belevingskernen.forEach((bev) => {
+        kernFields.push(...activityFields(bev?.activiteitMethodiek));
+        kernFields.push(didactiekField(bev?.didactiek));
+      });
+    }
+  } else {
+    kernFields.push(didactiekField(data.kern.didactiek));
   }
   if (kernFields.length === 0) kernFields.push('');
   sections.push({ id: 'kern', label: 'Kern', fields: kernFields });
@@ -733,7 +745,10 @@ export const getLvfCompletion = (lvf) => {
   sections.push({
     id: 'afsluiting',
     label: 'Afsluiting',
-    fields: [data.afsluiting.activiteitMethodiek.leertaak],
+    fields: [
+      ...activityFields(data.afsluiting.activiteitMethodiek),
+      didactiekField(data.afsluiting.didactiek),
+    ],
   });
 
   sections.push({

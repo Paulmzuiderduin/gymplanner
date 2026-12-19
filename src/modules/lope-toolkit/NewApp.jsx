@@ -371,6 +371,7 @@ const App = ({ initialStandalone = false, onHome }) => {
                       <button
                         key={lesson.id}
                         type="button"
+                        aria-current={isActive ? 'true' : undefined}
                         onClick={() => setActiveLessonId(lesson.id)}
                         className={`w-full rounded-xl border px-3 py-2.5 text-left transition ${
                           isActive
