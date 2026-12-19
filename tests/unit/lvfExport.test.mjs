@@ -10,13 +10,17 @@ import { buildLvfPdf } from '../../src/modules/lope-toolkit/lvf/lvfExport.js';
 import { buildLvfDocx } from '../../src/modules/lope-toolkit/lvf/lvfExportDocx.js';
 import {
   createLvf,
+  getFormatConfig,
   getSvsCriteria,
+  normalizeLvf,
   setSectionPlacements,
 } from '../../src/modules/lope-toolkit/lvf/lvfDataModel.js';
 import {
   PDF_BOTTOM,
   PDF_PAGE,
   PDF_TOP,
+  PdfTableLayout,
+  fitImageToPixelBox,
 } from '../../src/modules/lope-toolkit/lvf/lvfPdfLayout.js';
 import { INVENTORY_ITEMS } from '../../src/modules/lope-toolkit/inventory.js';
 
@@ -130,7 +134,7 @@ const makeLesson = (format = 'hoofdfase-2-n3', { long = false, placementCount = 
   };
 };
 
-const buildPdf = async (lesson, { renderer = async () => null } = {}) => {
+const buildPdf = async (lesson, { renderer = async () => null, lvf = lesson.lvf } = {}) => {
   const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: false });
   const records = { text: [], images: [] };
   const originalText = pdf.text;
@@ -159,7 +163,7 @@ const buildPdf = async (lesson, { renderer = async () => null } = {}) => {
   };
   await buildLvfPdf({
     lesson,
-    lvf: lesson.lvf,
+    lvf,
     renderPlattegrond: renderer,
     pdf,
     fontLoader,
@@ -167,8 +171,8 @@ const buildPdf = async (lesson, { renderer = async () => null } = {}) => {
   return { pdf, records };
 };
 
-const buildDocx = async (lesson, { renderer = async () => null } = {}) => {
-  const doc = await buildLvfDocx({ lesson, lvf: lesson.lvf, renderPlattegrond: renderer });
+const buildDocx = async (lesson, { renderer = async () => null, lvf = lesson.lvf } = {}) => {
+  const doc = await buildLvfDocx({ lesson, lvf, renderPlattegrond: renderer });
   const buffer = await Packer.toBuffer(doc);
   const zip = unzipSync(buffer);
   return {
@@ -202,6 +206,33 @@ const assertNoFooterOnlyPages = (records, pageCount) => {
       || records.images.some((image) => image.page === page);
     assert.ok(hasContent, `page ${page} contains only a footer`);
   }
+};
+
+const capturePdfText = (pdf) => {
+  const records = [];
+  const originalText = pdf.text;
+  pdf.text = function (...args) {
+    records.push({
+      page: this.internal.getCurrentPageInfo().pageNumber,
+      x: args[1],
+      y: args[2],
+      text: String(args[0]),
+    });
+    return originalText.apply(this, args);
+  };
+  return records;
+};
+
+const docxTables = (xml) => [...xml.matchAll(/<w:tbl>[\s\S]*?<\/w:tbl>/g)].map((match) => match[0]);
+const docxGridWidths = (table) => (
+  [...table.matchAll(/<w:gridCol w:w="(\d+)"/g)].map((match) => Number(match[1]))
+);
+const docxOrganisationSpans = (table) => {
+  const row = [...table.matchAll(/<w:tr>[\s\S]*?<\/w:tr>/g)]
+    .map((match) => match[0])
+    .find((candidate) => candidate.includes('Organisatie:'));
+  assert.ok(row, 'organisation row missing');
+  return [...row.matchAll(/<w:gridSpan w:val="(\d+)"/g)].map((match) => Number(match[1]));
 };
 
 describe('LVF PDF export', () => {
@@ -268,6 +299,94 @@ describe('LVF PDF export', () => {
     assert.ok(row[0].y === row[1].y && row[1].y === row[2].y);
     assert.ok(row[0].x < row[1].x && row[1].x < row[2].x);
   });
+
+  it('does not leave footer-only pages for trailing spacers', () => {
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4', compress: false });
+    const layout = new PdfTableLayout(pdf);
+    const records = capturePdfText(pdf);
+    layout.addTable({
+      columns: [1],
+      rows: [{
+        cells: [{
+          span: 1,
+          paragraphs: [{ type: 'text', text: longText('TRAILING', 1000), after: 100 }],
+        }],
+      }],
+    });
+    layout.addSpacer(3);
+    layout.addFooter('test');
+    assertNoFooterOnlyPages({ text: records, images: [] }, pdf.internal.getNumberOfPages());
+    assert.ok(records.some((record) => record.text.includes('END_TRAILING')));
+  });
+
+  it('preserves prefix whitespace and aligns continuation lines', () => {
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
+    const layout = new PdfTableLayout(pdf);
+    const records = capturePdfText(pdf);
+    const lines = layout.paragraphToLines({
+      type: 'prefixed',
+      items: [{
+        prefix: 'S: ',
+        value: 'one two three four five six seven eight nine ten eleven twelve',
+        size: 9,
+      }],
+    }, 42).filter((line) => line.kind === 'text');
+    assert.ok(lines.length >= 2);
+    lines.slice(0, 2).forEach((line, index) => {
+      layout.drawTextLine(line, PDF_PAGE.margin, 20 + index * 5, 42);
+    });
+    assert.equal(lines[0].runs[0].text, 'S: ');
+    assert.equal(records[0].text, 'S: ');
+    assert.ok(records.length >= 3);
+    assert.ok(Math.abs(records[1].x - records[2].x) < 0.01,
+      `continuation x ${records[2].x} differs from first value x ${records[1].x}`);
+  });
+
+  it('selects bolditalic and sanitizes fallback-font controls', () => {
+    const pdf = new jsPDF({ unit: 'mm', format: 'a4' });
+    const layout = new PdfTableLayout(pdf);
+    const styles = [];
+    const originalSetFont = pdf.setFont;
+    pdf.setFont = function (...args) {
+      styles.push(args);
+      return originalSetFont.apply(this, args);
+    };
+    layout.setFont(true, true);
+    assert.deepEqual(styles[styles.length - 1], ['helvetica', 'bolditalic']);
+    layout.setFont(false, false);
+    assert.equal(layout.sanitizeText('A\u007F\u0085B\u0000C'), 'ABC');
+  });
+
+  it('clamps image dimensions and validates aspect ratios', () => {
+    for (const aspectRatio of [0, -1, NaN, Infinity, 1e-10, 1e10]) {
+      const result = fitImageToPixelBox({
+        preferredWidthPx: 400,
+        aspectRatio,
+        maxWidthPx: 400,
+        maxHeightPx: 900,
+      });
+      for (const key of ['width', 'height']) {
+        assert.ok(Number.isFinite(result[key]) && result[key] >= 1, `${key} invalid for ${aspectRatio}`);
+      }
+      assert.ok(result.width <= 400 && result.height <= 900);
+    }
+    assert.deepEqual(fitImageToPixelBox({
+      preferredWidthPx: 400,
+      aspectRatio: 2,
+      maxWidthPx: 400,
+      maxHeightPx: 900,
+    }), { width: 400, height: 800, aspectRatio: 2 });
+  });
+
+  it('uses the wide organisation image area in phase tables', async () => {
+    const lesson = makeLesson('hoofdfase-2-n3', { placementCount: 1 });
+    const { records } = await buildPdf(lesson, { renderer: async () => TINY_PNG });
+    assert.equal(records.images.length, 3);
+    for (const image of records.images) {
+      assert.ok(image.x < 100, `organisation image starts too far right: ${image.x}`);
+      assert.ok(image.width > 100, `organisation image is too narrow: ${image.width}`);
+    }
+  });
 });
 
 describe('LVF DOCX export and PDF/DOCX parity', () => {
@@ -289,10 +408,97 @@ describe('LVF DOCX export and PDF/DOCX parity', () => {
 
   it('writes real line breaks and preserves Unicode in DOCX', async () => {
     const lesson = makeLesson();
-    lesson.lvf.inleiding.activiteitMethodiek.leertaak = 'Eerste regel\nTweede regel 😀 中文';
+    lesson.lvf.inleiding.activiteitMethodiek.leertaak = 'Eerste regel\r\nTweede regel\rDerde regel 😀 中文';
     const { xml } = await buildDocx(lesson);
-    assert.ok(xml.includes('<w:cr') || xml.includes('<w:br'), 'DOCX has no explicit line break');
+    assert.ok((xml.match(/<w:cr/g) || []).length >= 2, 'DOCX has no explicit line breaks');
+    assert.ok(!xml.includes('\r'), 'DOCX contains an unnormalized carriage return');
     assert.ok(xml.includes('😀') && xml.includes('中文'));
+  });
+
+  it('falls back instead of aborting for malformed renderer PNGs', async () => {
+    const lesson = makeLesson('hoofdfase-2-n3', { placementCount: 1 });
+    for (const value of ['not-a-png', 'data:image/png;base64,not-base64', 'data:image/png;base64,iVBORw0KGgo=']) {
+      const [{ pdf, records }, docx] = await Promise.all([
+        buildPdf(lesson, { renderer: async () => value }),
+        buildDocx(lesson, { renderer: async () => value }),
+      ]);
+      assert.ok(allText(records).includes('[Plattegrond kon niet worden gegenereerd]'));
+      assert.ok(docx.xml.includes('[Plattegrond kon niet worden gegenereerd]'));
+      assert.equal(records.images.length, 0);
+      assertNoFooterOnlyPages(records, pdf.internal.getNumberOfPages());
+    }
+  });
+
+  it('uses normalized LVF placements in PDF and DOCX', async () => {
+    const lesson = makeLesson('hoofdfase-2-n3', { placementCount: 1 });
+    const normalized = normalizeLvf(lesson.lvf);
+    const rawLesson = {
+      ...lesson,
+      lvf: {
+        ...lesson.lvf,
+        inleiding: {
+          ...lesson.lvf.inleiding,
+          organisatie: { ...lesson.lvf.inleiding.organisatie, placements: null },
+        },
+      },
+    };
+    const pdfCalls = [];
+    const docxCalls = [];
+    const pdfRenderer = async ({ placements }) => { pdfCalls.push(placements); return null; };
+    const docxRenderer = async ({ placements }) => { docxCalls.push(placements); return null; };
+    await Promise.all([
+      buildPdf(rawLesson, { lvf: normalized, renderer: pdfRenderer }),
+      buildDocx(rawLesson, { lvf: normalized, renderer: docxRenderer }),
+    ]);
+    for (const calls of [pdfCalls, docxCalls]) {
+      assert.equal(calls.length, 3);
+      assert.ok(calls.every((placements) => Array.isArray(placements) && placements.length === 1));
+    }
+  });
+
+  it('shares metadata aliases and selected leerlijn behavior', async () => {
+    const lesson = makeLesson('hoofdfase-2-n3');
+    const config = getFormatConfig(lesson.lvf.format);
+    const voOption = config.onderwijsOpties.find((option) => option.id === 'VO');
+    lesson.lvf.meta.kennis = '';
+    lesson.lvf.meta.kenmerk = 'SHARED_KENMERK';
+    lesson.lvf.meta.kenmerken = 'WRONG_FEATURES';
+    lesson.lvf.leerlijnEnBeweegdoel.onderwijsType = voOption.label;
+    lesson.lvf.leerlijnEnBeweegdoel.leerlijnPO = 'PO_NOT_SELECTED';
+    lesson.lvf.leerlijnEnBeweegdoel.leerlijnVO = 'VO_SELECTED';
+    const [{ records }, docx] = await Promise.all([buildPdf(lesson), buildDocx(lesson)]);
+    const pdfText = allText(records);
+    for (const text of [pdfText, docx.xml]) {
+      assert.ok(text.includes('SHARED_KENMERK'));
+      assert.ok(!text.includes('WRONG_FEATURES'));
+      assert.ok(text.includes('VO_SELECTED'));
+      assert.ok(!text.includes('PO_NOT_SELECTED'));
+    }
+  });
+
+  it('uses 1/3 organisation spans and the N1 phase grid', async () => {
+    const n1 = makeLesson('propedeuse-n1', { placementCount: 1 });
+    const n3 = makeLesson('hoofdfase-2-n3', { placementCount: 1 });
+    const [n1Doc, n3Doc] = await Promise.all([
+      buildDocx(n1, { renderer: async () => TINY_PNG }),
+      buildDocx(n3, { renderer: async () => TINY_PNG }),
+    ]);
+    const n1Tables = docxTables(n1Doc.xml);
+    const n1Kern = n1Tables.find((table) => table.includes('Kern:'));
+    assert.ok(n1Kern);
+    const expectedPhaseGrid = [2978, 599, 3401, 3654]
+      .map((value) => Math.round(value * 10466 / 10632));
+    assert.deepEqual(docxGridWidths(n1Kern), expectedPhaseGrid);
+    for (const table of n1Tables.filter((candidate) => candidate.includes('Organisatie:'))) {
+      assert.deepEqual(docxOrganisationSpans(table), [1, 3]);
+    }
+
+    for (const table of docxTables(n3Doc.xml)) {
+      if (table.includes('Inleiding:') || table.includes('Afsluiting:')) {
+        assert.deepEqual(docxOrganisationSpans(table), [1, 3]);
+      }
+      if (table.includes('Kern:')) assert.deepEqual(docxOrganisationSpans(table), [2, 3]);
+    }
   });
 
   it('exports legacy criterion, nested kern data and a legacy goal', async () => {

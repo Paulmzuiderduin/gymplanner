@@ -3,6 +3,9 @@ import { describe, it } from 'node:test';
 import {
   createLvf,
   createDidactiek,
+  normalizeLvf,
+  migrateLvfFormat,
+  getOnderwijsTypeOption,
   getLvfCompletion,
   getSectionPlacements,
   setSectionPlacements,
@@ -270,5 +273,75 @@ describe('LVF data model — multi-format', () => {
     const c4 = getLvfCompletion(n4);
     // N4 has verantwoording section
     assert.ok(c4.sections.some((s) => s.id === 'verantwoording'));
+  });
+
+  it('migrates onderwijsType without overwriting it and preserves kern data', () => {
+    const n1 = createLvf('propedeuse-n1');
+    n1.leerlijnEnBeweegdoel.onderwijsType = 'Primair onderwijs';
+    n1.leerlijnEnBeweegdoel.leerlijnPO = 'Balanceren';
+    n1.kern.arrangementen[0].leertaak = 'Bewegingstaak';
+
+    const n3 = migrateLvfFormat(n1, 'hoofdfase-2-n3');
+    assert.equal(n3.leerlijnEnBeweegdoel.onderwijsType, 'Primair / Speciaal onderwijs (PO/SO)');
+    assert.equal(getOnderwijsTypeOption(getFormatConfig(n3.format), n3.leerlijnEnBeweegdoel.onderwijsType)?.id, 'PO');
+    assert.equal(n3.kern.instructiekern.arrangementen[0].leertaak, 'Bewegingstaak');
+
+    const back = migrateLvfFormat(n3, 'propedeuse-n1');
+    assert.equal(back.leerlijnEnBeweegdoel.onderwijsType, 'Primair onderwijs');
+    assert.equal(back.kern.arrangementen[0].leertaak, 'Bewegingstaak');
+    assert.equal(back.kern._archivedBelevingskernen.length, 2);
+  });
+
+  it('infers a safe format for unknown ids and does not erase simple arrangements', () => {
+    const legacy = createLvf('propedeuse-n1');
+    legacy.format = 'onbekend-formaat';
+    legacy.kern.arrangementen[0].leertaak = 'Behouden';
+
+    const normalized = normalizeLvf(legacy);
+    assert.equal(normalized.format, 'propedeuse-n1');
+    assert.equal(normalized.kern.arrangementen[0].leertaak, 'Behouden');
+    const migrated = migrateLvfFormat(legacy, 'propedeuse-n1');
+    assert.equal(migrated.kern.arrangementen[0].leertaak, 'Behouden');
+  });
+
+  it('reconciles legacy simple kern data into the split shape', () => {
+    const source = createLvf('hoofdfase-2-n3');
+    const legacy = {
+      ...source,
+      kern: {
+        organisatie: source.kern.organisatie,
+        arrangementen: source.kern.instructiekern.arrangementen,
+        didactiek: source.kern.instructiekern.didactiek,
+      },
+    };
+    legacy.kern.arrangementen[0].leertaak = 'Legacy instructie';
+    const normalized = normalizeLvf(legacy);
+    assert.equal(normalized.kern.instructiekern.arrangementen[0].leertaak, 'Legacy instructie');
+    assert.equal(normalized.kern.arrangementen, undefined);
+    assert.equal(getKernArrangementen(normalized.kern)[0].leertaak, 'Legacy instructie');
+  });
+
+  it('completion uses the selected leerlijn and rejects object coercion', () => {
+    const lvf = createLvf('hoofdfase-2-n3');
+    lvf.leerlijnEnBeweegdoel.onderwijsType = 'Primair / Speciaal onderwijs (PO/SO)';
+    lvf.leerlijnEnBeweegdoel.leerlijnPO = '';
+    lvf.leerlijnEnBeweegdoel.leerlijnVO = 'Doelspellen';
+    lvf.leerlijnEnBeweegdoel.beweegdoel = { onderGemiddelde: '', gemiddelde: '', bovenGemiddelde: '' };
+    const section = getLvfCompletion(lvf).sections.find((item) => item.id === 'leerlijn');
+    assert.equal(section.complete, false);
+    assert.equal(section.filled, 1); // alleen het gekozen onderwijstype
+
+    assert.doesNotThrow(() => getLvfCompletion({ format: 'hoofdfase-2-n3' }));
+  });
+
+  it('archives an incompatible SVS criterion instead of silently losing it', () => {
+    const lvf = createLvf('hoofdfase-2-n3');
+    lvf.persoonlijkDoel.beroepsbekwaamheidId = 'instructie';
+    lvf.persoonlijkDoel.criterium = 'Oud criterium';
+    lvf.persoonlijkDoel.beschrijving = 'Mijn doel';
+    const migrated = migrateLvfFormat(lvf, 'hoofdfase-3-n4');
+    assert.equal(migrated.persoonlijkDoel.beroepsbekwaamheidId, 'instructie');
+    assert.equal(migrated.persoonlijkDoel.beschrijving, 'Mijn doel');
+    assert.equal(migrated.persoonlijkDoel._archivedPersoonlijkDoel.criterium, 'Oud criterium');
   });
 });

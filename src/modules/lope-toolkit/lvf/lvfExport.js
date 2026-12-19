@@ -5,6 +5,7 @@ import {
   getFormatConfig,
   getSvsCriteria,
   getKernArrangementen,
+  getOnderwijsTypeOption,
   normalizeLvf,
 } from './lvfDataModel.js';
 import { venueLookup, VENUE_TEMPLATES } from '../plattegrond/venueLines.js';
@@ -12,6 +13,8 @@ import { inventoryLookup } from '../inventory.js';
 import {
   PdfTableLayout,
   cleanPdfText,
+  isPngDataUrl,
+  normalizeImageAspectRatio,
   STROM_LETTERS,
 } from './lvfPdfLayout.js';
 import { registerPdfFonts } from './lvfPdfFonts.js';
@@ -38,6 +41,36 @@ const row = (...cells) => ({ cells });
 const sectionTextColor = (config) => {
   if (String(config?.accentColor || '').toUpperCase() === '#FFFF00') return '#000000';
   return config?.accentTextRgb || '#FFFFFF';
+};
+
+const metaValueText = (value) => {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'object' && !Array.isArray(value)) {
+    return Object.entries(value)
+      .map(([key, entry]) => `${key}: ${cleanPdfText(entry)}`)
+      .filter((entry) => !entry.endsWith(': '))
+      .join('\n');
+  }
+  return cleanPdfText(value);
+};
+
+// Keep this alias order in sync with lvfExportDocx.js.
+const getMetaKenmerken = (meta) => {
+  for (const key of ['kennis', 'kenmerk', 'kenmerken']) {
+    const value = metaValueText(meta?.[key]);
+    if (value) return value;
+  }
+  return '';
+};
+
+const getLeerlijnSelection = (lvf, config) => {
+  const leerlijn = lvf.leerlijnEnBeweegdoel || {};
+  const selected = getOnderwijsTypeOption(config, leerlijn.onderwijsType);
+  return {
+    isPO: selected?.id === 'PO',
+    poValue: selected?.id === 'PO' ? leerlijn.leerlijnPO : '',
+    voValue: selected?.id === 'VO' ? leerlijn.leerlijnVO : '',
+  };
 };
 
 const sectionRow = (label, config, span) => row(
@@ -126,16 +159,17 @@ const buildHeaderTable = (lvf, config) => {
     sectionRow('Kenmerken Verschijningsvormen', config, 4),
   ];
 
-  const kenmerken = lvf.meta?.kenmerken || lvf.meta?.kennis;
+  const kenmerken = getMetaKenmerken(lvf.meta);
   if (cleanPdfText(kenmerken)) {
     rows.push(row(cell([text(kenmerken, { size: 9 })], 4)));
   }
 
+  const leerlijnSelection = getLeerlijnSelection(lvf, config);
   rows.push(
     sectionRow('Leerlijn en beweegdoel', config, 4),
     row(
-      cell([labelValue(config.leerlijnPOLabel || 'Leerlijn Primair/Speciaal onderwijs', l.leerlijnPO)], 2),
-      cell([labelValue(config.leerlijnVOLabel || 'Leerlijn/activiteitgebied VO/MBO', l.leerlijnVO)], 2),
+      cell([labelValue(config.leerlijnPOLabel || 'Leerlijn Primair/Speciaal onderwijs', leerlijnSelection.poValue)], 2),
+      cell([labelValue(config.leerlijnVOLabel || 'Leerlijn/activiteitgebied VO/MBO', leerlijnSelection.voValue)], 2),
     ),
   );
 
@@ -215,11 +249,13 @@ const buildOrganisatieRows = async (
       width: 1000,
       activeLineModes: lesson.activeLineModes,
     });
-    if (pngDataUrl) {
+    if (isPngDataUrl(pngDataUrl)) {
       imageParagraph = {
         type: 'image',
         dataUrl: pngDataUrl,
-        aspectRatio: venueDimensions.height / venueDimensions.width,
+        aspectRatio: normalizeImageAspectRatio(
+          Number(venueDimensions?.height) / Number(venueDimensions?.width),
+        ),
         widthMm: 400 / 96 * 25.4,
         maxHeightMm: 900 / 96 * 25.4,
         align: 'center',
@@ -295,8 +331,8 @@ const buildPhaseTable = async (
     phaseKey,
     venue,
     venueDimensions,
-    3,
     1,
+    3,
     totalCols,
     renderPlattegrond,
   ));
@@ -317,14 +353,18 @@ const buildKernTable = async (
   renderPlattegrond,
 ) => {
   const kern = lvf.kern || {};
-  const totalCols = 5;
+  const simple = config.kernType === 'simple';
+  // N1 uses the same four-column phase grid as Inleiding/Afsluiting in the
+  // HAN source document. Split kern remains the five-column layout.
+  const totalCols = simple ? 4 : 5;
+  const columns = simple ? COLS_PHASE : COLS_KERN;
   const rows = [sectionRow('Kern:', config, totalCols)];
   rows.push(...await buildOrganisatieRows(
     lesson,
     'kern',
     venue,
     venueDimensions,
-    2,
+    simple ? 1 : 2,
     3,
     totalCols,
     renderPlattegrond,
@@ -335,24 +375,25 @@ const buildKernTable = async (
   }
 
   const arrangementen = getKernArrangementen(kern);
-  if (config.kernType === 'simple') {
+  const didactiekSpan = simple ? 2 : 3;
+  if (simple) {
     rows.push(subHeaderRow('Activiteit en methodiek; Wat doet de leerling?', totalCols));
     arrangementen.forEach((arrangement) => rows.push(...arrangementRows(arrangement, totalCols)));
-    rows.push(didactiekRow(kern.didactiek || {}, 3, 1));
+    rows.push(didactiekRow(kern.didactiek || {}, didactiekSpan, 1));
   } else {
     rows.push(subHeaderRow('Instructiekern — Activiteit en methodiek', totalCols));
     arrangementen.forEach((arrangement) => rows.push(...arrangementRows(arrangement, totalCols)));
-    rows.push(didactiekRow(kern.instructiekern?.didactiek || {}, 3, 1));
+    rows.push(didactiekRow(kern.instructiekern?.didactiek || {}, didactiekSpan, 1));
 
     (kern.belevingskernen || []).forEach((belevingskern) => {
       rows.push(subHeaderRow(`${belevingskern.label} — Activiteit en methodiek`, totalCols));
       rows.push(row(cell([labelValue('Leertaak:', belevingskern.activiteitMethodiek?.leertaak)], totalCols)));
       rows.push(row(cell([labelValue('Aandachtspunten:', belevingskern.activiteitMethodiek?.aandachtspunten)], totalCols)));
       rows.push(row(cell([labelValue('(Spel)regels:', belevingskern.activiteitMethodiek?.spelregels)], totalCols)));
-      rows.push(didactiekRow(belevingskern.didactiek || {}, 3, 1));
+      rows.push(didactiekRow(belevingskern.didactiek || {}, didactiekSpan, 1));
     });
   }
-  return { columns: COLS_KERN, rows };
+  return { columns, rows };
 };
 
 const buildPersoonlijkFeedbackTable = (lvf, config) => {
@@ -419,6 +460,9 @@ export const buildLvfPdf = async ({
   fontLoader,
 }) => {
   const lvf = normalizeLvf(rawLvf);
+  // Placement helpers read from lesson.lvf; use the normalized copy so legacy
+  // or partial input cannot bypass normalization during export.
+  const normalizedLesson = { ...lesson, lvf };
   const pdf = providedPdf || new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4', compress: false });
   let fontFamily = 'helvetica';
   try {
@@ -441,13 +485,13 @@ export const buildLvfPdf = async ({
     if (verantwoording) tables.push(verantwoording);
   }
   tables.push(await buildPhaseTable(
-    lvf, lesson, 'inleiding', 'Inleiding', venue, venueDimensions, config, renderPlattegrond,
+    lvf, normalizedLesson, 'inleiding', 'Inleiding', venue, venueDimensions, config, renderPlattegrond,
   ));
   tables.push(await buildKernTable(
-    lvf, lesson, venue, venueDimensions, config, renderPlattegrond,
+    lvf, normalizedLesson, venue, venueDimensions, config, renderPlattegrond,
   ));
   tables.push(await buildPhaseTable(
-    lvf, lesson, 'afsluiting', 'Afsluiting', venue, venueDimensions, config, renderPlattegrond,
+    lvf, normalizedLesson, 'afsluiting', 'Afsluiting', venue, venueDimensions, config, renderPlattegrond,
   ));
   tables.push(buildPersoonlijkFeedbackTable(lvf, config));
 
@@ -473,7 +517,8 @@ export const exportOverzichtstekeningAsPng = async ({
 }) => {
   const venue = venueLookup[lesson.venueTemplateId] || VENUE_TEMPLATES[0];
   const venueDimensions = lesson.venueDimensions || venue.defaultDimensions;
-  const placements = getSectionPlacements(lesson, sectionKey);
+  const lvf = normalizeLvf(lesson.lvf);
+  const placements = getSectionPlacements({ ...lesson, lvf }, sectionKey);
   const dataUrl = await renderPlattegrondToPng({
     venue,
     venueDimensions,

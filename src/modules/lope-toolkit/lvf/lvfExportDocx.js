@@ -37,18 +37,59 @@ import {
   getFormatConfig,
   getSvsCriteria,
   getKernArrangementen,
+  getOnderwijsTypeOption,
   normalizeLvf,
   STROM_LETTERS,
 } from './lvfDataModel.js';
 import { venueLookup, VENUE_TEMPLATES } from '../plattegrond/venueLines.js';
 import { inventoryLookup } from '../inventory.js';
+import {
+  fitImageToPixelBox,
+  isPngDataUrl,
+  normalizeImageAspectRatio,
+} from './lvfPdfLayout.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
 
-const cleanText = (v) => (v === null || v === undefined ? '' : String(v).trim());
+const cleanText = (v) => (v === null || v === undefined
+  ? ''
+  : String(v)
+    .replace(/\r\n?/g, '\n')
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g, '')
+    .trim());
 const hex = (h) => (h || '').replace('#', '').toUpperCase();
+
+const metaValueText = (value) => {
+  if (value === null || value === undefined) return '';
+  if (typeof value === 'object' && !Array.isArray(value)) {
+    return Object.entries(value)
+      .map(([key, entry]) => `${key}: ${cleanText(entry)}`)
+      .filter((entry) => !entry.endsWith(': '))
+      .join('\n');
+  }
+  return cleanText(value);
+};
+
+// Keep this alias order in sync with lvfExport.js.
+const getMetaKenmerken = (meta) => {
+  for (const key of ['kennis', 'kenmerk', 'kenmerken']) {
+    const value = metaValueText(meta?.[key]);
+    if (value) return value;
+  }
+  return '';
+};
+
+const getLeerlijnSelection = (lvf, config) => {
+  const leerlijn = lvf.leerlijnEnBeweegdoel || {};
+  const selected = getOnderwijsTypeOption(config, leerlijn.onderwijsType);
+  return {
+    isPO: selected?.id === 'PO',
+    poValue: selected?.id === 'PO' ? leerlijn.leerlijnPO : '',
+    voValue: selected?.id === 'VO' ? leerlijn.leerlijnVO : '',
+  };
+};
 
 /** Create a TextRun with real Word line breaks instead of literal newlines. */
 const textRun = (value, options = {}) => {
@@ -74,6 +115,7 @@ const rgbToHex = (rgb) => {
 };
 
 const dataUrlToBase64 = (dataUrl) => {
+  if (!isPngDataUrl(dataUrl)) return null;
   const match = dataUrl.match(/^data:image\/png;base64,(.+)$/);
   return match ? match[1] : null;
 };
@@ -130,7 +172,7 @@ const sectionHeaderCell = (text, config, columnSpan) => {
     children: [
       new Paragraph({
         children: [
-          new TextRun({ text, bold: true, size: 22, color: hex(config.accentColor) === 'FFFF00' ? '000000' : accentText }),
+          textRun(text, { bold: true, size: 22, color: hex(config.accentColor) === 'FFFF00' ? '000000' : accentText }),
         ],
       }),
     ],
@@ -146,7 +188,7 @@ const subHeaderCell = (text, columnSpan) =>
     margins: CELL_MARGINS,
     children: [
       new Paragraph({
-        children: [new TextRun({ text, bold: true, size: 20, color: '333333' })],
+        children: [textRun(text, { bold: true, size: 20, color: '333333' })],
       }),
     ],
   });
@@ -160,7 +202,7 @@ const labelCell = (text, columnSpan = 1) =>
     margins: CELL_MARGINS,
     children: [
       new Paragraph({
-        children: [new TextRun({ text, bold: true, size: 20, color: '444444' })],
+        children: [textRun(text, { bold: true, size: 20, color: '444444' })],
       }),
     ],
   });
@@ -312,7 +354,7 @@ const buildHeaderTable = (lvf, config) => {
     })
   );
 
-  const kenmerken = lvf.meta?.kennis || lvf.meta?.kenmerken;
+  const kenmerken = getMetaKenmerken(lvf.meta);
   if (cleanText(kenmerken)) {
     rows.push(
       new TableRow({
@@ -328,16 +370,17 @@ const buildHeaderTable = (lvf, config) => {
     })
   );
 
-  // Rij 5: Leerlijn PO/SO (span 2) | Leerlijn VO/MBO (span 2)
+  // Rij 5: alleen de leerlijn van het geselecteerde onderwijstype gevuld.
+  const leerlijnSelection = getLeerlijnSelection(lvf, config);
   rows.push(
     new TableRow({
       children: [
         multiParagraphCell(
-          labelValueParagraph(config.leerlijnPOLabel || 'Leerlijn Primair/Speciaal onderwijs', l.leerlijnPO),
+          labelValueParagraph(config.leerlijnPOLabel || 'Leerlijn Primair/Speciaal onderwijs', leerlijnSelection.poValue),
           2
         ),
         multiParagraphCell(
-          labelValueParagraph(config.leerlijnVOLabel || 'Leerlijn/activiteitgebied VO/MBO', l.leerlijnVO),
+          labelValueParagraph(config.leerlijnVOLabel || 'Leerlijn/activiteitgebied VO/MBO', leerlijnSelection.voValue),
           2
         ),
       ],
@@ -433,22 +476,25 @@ const buildOrganisatieRows = async (lesson, sectionKey, venue, venueDimensions, 
     const base64 = dataUrlToBase64(pngDataUrl);
     if (base64) {
       const imageBytes = base64ToUint8Array(base64);
-      const aspectRatio = venueDimensions.height / venueDimensions.width;
+      const aspectRatio = normalizeImageAspectRatio(
+        Number(venueDimensions?.height) / Number(venueDimensions?.width),
+      );
       const scaledColumns = columns
         ? fitColumns(columns)
         : Array.from({ length: totalCols }, () => CONTENT_WIDTH / totalCols);
       const imageCellDxA = scaledColumns
         .slice(labelSpan, labelSpan + imageSpan)
         .reduce((total, value) => total + value, 0);
-      const availableImageWidth = Math.max(1, imageCellDxA - 240);
+      const availableImageWidth = Number.isFinite(imageCellDxA)
+        ? Math.max(1, imageCellDxA - 240)
+        : 1;
       const maxImageWidthPx = Math.max(1, Math.floor(availableImageWidth / 1440 * 96));
-      let imgWidth = Math.min(400, maxImageWidthPx);
-      let imgHeight = Math.round(imgWidth * aspectRatio);
-      const maxImageHeightPx = 900;
-      if (imgHeight > maxImageHeightPx) {
-        imgHeight = maxImageHeightPx;
-        imgWidth = Math.max(1, Math.round(imgHeight / aspectRatio));
-      }
+      const { width: imgWidth, height: imgHeight } = fitImageToPixelBox({
+        preferredWidthPx: 400,
+        aspectRatio,
+        maxWidthPx: maxImageWidthPx,
+        maxHeightPx: 900,
+      });
 
       imageCell = new TableCell({
         columnSpan: imageSpan,
@@ -510,8 +556,7 @@ const buildOrganisatieRows = async (lesson, sectionKey, venue, venueDimensions, 
             }),
             new Paragraph({
               children: [
-                new TextRun({
-                  text: `Schaal: ${venueDimensions.width} × ${venueDimensions.height} meter`,
+                textRun(`Schaal: ${venueDimensions.width} × ${venueDimensions.height} meter`, {
                   size: 14,
                   color: '999999',
                   italics: true,
@@ -638,8 +683,8 @@ const buildPhaseTable = async (lvf, lesson, phaseKey, phaseLabel, venue, venueDi
     })
   );
 
-  // Organisatie: label (span 3) | afbeelding (span 1)
-  rows.push(...await buildOrganisatieRows(lesson, phaseKey, venue, venueDimensions, 3, 1, totalCols, renderPlattegrond, COLS_PHASE));
+  // Organisatie: label (span 1) | afbeelding (span 3)
+  rows.push(...await buildOrganisatieRows(lesson, phaseKey, venue, venueDimensions, 1, 3, totalCols, renderPlattegrond, COLS_PHASE));
 
   // Notities
   if (phase.organisatie?.notities) {
@@ -669,7 +714,11 @@ const buildPhaseTable = async (lvf, lesson, phaseKey, phaseLabel, venue, venueDi
  */
 const buildKernTable = async (lvf, lesson, venue, venueDimensions, config, renderPlattegrond) => {
   const kern = lvf.kern;
-  const totalCols = 5;
+  const simple = config.kernType === 'simple';
+  // N1 uses the four-column phase grid; split kern uses five columns.
+  const totalCols = simple ? 4 : 5;
+  const columns = simple ? COLS_PHASE : COLS_KERN;
+  const didactiekSpan = simple ? 2 : 3;
   const rows = [];
 
   // Sectiekop
@@ -679,8 +728,8 @@ const buildKernTable = async (lvf, lesson, venue, venueDimensions, config, rende
     })
   );
 
-  // Organisatie: label (span 2) | afbeelding (span 3)
-  rows.push(...await buildOrganisatieRows(lesson, 'kern', venue, venueDimensions, 2, 3, totalCols, renderPlattegrond, COLS_KERN));
+  // Organisatie: label (span 1 voor N1, span 2 voor split) | afbeelding (span 3)
+  rows.push(...await buildOrganisatieRows(lesson, 'kern', venue, venueDimensions, simple ? 1 : 2, 3, totalCols, renderPlattegrond, columns));
 
   if (cleanText(kern.organisatie?.notities)) {
     rows.push(
@@ -734,7 +783,7 @@ const buildKernTable = async (lvf, lesson, venue, venueDimensions, config, rende
       );
     }
     // Didactiek: [span 3, span 1, span 1]
-    rows.push(buildDidactiekRow(kern.didactiek || {}, 3, 1));
+    rows.push(buildDidactiekRow(kern.didactiek || {}, didactiekSpan, 1));
   } else {
     // N2/N3/N4: split kern (instructiekern + belevingskernen)
     rows.push(
@@ -777,7 +826,7 @@ const buildKernTable = async (lvf, lesson, venue, venueDimensions, config, rende
       );
     }
     // Didactiek instructiekern: [span 3, span 1, span 1]
-    rows.push(buildDidactiekRow(kern.instructiekern?.didactiek || {}, 3, 1));
+    rows.push(buildDidactiekRow(kern.instructiekern?.didactiek || {}, didactiekSpan, 1));
 
     // Belevingskernen
     for (const bev of (kern.belevingskernen || [])) {
@@ -801,13 +850,13 @@ const buildKernTable = async (lvf, lesson, venue, venueDimensions, config, rende
           children: [multiParagraphCell(labelValueParagraph('(Spel)regels:', bev.activiteitMethodiek?.spelregels), totalCols)],
         })
       );
-      rows.push(buildDidactiekRow(bev.didactiek || {}, 3, 1));
+      rows.push(buildDidactiekRow(bev.didactiek || {}, didactiekSpan, 1));
     }
   }
 
   return new Table({
     width: { size: CONTENT_WIDTH, type: WidthType.DXA },
-    columnWidths: fitColumns(COLS_KERN),
+    columnWidths: fitColumns(columns),
     rows,
   });
 };
@@ -935,6 +984,7 @@ const spacer = () =>
 
 export const buildLvfDocx = async ({ lesson, lvf: rawLvf, renderPlattegrond = renderPlattegrondToPng }) => {
   const lvf = normalizeLvf(rawLvf);
+  const normalizedLesson = { ...lesson, lvf };
   const config = getFormatConfig(lvf.format);
   const venue = venueLookup[lesson.venueTemplateId] || VENUE_TEMPLATES[0];
   const venueDimensions = lesson.venueDimensions || venue.defaultDimensions;
@@ -968,15 +1018,15 @@ export const buildLvfDocx = async ({ lesson, lvf: rawLvf, renderPlattegrond = re
   }
 
   // Inleiding
-  children.push(await buildPhaseTable(lvf, lesson, 'inleiding', 'Inleiding', venue, venueDimensions, config, renderPlattegrond));
+  children.push(await buildPhaseTable(lvf, normalizedLesson, 'inleiding', 'Inleiding', venue, venueDimensions, config, renderPlattegrond));
   children.push(spacer());
 
   // Kern
-  children.push(await buildKernTable(lvf, lesson, venue, venueDimensions, config, renderPlattegrond));
+  children.push(await buildKernTable(lvf, normalizedLesson, venue, venueDimensions, config, renderPlattegrond));
   children.push(spacer());
 
   // Afsluiting
-  children.push(await buildPhaseTable(lvf, lesson, 'afsluiting', 'Afsluiting', venue, venueDimensions, config, renderPlattegrond));
+  children.push(await buildPhaseTable(lvf, normalizedLesson, 'afsluiting', 'Afsluiting', venue, venueDimensions, config, renderPlattegrond));
   children.push(spacer());
 
   // Persoonlijk doel + Feedback (1 tabel)

@@ -307,6 +307,40 @@ const asRecord = (value) => (
 const asArray = (value) => (Array.isArray(value) ? value : []);
 const textValue = (value) => (value === null || value === undefined ? '' : String(value));
 
+const DEFAULT_LVF_FORMAT = 'hoofdfase-2-n3';
+
+/** Resolve only real format IDs; never let an unknown ID silently change the data shape. */
+export const resolveLvfFormatId = (value, fallback = DEFAULT_LVF_FORMAT) => {
+  const id = textValue(value);
+  if (lvfFormatLookup[id]) return id;
+  if (!fallback) return null;
+  return lvfFormatLookup[fallback] ? fallback : DEFAULT_LVF_FORMAT;
+};
+
+const inferLvfFormatId = (input) => {
+  const known = resolveLvfFormatId(input.format, '');
+  if (known) return known;
+  const kern = asRecord(input.kern);
+  const leerlijn = asRecord(input.leerlijnEnBeweegdoel);
+  if (input.verantwoording && typeof input.verantwoording === 'object') return 'hoofdfase-3-n4';
+  if (Array.isArray(kern.arrangementen) && !Array.isArray(kern.instructiekern?.arrangementen)) {
+    return 'propedeuse-n1';
+  }
+  if (typeof leerlijn.beweegdoel === 'string') return 'propedeuse-n1';
+  return DEFAULT_LVF_FORMAT;
+};
+
+/** Return the selected PO/VO option without relying on a label substring. */
+export const getOnderwijsTypeOption = (config, value) => {
+  const current = textValue(value);
+  const options = config?.onderwijsOpties || [];
+  const exact = options.find((option) => option.id === current || option.label === current);
+  if (exact) return exact;
+  if (!current) return null;
+  const wantsPO = /PO|primair/i.test(current);
+  return options.find((option) => option.id === (wantsPO ? 'PO' : 'VO')) || null;
+};
+
 const normalizeStrom = (raw) => {
   const input = asRecord(raw);
   const base = createStromDifferentiation();
@@ -371,11 +405,8 @@ const normalizeBelevingskern = (raw) => {
 const normalizeOnderwijsType = (value, config) => {
   const current = textValue(value);
   const options = config.onderwijsOpties || [];
-  if (!current) return options[0]?.label || '';
-  const exact = options.find((option) => option.id === current || option.label === current);
-  if (exact) return exact.label;
-  const wantsPO = /PO|primair/i.test(current);
-  const match = options.find((option) => option.id === (wantsPO ? 'PO' : 'VO'));
+  if (!current) return '';
+  const match = getOnderwijsTypeOption(config, current);
   return match?.label || options[0]?.label || current;
 };
 
@@ -386,7 +417,7 @@ const normalizeOnderwijsType = (value, config) => {
 export const normalizeLvf = (raw) => {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return createLvf();
   const input = asRecord(raw);
-  const formatId = input.format || 'hoofdfase-2-n3';
+  const formatId = inferLvfFormatId(input);
   const config = getFormatConfig(formatId);
   const base = createLvf(formatId);
   const rawLeerlijn = asRecord(input.leerlijnEnBeweegdoel);
@@ -412,6 +443,8 @@ export const normalizeLvf = (raw) => {
   const merged = {
     ...base,
     ...input,
+    format: config.id,
+    formatLabel: `${config.label} (jaar ${config.year})`,
     meta: { ...base.meta, ...asRecord(input.meta) },
     leerlijnEnBeweegdoel: {
       ...base.leerlijnEnBeweegdoel,
@@ -470,24 +503,78 @@ export const normalizeLvf = (raw) => {
     },
   };
 
+  const rawInstructie = asRecord(rawKern.instructiekern);
+  const archivedInstructie = asRecord(rawKern._archivedInstructiekern);
+  const rawSimpleArrangements = Array.isArray(rawKern.arrangementen) ? rawKern.arrangementen : null;
+  const rawSplitArrangements = Array.isArray(rawInstructie.arrangementen) ? rawInstructie.arrangementen : null;
+  const archivedArrangements = Array.isArray(archivedInstructie.arrangementen)
+    ? archivedInstructie.arrangementen
+    : null;
+  const currentBelevingskernen = Array.isArray(rawKern.belevingskernen)
+    ? rawKern.belevingskernen
+    : null;
+  const archivedBelevingskernen = Array.isArray(rawKern._archivedBelevingskernen)
+    ? rawKern._archivedBelevingskernen
+    : null;
+
   if (config.kernType === 'split') {
-    const rawInstructie = asRecord(rawKern.instructiekern);
+    // Accept both the current split shape and legacy/simple kern data. The
+    // canonical split fields are the only fields used by the UI and exports.
+    const useSimpleAsInstruction = !rawSplitArrangements && Boolean(rawSimpleArrangements);
+    const instructionSource = useSimpleAsInstruction
+      ? {
+          ...rawInstructie,
+          arrangementen: rawSimpleArrangements,
+          didactiek: rawKern.didactiek || rawInstructie.didactiek,
+        }
+      : rawInstructie;
+    const arrangements = rawSplitArrangements
+      || rawSimpleArrangements
+      || archivedArrangements
+      || base.kern.instructiekern.arrangementen
+      || [];
+    const didactiek = useSimpleAsInstruction
+      ? (rawKern.didactiek || rawInstructie.didactiek)
+      : (rawInstructie.didactiek || rawKern.didactiek || archivedInstructie.didactiek);
     merged.kern.instructiekern = {
       ...base.kern.instructiekern,
-      ...rawInstructie,
-      arrangementen: Array.isArray(rawInstructie.arrangementen)
-        ? rawInstructie.arrangementen.map(normalizeArrangement)
-        : (base.kern.instructiekern.arrangementen || []).map(normalizeArrangement),
-      didactiek: normalizeDidactiek(rawInstructie.didactiek),
+      ...instructionSource,
+      arrangementen: arrangements.map(normalizeArrangement),
+      didactiek: normalizeDidactiek(didactiek),
     };
-    merged.kern.belevingskernen = Array.isArray(rawKern.belevingskernen)
-      ? rawKern.belevingskernen.map(normalizeBelevingskern)
-      : (base.kern.belevingskernen || []).map(normalizeBelevingskern);
+    merged.kern.belevingskernen = (currentBelevingskernen
+      || archivedBelevingskernen
+      || base.kern.belevingskernen
+      || []).map(normalizeBelevingskern);
+    delete merged.kern.arrangementen;
+    delete merged.kern.didactiek;
   } else {
-    merged.kern.arrangementen = Array.isArray(rawKern.arrangementen)
-      ? rawKern.arrangementen.map(normalizeArrangement)
-      : (base.kern.arrangementen || []).map(normalizeArrangement);
-    merged.kern.didactiek = normalizeDidactiek(rawKern.didactiek);
+    // Keep simple data canonical, while archiving split-only data instead of
+    // throwing it away during a format conversion or a legacy load.
+    const arrangements = rawSimpleArrangements
+      || rawSplitArrangements
+      || archivedArrangements
+      || base.kern.arrangementen
+      || [];
+    const didactiek = rawKern.didactiek
+      || rawInstructie.didactiek
+      || archivedInstructie.didactiek;
+    merged.kern.arrangementen = arrangements.map(normalizeArrangement);
+    merged.kern.didactiek = normalizeDidactiek(didactiek);
+    if (rawKern.instructiekern) {
+      merged.kern._archivedInstructiekern = {
+        ...rawInstructie,
+        arrangementen: (rawSplitArrangements || []).map(normalizeArrangement),
+        didactiek: normalizeDidactiek(rawInstructie.didactiek),
+      };
+    }
+    if (currentBelevingskernen || archivedBelevingskernen) {
+      merged.kern._archivedBelevingskernen = (currentBelevingskernen
+        || archivedBelevingskernen
+        || []).map(normalizeBelevingskern);
+    }
+    delete merged.kern.instructiekern;
+    delete merged.kern.belevingskernen;
   }
 
   if (config.hasVerantwoording) {
@@ -510,8 +597,13 @@ export const normalizeLvf = (raw) => {
 // ---------------------------------------------------------------------------
 
 const getArrangementenArray = (kern) => {
-  if (kern.arrangementen) return kern.arrangementen; // Simple (N1)
-  if (kern.instructiekern?.arrangementen) return kern.instructiekern.arrangementen; // Split
+  if (!kern || typeof kern !== 'object') return null;
+  // Prefer the canonical split instruction when legacy data contains both
+  // shapes; otherwise a stale top-level array could hide the instruction.
+  if (Array.isArray(kern.instructiekern?.arrangementen)) {
+    return kern.instructiekern.arrangementen;
+  }
+  if (Array.isArray(kern.arrangementen)) return kern.arrangementen;
   return null;
 };
 
@@ -528,10 +620,10 @@ export const removeArrangement = (kern, arrangementId) => {
   const filtered = arr.filter((a) => a.id !== arrangementId);
   filtered.forEach((a, i) => { a.label = `Arrangement ${i + 1}`; });
 
-  if (kern.arrangementen) {
-    kern.arrangementen = filtered;
-  } else if (kern.instructiekern) {
+  if (Array.isArray(kern.instructiekern?.arrangementen)) {
     kern.instructiekern.arrangementen = filtered;
+  } else if (Array.isArray(kern.arrangementen)) {
+    kern.arrangementen = filtered;
   }
 };
 
@@ -546,109 +638,114 @@ export const getKernArrangementen = (kern) => {
 export const getLvfCompletion = (lvf) => {
   if (!lvf) return { total: 0, completed: 0, percentage: 0, sections: [] };
 
-  const config = getFormatConfig(lvf.format);
+  // Completion must also be safe for partial/legacy data. Normalization supplies
+  // deep defaults without changing the saved object.
+  const data = normalizeLvf(lvf);
+  const config = getFormatConfig(data.format);
   const sections = [];
 
-  // Meta section (all formats) — inclusief lessonDate
   sections.push({
     id: 'meta',
     label: 'Algemene gegevens',
     fields: [
-      lvf.meta.studentName,
-      lvf.meta.classLabel,
-      lvf.meta.lessonDate,
-      lvf.meta.verschijningsvorm,
-      lvf.meta.didactischeRol,
+      data.meta.studentName,
+      data.meta.classLabel,
+      data.meta.lessonDate,
+      data.meta.verschijningsvorm,
+      data.meta.didactischeRol,
     ],
   });
 
-  // Leerlijn section — alle niveau's bij gedifferentieerd beweegdoel
-  const leerlijnFields = [
-    lvf.leerlijnEnBeweegdoel.leerlijnVO || lvf.leerlijnEnBeweegdoel.leerlijnPO,
-  ];
+  const leerlijn = data.leerlijnEnBeweegdoel;
+  const selectedOnderwijs = getOnderwijsTypeOption(config, leerlijn.onderwijsType);
+  const activeLeerlijn = selectedOnderwijs?.id === 'PO'
+    ? leerlijn.leerlijnPO
+    : selectedOnderwijs?.id === 'VO'
+      ? leerlijn.leerlijnVO
+      : '';
+  const leerlijnFields = [leerlijn.onderwijsType, activeLeerlijn];
   if (config.beweegdoelDifferentiated) {
-    const bd = lvf.leerlijnEnBeweegdoel.beweegdoel;
-    if (bd && typeof bd === 'object') {
+    const bd = leerlijn.beweegdoel;
+    if (bd && typeof bd === 'object' && !Array.isArray(bd)) {
       leerlijnFields.push(bd.onderGemiddelde, bd.gemiddelde, bd.bovenGemiddelde);
     } else {
-      leerlijnFields.push(bd);
+      // A malformed legacy object must not count as a completed goal.
+      leerlijnFields.push(typeof bd === 'string' ? bd : '');
     }
   } else {
-    leerlijnFields.push(lvf.leerlijnEnBeweegdoel.beweegdoel);
+    leerlijnFields.push(typeof leerlijn.beweegdoel === 'string' ? leerlijn.beweegdoel : '');
   }
   if (config.hasDoeldomein) {
-    leerlijnFields.push(lvf.leerlijnEnBeweegdoel.doelstellingDoeldomein);
+    leerlijnFields.push(leerlijn.doelstellingDoeldomein);
   }
   sections.push({ id: 'leerlijn', label: 'Leerlijn en beweegdoel', fields: leerlijnFields });
 
-  // Verantwoording section (N4 only) — alle 4 velden
-  if (config.hasVerantwoording && lvf.verantwoording) {
+  if (config.hasVerantwoording) {
     sections.push({
       id: 'verantwoording',
       label: 'Verantwoording keuzes',
       fields: [
-        lvf.verantwoording.doelen,
-        lvf.verantwoording.verschijningsvorm,
-        lvf.verantwoording.handelen,
-        lvf.verantwoording.opbouw,
+        data.verantwoording.doelen,
+        data.verantwoording.verschijningsvorm,
+        data.verantwoording.handelen,
+        data.verantwoording.opbouw,
       ],
     });
   }
 
-  // Inleiding
   sections.push({
     id: 'inleiding',
     label: 'Inleiding',
     fields: [
-      lvf.inleiding.activiteitMethodiek.leertaak,
-      lvf.inleiding.didactiek.beweegaanwijzingen?.[0],
+      data.inleiding.activiteitMethodiek.leertaak,
+      data.inleiding.didactiek.beweegaanwijzingen?.[0],
     ],
   });
 
-  // Kern — ALLE arrangementen en belevingskernen tellen mee
-  const kernArrangementen = getKernArrangementen(lvf.kern);
+  const kernArrangementen = getKernArrangementen(data.kern);
   const kernFields = kernArrangementen.map((arr) => arr?.leertaak);
-  if (config.kernType === 'split' && Array.isArray(lvf.kern.belevingskernen)) {
-    lvf.kern.belevingskernen.forEach((bev) => {
+  if (config.kernType === 'split' && Array.isArray(data.kern.belevingskernen)) {
+    data.kern.belevingskernen.forEach((bev) => {
       kernFields.push(bev?.activiteitMethodiek?.leertaak);
     });
   }
   if (kernFields.length === 0) kernFields.push('');
   sections.push({ id: 'kern', label: 'Kern', fields: kernFields });
 
-  // Afsluiting
   sections.push({
     id: 'afsluiting',
     label: 'Afsluiting',
-    fields: [lvf.afsluiting.activiteitMethodiek.leertaak],
+    fields: [data.afsluiting.activiteitMethodiek.leertaak],
   });
 
-  // Persoonlijk doel — inclusief criterium
   sections.push({
     id: 'persoonlijk',
     label: 'Persoonlijk doel',
     fields: [
-      lvf.persoonlijkDoel.beroepsbekwaamheidId,
-      lvf.persoonlijkDoel.criterium,
-      lvf.persoonlijkDoel.beschrijving,
+      data.persoonlijkDoel.beroepsbekwaamheidId,
+      data.persoonlijkDoel.criterium,
+      data.persoonlijkDoel.beschrijving,
     ],
   });
 
-  // Feedback & weekreflectie
   sections.push({
     id: 'feedback',
     label: 'Feedback en reflectie',
     fields: [
-      lvf.feedback?.feedbackText,
-      lvf.weekreflectie?.reflectiemodel,
-      lvf.weekreflectie?.reflectieText,
+      data.feedback.feedbackText,
+      data.weekreflectie.reflectiemodel,
+      data.weekreflectie.reflectieText,
     ],
   });
 
   let total = 0;
   let completed = 0;
+  const isFilled = (value) => (
+    (typeof value === 'string' && value.trim().length > 0)
+    || (typeof value === 'number' && Number.isFinite(value))
+  );
   const sectionStatus = sections.map((section) => {
-    const filled = section.fields.filter((f) => f && String(f).trim().length > 0).length;
+    const filled = section.fields.filter(isFilled).length;
     total += section.fields.length;
     completed += filled;
     return {
@@ -677,101 +774,172 @@ export const getLvfCompletion = (lvf) => {
  * Handles structural differences between formats (kern type, beweegdoel, etc.)
  */
 export const migrateLvfFormat = (lvf, newFormatId) => {
-  const newConfig = getFormatConfig(newFormatId);
-  const oldConfig = getFormatConfig(lvf.format);
+  // Normalize first so an unknown/legacy format cannot make the migration use
+  // the wrong kern shape. Invalid target IDs simply leave the source intact.
+  const source = normalizeLvf(lvf);
+  const targetId = resolveLvfFormatId(newFormatId, source.format);
+  if (source.format === targetId) return source;
 
-  if (lvf.format === newFormatId) return lvf;
-
+  const oldConfig = getFormatConfig(source.format);
+  const newConfig = getFormatConfig(targetId);
+  const sourceLeerlijn = source.leerlijnEnBeweegdoel;
   const migrated = {
-    ...lvf,
-    format: newFormatId,
+    ...source,
+    format: newConfig.id,
     formatLabel: `${newConfig.label} (jaar ${newConfig.year})`,
+    leerlijnEnBeweegdoel: { ...sourceLeerlijn },
+    kern: { ...source.kern, organisatie: source.kern.organisatie },
+    persoonlijkDoel: { ...source.persoonlijkDoel },
     updatedAt: new Date().toISOString(),
   };
 
-  // --- OnderwijsType migration (labels verschillen per format) ---
-  if (lvf.leerlijnEnBeweegdoel?.onderwijsType && newConfig.onderwijsOpties) {
-    const currentType = lvf.leerlijnEnBeweegdoel.onderwijsType;
-    const isPO = currentType.includes('PO') || currentType.includes('Primair');
-    const newOptions = newConfig.onderwijsOpties;
-    const newLabel = isPO
-      ? (newOptions.find((o) => o.id === 'PO')?.label || newOptions[0]?.label)
-      : (newOptions.find((o) => o.id === 'VO')?.label || newOptions[1]?.label);
-    if (newLabel && newLabel !== currentType) {
-      migrated.leerlijnEnBeweegdoel = {
-        ...migrated.leerlijnEnBeweegdoel,
-        onderwijsType: newLabel,
+  // Beweegdoel first; the onderwijsType is assigned afterwards so no later
+  // spread can accidentally restore the old format's label.
+  if (oldConfig.beweegdoelDifferentiated && !newConfig.beweegdoelDifferentiated) {
+    const diff = sourceLeerlijn.beweegdoel;
+    const isObject = diff && typeof diff === 'object' && !Array.isArray(diff);
+    migrated.leerlijnEnBeweegdoel.beweegdoel = isObject
+      ? textValue(diff.gemiddelde)
+      : textValue(diff);
+  } else if (!oldConfig.beweegdoelDifferentiated && newConfig.beweegdoelDifferentiated) {
+    const single = typeof sourceLeerlijn.beweegdoel === 'string'
+      ? sourceLeerlijn.beweegdoel
+      : '';
+    migrated.leerlijnEnBeweegdoel.beweegdoel = {
+      onderGemiddelde: single,
+      gemiddelde: single,
+      bovenGemiddelde: '',
+    };
+  } else if (newConfig.beweegdoelDifferentiated) {
+    migrated.leerlijnEnBeweegdoel.beweegdoel = {
+      ...(sourceLeerlijn.beweegdoel || {}),
+    };
+  } else {
+    migrated.leerlijnEnBeweegdoel.beweegdoel = typeof sourceLeerlijn.beweegdoel === 'string'
+      ? sourceLeerlijn.beweegdoel
+      : '';
+  }
+
+  const oldOnderwijs = getOnderwijsTypeOption(oldConfig, sourceLeerlijn.onderwijsType);
+  const oldType = textValue(sourceLeerlijn.onderwijsType);
+  const isPO = oldOnderwijs?.id === 'PO'
+    || (!oldOnderwijs && /PO|primair/i.test(oldType));
+  const hasOnderwijsChoice = Boolean(oldType || oldOnderwijs);
+  const targetOnderwijs = hasOnderwijsChoice
+    ? ((newConfig.onderwijsOpties || []).find(
+        (option) => option.id === (isPO ? 'PO' : 'VO'),
+      ) || newConfig.onderwijsOpties?.[0])
+    : null;
+  migrated.leerlijnEnBeweegdoel.onderwijsType = targetOnderwijs?.label || '';
+
+  // Kern migration with explicit archives for data that does not fit the new
+  // shape. Normalization at the end applies the same canonical shape again.
+  if (newConfig.kernType === 'simple') {
+    if (oldConfig.kernType === 'split') {
+      const instruction = source.kern.instructiekern || {};
+      const instructionArrangements = instruction.arrangementen || source.kern.arrangementen || [];
+      const archivedBelevingskernen = source.kern.belevingskernen
+        || source.kern._archivedBelevingskernen
+        || [];
+      migrated.kern = {
+        ...source.kern,
+        arrangementen: instructionArrangements.map(normalizeArrangement),
+        didactiek: normalizeDidactiek(instruction.didactiek || source.kern.didactiek),
+        _archivedInstructiekern: {
+          ...instruction,
+          arrangementen: instructionArrangements.map(normalizeArrangement),
+          didactiek: normalizeDidactiek(instruction.didactiek || source.kern.didactiek),
+        },
+        _archivedBelevingskernen: archivedBelevingskernen.map(normalizeBelevingskern),
+      };
+      delete migrated.kern.instructiekern;
+      delete migrated.kern.belevingskernen;
+    } else {
+      migrated.kern = {
+        ...source.kern,
+        arrangementen: (source.kern.arrangementen || []).map(normalizeArrangement),
+        didactiek: normalizeDidactiek(source.kern.didactiek),
       };
     }
-  }
-
-  // --- Beweegdoel migration ---
-  if (oldConfig.beweegdoelDifferentiated && !newConfig.beweegdoelDifferentiated) {
-    // Differentiated -> single: use the "gemiddelde" goal as the single goal
-    const diff = lvf.leerlijnEnBeweegdoel.beweegdoel;
-    const isObj = diff !== null && typeof diff === 'object' && !Array.isArray(diff);
-    migrated.leerlijnEnBeweegdoel = {
-      ...lvf.leerlijnEnBeweegdoel,
-      beweegdoel: isObj ? (diff.gemiddelde || '') : (diff || ''),
-    };
-  } else if (!oldConfig.beweegdoelDifferentiated && newConfig.beweegdoelDifferentiated) {
-    // Single -> differentiated: copy single goal to all three levels
-    const single = lvf.leerlijnEnBeweegdoel.beweegdoel;
-    const singleStr = typeof single === 'string' ? single : '';
-    migrated.leerlijnEnBeweegdoel = {
-      ...lvf.leerlijnEnBeweegdoel,
-      beweegdoel: {
-        onderGemiddelde: singleStr,
-        gemiddelde: singleStr,
-        bovenGemiddelde: '',
-      },
-    };
-  }
-
-  // --- Kern migration ---
-  if (oldConfig.kernType === 'split' && newConfig.kernType === 'simple') {
-    // Split -> simple: merge instructiekern arrangementen into direct arrangementen
-    // Bewaar belevingskernen als backup-veld zodat data niet verloren gaat
-    const instrArr = lvf.kern.instructiekern?.arrangementen || [];
+  } else if (oldConfig.kernType === 'simple') {
+    const archivedBelevingskernen = source.kern._archivedBelevingskernen;
     migrated.kern = {
-      organisatie: lvf.kern.organisatie,
-      arrangementen: instrArr,
-      didactiek: lvf.kern.instructiekern?.didactiek || createDidactiek(),
-      _archivedBelevingskernen: lvf.kern.belevingskernen || [],
-    };
-  } else if (oldConfig.kernType === 'simple' && newConfig.kernType === 'split') {
-    // Simple -> split: wrap arrangementen in instructiekern
-    // Herstel gearchiveerde belevingskernen indien aanwezig
-    const archived = lvf.kern._archivedBelevingskernen;
-    migrated.kern = {
-      organisatie: lvf.kern.organisatie,
+      ...source.kern,
       instructiekern: {
-        arrangementen: lvf.kern.arrangementen || [createArrangement('Arrangement 1')],
-        didactiek: lvf.kern.didactiek || createDidactiek(),
+        ...(source.kern._archivedInstructiekern || {}),
+        arrangementen: (source.kern.arrangementen || []).map(normalizeArrangement),
+        didactiek: normalizeDidactiek(
+          source.kern.didactiek || source.kern._archivedInstructiekern?.didactiek,
+        ),
       },
-      belevingskernen:
-        Array.isArray(archived) && archived.length > 0
-          ? archived
-          : [createBelevingsKern('Belevingskern 1'), createBelevingsKern('Belevingskern 2')],
+      belevingskernen: (Array.isArray(archivedBelevingskernen) && archivedBelevingskernen.length > 0
+        ? archivedBelevingskernen
+        : [createBelevingsKern('Belevingskern 1'), createBelevingsKern('Belevingskern 2')])
+        .map(normalizeBelevingskern),
     };
-    delete migrated.kern._archivedBelevingskernen;
-  }
-
-  // --- Verantwoording migration ---
-  if (newConfig.hasVerantwoording && !lvf.verantwoording) {
-    migrated.verantwoording = createVerantwoording();
-  }
-
-  // --- Persoonlijk doel: reset SVS selection if switching SVS sets ---
-  if (oldConfig.svsCriteria !== newConfig.svsCriteria) {
-    migrated.persoonlijkDoel = {
-      beroepsbekwaamheidId: newConfig.persoonlijkDoelPrefilled || '',
-      criterium: '',
-      beschrijving: lvf.persoonlijkDoel.beschrijving || '',
+    delete migrated.kern.arrangementen;
+    delete migrated.kern.didactiek;
+  } else {
+    migrated.kern = {
+      ...source.kern,
+      instructiekern: {
+        ...(source.kern.instructiekern || {}),
+        arrangementen: (source.kern.instructiekern?.arrangementen || []).map(normalizeArrangement),
+        didactiek: normalizeDidactiek(source.kern.instructiekern?.didactiek),
+      },
+      belevingskernen: (source.kern.belevingskernen || []).map(normalizeBelevingskern),
     };
+    delete migrated.kern.arrangementen;
+    delete migrated.kern.didactiek;
   }
 
-  return migrated;
+  if (newConfig.hasVerantwoording) {
+    migrated.verantwoording = {
+      ...createVerantwoording(),
+      ...(source.verantwoording || {}),
+    };
+  } else if (source.verantwoording) {
+    migrated._archivedVerantwoording = source.verantwoording;
+    delete migrated.verantwoording;
+  }
+
+  // Keep a compatible SVS selection. If the old criterion does not exist in
+  // the new set, archive the complete old choice and ask the user to choose a
+  // new criterion instead of silently erasing it.
+  const oldPersonal = source.persoonlijkDoel || {};
+  const oldCompetency = oldConfig.svsCriteria.find(
+    (item) => item.id === oldPersonal.beroepsbekwaamheidId,
+  );
+  const newCompetency = newConfig.svsCriteria.find(
+    (item) => item.id === oldPersonal.beroepsbekwaamheidId,
+  ) || newConfig.svsCriteria.find((item) => item.naam === oldCompetency?.naam);
+  const nextPersonal = {
+    ...oldPersonal,
+    beschrijving: textValue(oldPersonal.beschrijving),
+  };
+  let archivedPersonal = null;
+  if (oldPersonal.beroepsbekwaamheidId) {
+    if (newCompetency) {
+      nextPersonal.beroepsbekwaamheidId = newCompetency.id;
+      if (oldPersonal.criterium && newCompetency.criteria.includes(oldPersonal.criterium)) {
+        nextPersonal.criterium = oldPersonal.criterium;
+      } else {
+        nextPersonal.criterium = '';
+        if (oldPersonal.criterium) archivedPersonal = { ...oldPersonal };
+      }
+    } else {
+      archivedPersonal = { ...oldPersonal };
+      nextPersonal.beroepsbekwaamheidId = newConfig.persoonlijkDoelPrefilled || '';
+      nextPersonal.criterium = '';
+    }
+  } else {
+    nextPersonal.beroepsbekwaamheidId = textValue(oldPersonal.beroepsbekwaamheidId);
+    nextPersonal.criterium = textValue(oldPersonal.criterium);
+  }
+  if (archivedPersonal) nextPersonal._archivedPersoonlijkDoel = archivedPersonal;
+  migrated.persoonlijkDoel = nextPersonal;
+
+  return normalizeLvf(migrated);
 };
 
 // ---------------------------------------------------------------------------

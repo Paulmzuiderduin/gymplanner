@@ -25,6 +25,7 @@ import {
   getFormatConfig,
   getSvsCriteria,
   getLvfCompletion,
+  getOnderwijsTypeOption,
   getSectionPlacements,
   addArrangement,
   removeArrangement,
@@ -359,6 +360,9 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
         ? 'Beweegdoel wordt gedifferentieerd in 3 niveaus'
         : 'Beweegdoel wordt samengevoegd tot 1 niveau');
     }
+    if (currentConfig.svsCriteria !== targetConfig.svsCriteria) {
+      changes.push('Controleer het persoonlijke doel: de SVS-criteria verschillen per studiejaar');
+    }
     const msg = changes.length > 0
       ? `Formaat wijzigen naar ${targetConfig.label}?\n\nWijzigingen:\n${changes.map((c) => '• ' + c).join('\n')}`
       : `Formaat wijzigen naar ${targetConfig.label}?`;
@@ -501,32 +505,40 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
               value={lvf.leerlijnEnBeweegdoel.onderwijsType}
               onChange={(v) => updateLvf((l) => { l.leerlijnEnBeweegdoel.onderwijsType = v; })}
               options={(config.onderwijsOpties || []).map((o) => o.label)}
+              placeholder="Kies een onderwijstype..."
             />
           </Field>
 
           {(() => {
-            // Bepaal PO/VO op basis van de optie-ID, niet op label-substring
-            const currentOpt = (config.onderwijsOpties || []).find(
-              (o) => o.label === lvf.leerlijnEnBeweegdoel.onderwijsType
+            const currentOpt = getOnderwijsTypeOption(
+              config,
+              lvf.leerlijnEnBeweegdoel.onderwijsType,
             );
-            const isPO = currentOpt?.id === 'PO';
-            return isPO ? (
-            <Field label={config.leerlijnPOLabel || 'Leerlijn Primair onderwijs'}>
-              <Select
-                value={lvf.leerlijnEnBeweegdoel.leerlijnPO}
-                onChange={(v) => updateLvf((l) => { l.leerlijnEnBeweegdoel.leerlijnPO = v; })}
-                options={LEERLIJNEN_PO}
-              />
-            </Field>
-          ) : (
-            <Field label={config.leerlijnVOLabel || 'Leerlijn Voortgezet onderwijs'}>
-              <Select
-                value={lvf.leerlijnEnBeweegdoel.leerlijnVO}
-                onChange={(v) => updateLvf((l) => { l.leerlijnEnBeweegdoel.leerlijnVO = v; })}
-                options={LEERLIJNEN_VO}
-              />
-            </Field>
-          );})()}
+            if (!currentOpt) {
+              return (
+                <p className="rounded-lg bg-slate-50 p-3 text-xs text-slate-600">
+                  Kies eerst primair of voortgezet onderwijs om de juiste leerlijn te tonen.
+                </p>
+              );
+            }
+            return currentOpt.id === 'PO' ? (
+              <Field label={config.leerlijnPOLabel || 'Leerlijn Primair onderwijs'}>
+                <Select
+                  value={lvf.leerlijnEnBeweegdoel.leerlijnPO}
+                  onChange={(v) => updateLvf((l) => { l.leerlijnEnBeweegdoel.leerlijnPO = v; })}
+                  options={LEERLIJNEN_PO}
+                />
+              </Field>
+            ) : (
+              <Field label={config.leerlijnVOLabel || 'Leerlijn Voortgezet onderwijs'}>
+                <Select
+                  value={lvf.leerlijnEnBeweegdoel.leerlijnVO}
+                  onChange={(v) => updateLvf((l) => { l.leerlijnEnBeweegdoel.leerlijnVO = v; })}
+                  options={LEERLIJNEN_VO}
+                />
+              </Field>
+            );
+          })()}
 
           {config.hasDoeldomein && (
             <Field label="Doelstelling doeldomein">

@@ -1,7 +1,7 @@
 import { getVenueDimensions, migrateLegacyPlacement } from './calculations';
 import { inventoryLookup } from './inventory';
 import { venueLookup, getDefaultActiveLineModes, courtVariantLookup, fitsInHall } from './plattegrond/venueLines';
-import { createLvf, normalizeLvf } from './lvf/lvfDataModel';
+import { createLvf, normalizeLvf, getFormatConfig } from './lvf/lvfDataModel';
 
 const generateId = () => {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -111,6 +111,9 @@ export const ensureDataShape = (raw) => {
 
 export const createSampleData = () => {
   const sampleLvf = createLvf();
+  const voOnderwijs = getFormatConfig(sampleLvf.format).onderwijsOpties
+    .find((option) => option.id === 'VO');
+  if (voOnderwijs) sampleLvf.leerlijnEnBeweegdoel.onderwijsType = voOnderwijs.label;
   sampleLvf.meta.studentName = 'Voorbeeld Student';
   sampleLvf.meta.classLabel = '2 vwo';
   sampleLvf.meta.verschijningsvorm = 'Spel';

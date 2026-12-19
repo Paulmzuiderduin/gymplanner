@@ -19,12 +19,115 @@ const DOCX_PIXEL_MM = 25.4 / 96;
 const DOCX_CELL_PADDING_X = (120 / 1440) * 25.4;
 const DOCX_CELL_PADDING_Y = (40 / 1440) * 25.4;
 
-export const cleanPdfText = (value) => {
+const cleanPdfTextValue = (value, trim) => {
   if (value === null || value === undefined) return '';
-  return String(value)
+  const clean = String(value)
     .replace(/\r\n?/g, '\n')
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '')
-    .trim();
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F-\u009F]/g, '');
+  return trim ? clean.trim() : clean;
+};
+
+export const cleanPdfText = (value) => cleanPdfTextValue(value, true);
+const cleanPdfTextPreservingWhitespace = (value) => cleanPdfTextValue(value, false);
+
+export const normalizeImageAspectRatio = (value, fallback = 1) => {
+  const ratio = Number(value);
+  const safeFallback = Number(fallback);
+  if (Number.isFinite(ratio) && ratio > 0) return ratio;
+  return Number.isFinite(safeFallback) && safeFallback > 0 ? safeFallback : 1;
+};
+
+const pixelLimit = (value) => {
+  const number = Number(value);
+  return Number.isFinite(number) ? Math.max(1, Math.floor(number)) : 1;
+};
+
+/**
+ * Fit an image into a pixel box without ever producing a zero/NaN/Infinity
+ * dimension. The same helper is used by the PDF and DOCX exporters.
+ */
+export const fitImageToPixelBox = ({
+  preferredWidthPx = 1,
+  aspectRatio = 1,
+  maxWidthPx = 1,
+  maxHeightPx = 1,
+} = {}) => {
+  const maxWidth = pixelLimit(maxWidthPx);
+  const maxHeight = pixelLimit(maxHeightPx);
+  const ratio = normalizeImageAspectRatio(aspectRatio);
+  const preferred = Number(preferredWidthPx);
+  let width = Number.isFinite(preferred)
+    ? Math.max(1, Math.round(preferred))
+    : maxWidth;
+  width = Math.min(maxWidth, width);
+
+  const scaledHeight = width * ratio;
+  let height;
+  if (!Number.isFinite(scaledHeight) || scaledHeight > maxHeight) {
+    height = maxHeight;
+    const fittedWidth = height / ratio;
+    width = Number.isFinite(fittedWidth)
+      ? Math.max(1, Math.min(maxWidth, Math.floor(fittedWidth)))
+      : 1;
+    height = Math.round(width * ratio);
+  } else {
+    height = Math.round(scaledHeight);
+  }
+
+  return {
+    width: Math.max(1, Math.min(maxWidth, Math.round(width))),
+    height: Math.max(1, Math.min(maxHeight, Math.round(height))),
+    aspectRatio: ratio,
+  };
+};
+
+const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
+const readUint32 = (bytes, offset) => (
+  ((bytes[offset] << 24) | (bytes[offset + 1] << 16)
+    | (bytes[offset + 2] << 8) | bytes[offset + 3]) >>> 0
+);
+
+/** Validate the data URL and the PNG chunk framing before handing it to a renderer. */
+export const isPngDataUrl = (dataUrl) => {
+  if (typeof dataUrl !== 'string' || typeof atob !== 'function') return false;
+  const match = dataUrl.match(/^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/);
+  if (!match) return false;
+
+  let binary;
+  try {
+    binary = atob(match[1]);
+  } catch {
+    return false;
+  }
+  if (binary.length < 45) return false;
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  if (!pngSignature.every((value, index) => bytes[index] === value)) return false;
+
+  let offset = pngSignature.length;
+  let hasHeader = false;
+  let hasEnd = false;
+  while (offset + 12 <= bytes.length) {
+    const length = readUint32(bytes, offset);
+    if (length > bytes.length - offset - 12) return false;
+    const type = String.fromCharCode(
+      bytes[offset + 4], bytes[offset + 5], bytes[offset + 6], bytes[offset + 7],
+    );
+    if (!hasHeader) {
+      if (type !== 'IHDR' || length !== 13) return false;
+      if (readUint32(bytes, offset + 8) === 0 || readUint32(bytes, offset + 12) === 0) {
+        return false;
+      }
+      hasHeader = true;
+    }
+    if (type === 'IEND') {
+      if (length !== 0) return false;
+      hasEnd = true;
+      offset += 12;
+      break;
+    }
+    offset += length + 12;
+  }
+  return hasHeader && hasEnd && offset === bytes.length;
 };
 
 export const pdfColorToRgb = (color, fallback = [34, 34, 34]) => {
@@ -43,8 +146,18 @@ export const pdfColorToRgb = (color, fallback = [34, 34, 34]) => {
 
 const lineHeight = (size = DEFAULT_SIZE) => size * PT_TO_MM * DEFAULT_LINE_HEIGHT;
 
+const isDrawableLine = (line) => Boolean(line && (
+  line.kind === 'image'
+  || (line.kind === 'text' && line.runs?.some((run) => String(run.text || '').length > 0))
+));
+const hasDrawableContent = (lines, start = 0) => (
+  (lines || []).slice(start).some(isDrawableLine)
+);
+
 const makeRun = (text, options = {}) => ({
-  text: cleanPdfText(text),
+  text: options.preserveWhitespace
+    ? cleanPdfTextPreservingWhitespace(text)
+    : cleanPdfText(text),
   bold: Boolean(options.bold),
   italic: Boolean(options.italic),
   size: options.size || DEFAULT_SIZE,
@@ -75,8 +188,21 @@ export class PdfTableLayout {
   }
 
   setFont(bold = false, italic = false) {
-    const style = italic ? 'italic' : bold ? 'bold' : 'normal';
-    this.pdf.setFont(this.fontFamily, style);
+    const style = bold && italic
+      ? 'bolditalic'
+      : italic ? 'italic' : bold ? 'bold' : 'normal';
+    try {
+      this.pdf.setFont(this.fontFamily, style);
+    } catch {
+      // A partially loaded custom font must not prevent the export. Fall back
+      // to jsPDF's built-in font while retaining the requested style when possible.
+      this.fontFamily = 'helvetica';
+      try {
+        this.pdf.setFont('helvetica', style);
+      } catch {
+        this.pdf.setFont('helvetica', 'normal');
+      }
+    }
   }
 
   setTextColor(color) {
@@ -87,23 +213,32 @@ export class PdfTableLayout {
     this.pdf.setFillColor(...pdfColorToRgb(color));
   }
 
-  sanitizeText(value) {
-    const clean = cleanPdfText(value);
+  sanitizeText(value, options = {}) {
+    const clean = options.preserveWhitespace
+      ? cleanPdfTextPreservingWhitespace(value)
+      : cleanPdfText(value);
     const font = this.pdf.internal.getFont?.();
     const cmap = font?.metadata?.cmap?.unicode?.codeMap;
     if (!cmap) {
       // Standard PDF fonts are limited to WinAnsi. Keep its common Dutch
       // punctuation and replace anything else rather than emitting garbage.
-      const winAnsi = { '•': '•', '—': '—', '–': '–', '‘': '‘', '’': '’', '“': '“', '”': '”', '…': '…', '€': '€' };
+      const winAnsi = {
+        '•': '•', '—': '—', '–': '–', '‘': '‘', '’': '’', '“': '“', '”': '”', '…': '…', '€': '€',
+      };
       return Array.from(clean).map((char) => {
         if (char === '\n' || char === '\t') return char;
         const code = char.codePointAt(0);
-        return code >= 32 && code <= 255 ? char : (winAnsi[char] || '?');
+        // C0/C1 controls are not printable fallback-font content. Remove them
+        // instead of allowing control characters into the PDF stream.
+        if (code < 32 || (code >= 127 && code <= 159)) return '';
+        return code <= 255 ? char : (winAnsi[char] || '?');
       }).join('');
     }
     return Array.from(clean).map((char) => {
       if (char === '\n' || char === '\t') return char;
-      return cmap[char.codePointAt(0)] !== undefined ? char : '?';
+      const code = char.codePointAt(0);
+      if (code < 32 || (code >= 127 && code <= 159)) return '';
+      return cmap[code] !== undefined ? char : '?';
     }).join('');
   }
 
@@ -130,11 +265,15 @@ export class PdfTableLayout {
     let text = clean || placeholder;
     if (!text) return [];
 
-    const prefix = options.prefix || '';
+    const prefix = options.prefix === null || options.prefix === undefined
+      ? ''
+      : String(options.prefix);
     const indent = options.indent || 0;
-    this.setFont(Boolean(options.prefixBold), Boolean(options.italic));
+    const prefixBold = options.prefixBold !== false;
+    this.setFont(prefixBold, Boolean(options.italic));
     this.pdf.setFontSize(size);
-    const prefixWidth = prefix ? this.pdf.getTextWidth(prefix) : 0;
+    const sanitizedPrefix = this.sanitizeText(prefix, { preserveWhitespace: true });
+    const prefixWidth = sanitizedPrefix ? this.pdf.getTextWidth(sanitizedPrefix) : 0;
     const available = Math.max(1, width - indent - prefixWidth);
     this.setFont(Boolean(options.bold), Boolean(options.italic));
     text = this.sanitizeText(text);
@@ -143,8 +282,12 @@ export class PdfTableLayout {
 
     return wrapped.map((line, index) => {
       const runs = [];
-      if (index === 0 && prefix) {
-        runs.push(makeRun(prefix, { ...options, bold: options.prefixBold !== false }));
+      if (index === 0 && sanitizedPrefix) {
+        runs.push(makeRun(sanitizedPrefix, {
+          ...options,
+          bold: prefixBold,
+          preserveWhitespace: true,
+        }));
       }
       runs.push(makeRun(line, options));
       return {
@@ -166,32 +309,38 @@ export class PdfTableLayout {
 
     if (type === 'image') {
       if (!paragraph.dataUrl) return [];
-      const aspectRatio = Number(paragraph.aspectRatio) > 0
-        ? Number(paragraph.aspectRatio)
-        : 1;
-      const maxWidth = Math.max(1, width);
+      if (!isPngDataUrl(paragraph.dataUrl)) {
+        return this.wrapText('[Plattegrond kon niet worden gegenereerd]', {
+          size: 9,
+          color: '#CC0000',
+        }, width);
+      }
+      const maxWidth = Math.max(1, Number(width) || 1);
+      const requestedMaxHeight = Number(paragraph.maxHeightMm);
       const maxHeight = Math.max(
         1,
-        Math.min(paragraph.maxHeightMm || this.usableHeight - 4, this.usableHeight - 4),
+        Math.min(
+          Number.isFinite(requestedMaxHeight) && requestedMaxHeight > 0
+            ? requestedMaxHeight
+            : this.usableHeight - 4,
+          this.usableHeight - 4,
+        ),
       );
       // Use the same integer-pixel calculations as lvfExportDocx.js. This
       // prevents tiny width/height differences between PDF and DOCX exports.
-      const maxWidthPx = Math.max(1, Math.floor(maxWidth / DOCX_PIXEL_MM));
-      const preferredWidthPx = paragraph.widthMm
-        ? Math.max(1, Math.round(paragraph.widthMm / DOCX_PIXEL_MM))
-        : maxWidthPx;
-      let imageWidthPx = Math.min(preferredWidthPx, maxWidthPx);
-      let imageHeightPx = Math.round(imageWidthPx * aspectRatio);
-      const maxHeightPx = Math.max(1, Math.floor(maxHeight / DOCX_PIXEL_MM));
-      if (imageHeightPx > maxHeightPx) {
-        imageHeightPx = maxHeightPx;
-        imageWidthPx = Math.max(1, Math.round(imageHeightPx / aspectRatio));
-      }
+      const dimensions = fitImageToPixelBox({
+        preferredWidthPx: paragraph.widthMm
+          ? Number(paragraph.widthMm) / DOCX_PIXEL_MM
+          : maxWidth / DOCX_PIXEL_MM,
+        aspectRatio: paragraph.aspectRatio,
+        maxWidthPx: maxWidth / DOCX_PIXEL_MM,
+        maxHeightPx: maxHeight / DOCX_PIXEL_MM,
+      });
       return [{
         kind: 'image',
         dataUrl: paragraph.dataUrl,
-        width: imageWidthPx * DOCX_PIXEL_MM,
-        height: imageHeightPx * DOCX_PIXEL_MM,
+        width: dimensions.width * DOCX_PIXEL_MM,
+        height: dimensions.height * DOCX_PIXEL_MM,
         align: paragraph.align || 'center',
       }];
     }
@@ -281,6 +430,8 @@ export class PdfTableLayout {
         line.height = maxImageHeight;
       }
     });
+    // Trailing paragraph spacing is not content and must not force a new page.
+    while (lines.length > 0 && lines[lines.length - 1].kind === 'space') lines.pop();
     const contentHeight = lines.reduce((total, line) => total + line.height, 0);
     return {
       ...cell,
@@ -315,9 +466,11 @@ export class PdfTableLayout {
       this.pdf.setFontSize(run.size);
       return total + this.pdf.getTextWidth(run.text);
     }, 0);
-    let runX = x + (line.indent || 0);
-    if (line.align === 'center') runX += Math.max(0, (width - runsWidth) / 2);
-    if (line.align === 'right') runX += Math.max(0, width - runsWidth);
+    const indent = line.indent || 0;
+    const alignmentWidth = Math.max(0, width - indent);
+    let runX = x + indent;
+    if (line.align === 'center') runX += Math.max(0, (alignmentWidth - runsWidth) / 2);
+    if (line.align === 'right') runX += Math.max(0, alignmentWidth - runsWidth);
 
     for (const run of line.runs) {
       this.setFont(run.bold, run.italic);
@@ -326,6 +479,18 @@ export class PdfTableLayout {
       const baseline = y + Math.max(1, line.height - 0.8);
       this.pdf.text(run.text, runX, baseline);
       runX += this.pdf.getTextWidth(run.text);
+    }
+  }
+
+  drawImageFallback(x, y, width) {
+    const lines = this.wrapText('[Plattegrond kon niet worden gegenereerd]', {
+      size: 9,
+      color: '#CC0000',
+    }, Math.max(1, width));
+    let lineY = y;
+    for (const line of lines) {
+      this.drawTextLine(line, x, lineY, width);
+      lineY += line.height;
     }
   }
 
@@ -346,7 +511,18 @@ export class PdfTableLayout {
           const imageX = line.align === 'left'
             ? x + cell.paddingX
             : x + (cell.width - line.width) / 2;
-          this.pdf.addImage(line.dataUrl, 'PNG', imageX, lineY, line.width, line.height);
+          try {
+            this.pdf.addImage(line.dataUrl, 'PNG', imageX, lineY, line.width, line.height);
+          } catch (error) {
+            // jsPDF can reject a PNG after the data URL/framing checks (for
+            // example, a corrupt IDAT chunk). Keep the rest of the LVF export.
+            console.error('Failed to embed plattegrond for PDF:', error);
+            this.drawImageFallback(
+              x + cell.paddingX,
+              lineY,
+              cell.width - cell.paddingX * 2,
+            );
+          }
         }
         lineY += line.height;
       }
@@ -359,11 +535,24 @@ export class PdfTableLayout {
     const selected = [];
     let height = 0;
     let index = start;
+
+    // Leading spacing at a page boundary is not useful and can otherwise
+    // cause a spacer-only page. Consume it without drawing it.
+    while (index < lines.length && lines[index].kind === 'space') index += 1;
+
     while (index < lines.length && height + lines[index].height <= maxHeight + 0.001) {
       selected.push(lines[index]);
       height += lines[index].height;
       index += 1;
     }
+
+    // If the next real line does not fit, omit spacing at the end of this
+    // slice. Those spaces have already been consumed and will not be repeated
+    // at the top of the next page.
+    while (selected.length > 0 && selected[selected.length - 1].kind === 'space') {
+      height -= selected.pop().height;
+    }
+
     // Always make progress when a single image is taller than the available
     // space. Images are scaled rather than dropped; ordinary text lines are
     // much smaller than a page and normally never need this branch.
@@ -384,7 +573,7 @@ export class PdfTableLayout {
 
   drawRowInSlices(row) {
     const indices = row.cells.map(() => 0);
-    let hasContent = true;
+    let hasContent = row.cells.some((cell) => hasDrawableContent(cell.lines));
     while (hasContent) {
       // A multi-page row starts on a fresh page. This avoids tiny slivers and
       // keeps all columns aligned on the same baseline.
@@ -397,13 +586,14 @@ export class PdfTableLayout {
       if (rowHeight <= 0) break;
       this.drawPreparedRow(row, selections, rowHeight);
       selections.forEach((selection, index) => { indices[index] = selection.next; });
-      hasContent = row.cells.some((cell, index) => indices[index] < cell.lines.length);
+      hasContent = row.cells.some((cell, index) => hasDrawableContent(cell.lines, indices[index]));
       if (hasContent) this.addPage();
     }
   }
 
   drawRow(row, columnWidths) {
     const prepared = this.prepareRow(row, columnWidths);
+    if (!prepared.cells.some((cell) => hasDrawableContent(cell.lines))) return;
     if (prepared.height <= this.remainingHeight) {
       this.drawPreparedRow(prepared, prepared.cells.map((cell) => ({
         lines: cell.lines,
