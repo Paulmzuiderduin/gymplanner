@@ -171,7 +171,7 @@ const buildHeaderTable = (lvf, config) => {
     row(cell([labelValue('Onderwijstype:', leerlijnSelection.label)], 4)),
     row(
       cell([labelValue(config.leerlijnPOLabel || 'Leerlijn Primair/Speciaal onderwijs', leerlijnSelection.poValue)], 2),
-      cell([labelValue(config.leerlijnVOLabel || 'Leerlijn/activiteitgebied VO/MBO', leerlijnSelection.voValue)], 2),
+      cell([labelValue(`${config.leerlijnVOLabel || 'Leerlijn'}:`, leerlijnSelection.voValue)], 2),
     ),
   );
 

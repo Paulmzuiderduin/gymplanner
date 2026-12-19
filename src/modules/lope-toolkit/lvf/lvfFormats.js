@@ -443,7 +443,7 @@ export const LVF_FORMAT_CONFIGS = {
     persoonlijkDoelPrefilled: 'omgang-leerlingen',
     onderwijsOpties: ONDERWIJS_OPTIES_SIMPEL,
     leerlijnPOLabel: 'Leerlijn Primair onderwijs',
-    leerlijnVOLabel: 'Leerlijn Voortgezet onderwijs',
+    leerlijnVOLabel: 'Leerlijn',
     // Huisstijlkleur (uit origineel docx: celachtergrond sectiekoppen)
     accentColor: '#6EF62A',       // felgroen
     accentColorRgb: [110, 246, 42],
@@ -463,7 +463,7 @@ export const LVF_FORMAT_CONFIGS = {
     persoonlijkDoelPrefilled: null,
     onderwijsOpties: ONDERWIJS_OPTIES_SIMPEL,
     leerlijnPOLabel: 'Leerlijn Primair onderwijs',
-    leerlijnVOLabel: 'Leerlijn Voortgezet onderwijs',
+    leerlijnVOLabel: 'Leerlijn',
     accentColor: '#FFFF00',       // geel
     accentColorRgb: [255, 255, 0],
     accentTextRgb: [0, 0, 0],     // zwarte tekst op geel
@@ -482,7 +482,7 @@ export const LVF_FORMAT_CONFIGS = {
     persoonlijkDoelPrefilled: null,
     onderwijsOpties: ONDERWIJS_OPTIES_UITGEBREID,
     leerlijnPOLabel: 'Leerlijn Primair / Speciaal onderwijs',
-    leerlijnVOLabel: 'Leerlijn / activiteitgebied VO / MBO',
+    leerlijnVOLabel: 'Leerlijn',
     accentColor: '#E50056',       // pink/magenta
     accentColorRgb: [229, 0, 86],
     accentTextRgb: [255, 255, 255], // witte tekst op pink
@@ -501,7 +501,7 @@ export const LVF_FORMAT_CONFIGS = {
     persoonlijkDoelPrefilled: null,
     onderwijsOpties: ONDERWIJS_OPTIES_UITGEBREID,
     leerlijnPOLabel: 'Leerlijn Primair / Speciaal onderwijs',
-    leerlijnVOLabel: 'Leerlijn / aktivitetgebied VO / MBO',
+    leerlijnVOLabel: 'Leerlijn',
     accentColor: '#00B0F0',       // cyaan
     accentColorRgb: [0, 176, 240],
     accentTextRgb: [0, 0, 0],     // zwarte tekst op cyaan

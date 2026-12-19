@@ -103,4 +103,13 @@ describe('HAN source format conformance', () => {
       }
     });
   }
+
+  it('uses only Leerlijn as the VO label in DOCX exports', async () => {
+    for (const [, format] of FORMATS) {
+      const exported = await exportedText(format);
+      assert.ok(exported.includes('Leerlijn:'), `Export ${format} mist het VO-label`);
+      assert.ok(!exported.includes('activiteitgebied'));
+      assert.ok(!exported.includes('aktiviteitgebied'));
+    }
+  });
 });

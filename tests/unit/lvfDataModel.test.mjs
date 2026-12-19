@@ -328,6 +328,12 @@ describe('LVF data model — multi-format', () => {
     ]);
   });
 
+  it('uses only Leerlijn as the VO label in every format', () => {
+    for (const format of LVF_FORMATS) {
+      assert.equal(getFormatConfig(format.id).leerlijnVOLabel, 'Leerlijn');
+    }
+  });
+
   it('migrates onderwijsType without overwriting it and preserves kern data', () => {
     const n1 = createLvf('propedeuse-n1');
     n1.leerlijnEnBeweegdoel.onderwijsType = 'Primair onderwijs';

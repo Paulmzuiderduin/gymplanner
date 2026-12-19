@@ -388,7 +388,7 @@ const buildHeaderTable = (lvf, config) => {
           2
         ),
         multiParagraphCell(
-          labelValueParagraph(config.leerlijnVOLabel || 'Leerlijn/activiteitgebied VO/MBO', leerlijnSelection.voValue),
+          labelValueParagraph(`${config.leerlijnVOLabel || 'Leerlijn'}:`, leerlijnSelection.voValue),
           2
         ),
       ],

@@ -580,7 +580,7 @@ const LvfWorkflow = ({
                 />
               </Field>
             ) : (
-              <Field label={config.leerlijnVOLabel || 'Leerlijn Voortgezet onderwijs'}>
+              <Field label={config.leerlijnVOLabel || 'Leerlijn'}>
                 <Select
                   value={lvf.leerlijnEnBeweegdoel.leerlijnVO}
                   onChange={(v) => updateLvf((l) => { l.leerlijnEnBeweegdoel.leerlijnVO = v; })}
