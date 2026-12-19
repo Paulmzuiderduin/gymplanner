@@ -20,7 +20,6 @@ import { formatLessonDate } from './calculations';
 const TABS = [
   { id: 'planner', label: 'Plattegrond', icon: Move3D },
   { id: 'lvf', label: 'Lesvoorbereiding (LVF)', icon: FileText },
-  { id: 'tekenprogramma', label: 'Tekenprogramma', icon: PenTool },
 ];
 
 const clone = (value) => {
@@ -33,6 +32,7 @@ const App = () => {
   const [loading, setLoading] = useState(true);
   const [activeLessonId, setActiveLessonId] = useState('');
   const [activeTab, setActiveTab] = useState('planner');
+  const [showStandalone, setShowStandalone] = useState(false);
   const [toast, setToast] = useState('');
   const [exporting, setExporting] = useState(false);
   const [plannerPhase, setPlannerPhase] = useState('inleiding');
@@ -211,6 +211,19 @@ const App = () => {
           <div className="flex flex-wrap gap-2">
             <button
               type="button"
+              onClick={() => setShowStandalone((v) => !v)}
+              className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition ${
+                showStandalone
+                  ? 'bg-blue-600 text-white hover:bg-blue-500'
+                  : 'border border-blue-300 text-blue-700 hover:bg-blue-50'
+              }`}
+              title="Zelfstandig tekenprogramma — zonder les of LVF"
+            >
+              <PenTool size={15} />
+              {showStandalone ? '← Terug naar lessen' : 'Tekenprogramma'}
+            </button>
+            <button
+              type="button"
               onClick={createNewLesson}
               className="flex items-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-700"
             >
@@ -228,157 +241,162 @@ const App = () => {
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-[1600px] gap-6 px-4 py-6 lg:grid-cols-[260px_minmax(0,1fr)]">
-        <aside className="space-y-4">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4">
-            <h2 className="text-sm font-bold text-slate-900">Lessen</h2>
-            <div className="mt-3 space-y-2">
-              {data.lessons.length > 0 ? (
-                data.lessons.map((lesson) => {
-                  const venue = venueLookup[lesson.venueTemplateId];
-                  const isActive = lesson.id === activeLessonId;
-                  return (
-                    <button
-                      key={lesson.id}
-                      type="button"
-                      onClick={() => setActiveLessonId(lesson.id)}
-                      className={`w-full rounded-xl border px-3 py-2.5 text-left transition ${
-                        isActive
-                          ? 'border-slate-900 bg-slate-900 text-white'
-                          : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
-                      }`}
-                    >
-                      <p className="truncate text-sm font-semibold">{lesson.title}</p>
-                      <p className={`mt-0.5 text-xs ${isActive ? 'text-white/60' : 'text-slate-400'}`}>
-                        {formatLessonDate(lesson.date)} · {venue?.nameNl}
-                      </p>
-                    </button>
-                  );
-                })
-              ) : (
-                <p className="py-4 text-center text-xs text-slate-400">
-                  Nog geen lessen.
-                  <br />
-                  Start een nieuwe les of laad het voorbeeld.
-                </p>
-              )}
-            </div>
-          </div>
-
-          {currentLesson && (
+      {showStandalone ? (
+        /* Standalone tekenprogramma — full width, geen sidebar */
+        <main className="mx-auto max-w-[1600px] px-4 py-6">
+          <StandalonePlanner showToast={showToast} />
+        </main>
+      ) : (
+        <main className="mx-auto grid max-w-[1600px] gap-6 px-4 py-6 lg:grid-cols-[260px_minmax(0,1fr)]">
+          <aside className="space-y-4">
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
-              <h2 className="text-sm font-bold text-slate-900">Actieve les</h2>
+              <h2 className="text-sm font-bold text-slate-900">Lessen</h2>
               <div className="mt-3 space-y-2">
-                <label className="grid gap-1 text-xs font-medium text-slate-600">
-                  Titel
-                  <input
-                    value={currentLesson.title}
-                    onChange={(e) => updateCurrentLesson((l) => { l.title = e.target.value; })}
-                    className="rounded-lg border-slate-200 text-sm"
-                  />
-                </label>
-                <label className="grid gap-1 text-xs font-medium text-slate-600">
-                  Datum
-                  <input
-                    type="date"
-                    value={currentLesson.date}
-                    onChange={(e) => updateCurrentLesson((l) => { l.date = e.target.value; })}
-                    className="rounded-lg border-slate-200 text-sm"
-                  />
-                </label>
-                <label className="grid gap-1 text-xs font-medium text-slate-600">
-                  Klas
-                  <input
-                    value={currentLesson.classLabel}
-                    onChange={(e) => updateCurrentLesson((l) => { l.classLabel = e.target.value; })}
-                    className="rounded-lg border-slate-200 text-sm"
-                  />
-                </label>
-                <div className="flex gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={duplicateCurrentLesson}
-                    className="flex-1 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200"
-                  >
-                    Dupliceer
-                  </button>
-                  <button
-                    type="button"
-                    onClick={deleteCurrentLesson}
-                    className="rounded-full bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-100"
-                  >
-                    Verwijder
-                  </button>
-                </div>
+                {data.lessons.length > 0 ? (
+                  data.lessons.map((lesson) => {
+                    const venue = venueLookup[lesson.venueTemplateId];
+                    const isActive = lesson.id === activeLessonId;
+                    return (
+                      <button
+                        key={lesson.id}
+                        type="button"
+                        onClick={() => setActiveLessonId(lesson.id)}
+                        className={`w-full rounded-xl border px-3 py-2.5 text-left transition ${
+                          isActive
+                            ? 'border-slate-900 bg-slate-900 text-white'
+                            : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
+                        }`}
+                      >
+                        <p className="truncate text-sm font-semibold">{lesson.title}</p>
+                        <p className={`mt-0.5 text-xs ${isActive ? 'text-white/60' : 'text-slate-400'}`}>
+                          {formatLessonDate(lesson.date)} · {venue?.nameNl}
+                        </p>
+                      </button>
+                    );
+                  })
+                ) : (
+                  <p className="py-4 text-center text-xs text-slate-400">
+                    Nog geen lessen.
+                    <br />
+                    Start een nieuwe les of laad het voorbeeld.
+                  </p>
+                )}
               </div>
             </div>
-          )}
-        </aside>
 
-        <section className="min-w-0 space-y-5">
-          <div className="flex flex-wrap gap-2">
-            {TABS.map((tab) => {
-              const Icon = tab.icon;
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition ${
-                    active
-                      ? 'bg-slate-900 text-white'
-                      : 'bg-white text-slate-600 hover:bg-slate-50'
-                  }`}
-                >
-                  <Icon size={15} />
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
+            {currentLesson && (
+              <div className="rounded-2xl border border-slate-200 bg-white p-4">
+                <h2 className="text-sm font-bold text-slate-900">Actieve les</h2>
+                <div className="mt-3 space-y-2">
+                  <label className="grid gap-1 text-xs font-medium text-slate-600">
+                    Titel
+                    <input
+                      value={currentLesson.title}
+                      onChange={(e) => updateCurrentLesson((l) => { l.title = e.target.value; })}
+                      className="rounded-lg border-slate-200 text-sm"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs font-medium text-slate-600">
+                    Datum
+                    <input
+                      type="date"
+                      value={currentLesson.date}
+                      onChange={(e) => updateCurrentLesson((l) => { l.date = e.target.value; })}
+                      className="rounded-lg border-slate-200 text-sm"
+                    />
+                  </label>
+                  <label className="grid gap-1 text-xs font-medium text-slate-600">
+                    Klas
+                    <input
+                      value={currentLesson.classLabel}
+                      onChange={(e) => updateCurrentLesson((l) => { l.classLabel = e.target.value; })}
+                      className="rounded-lg border-slate-200 text-sm"
+                    />
+                  </label>
+                  <div className="flex gap-2 pt-2">
+                    <button
+                      type="button"
+                      onClick={duplicateCurrentLesson}
+                      className="flex-1 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-600 hover:bg-slate-200"
+                    >
+                      Dupliceer
+                    </button>
+                    <button
+                      type="button"
+                      onClick={deleteCurrentLesson}
+                      className="rounded-full bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-100"
+                    >
+                      Verwijder
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </aside>
 
-          {activeTab === 'tekenprogramma' ? (
-            <StandalonePlanner showToast={showToast} />
-          ) : !currentLesson ? (
-            <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center">
-              <Calendar size={36} className="mx-auto text-slate-300" />
-              <p className="mt-3 text-sm text-slate-500">Geen les geselecteerd</p>
-              <button
-                type="button"
-                onClick={createNewLesson}
-                className="mt-4 rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white"
-              >
-                Nieuwe les starten
-              </button>
+          <section className="min-w-0 space-y-5">
+            <div className="flex flex-wrap gap-2">
+              {TABS.map((tab) => {
+                const Icon = tab.icon;
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition ${
+                      active
+                        ? 'bg-slate-900 text-white'
+                        : 'bg-white text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Icon size={15} />
+                    {tab.label}
+                  </button>
+                );
+              })}
             </div>
-          ) : (
-            <>
-              {activeTab === 'planner' && (
-                <PlannerTab
-                  lesson={currentLesson}
-                  onUpdateLesson={updateCurrentLesson}
-                  showToast={showToast}
-                  initialPhase={plannerPhase}
-                />
-              )}
 
-              {activeTab === 'lvf' && (
-                <LvfWorkflow
-                  lesson={currentLesson}
-                  onUpdateLesson={updateCurrentLesson}
-                  onExportPdf={handleExportPdf}
-                  onExportDocx={handleExportDocx}
-                  onGoToPlanner={(phase) => {
-                    setPlannerPhase(phase || 'inleiding');
-                    setActiveTab('planner');
-                  }}
-                />
-              )}
-            </>
-          )}
-        </section>
-      </main>
+            {!currentLesson ? (
+              <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center">
+                <Calendar size={36} className="mx-auto text-slate-300" />
+                <p className="mt-3 text-sm text-slate-500">Geen les geselecteerd</p>
+                <button
+                  type="button"
+                  onClick={createNewLesson}
+                  className="mt-4 rounded-full bg-slate-900 px-5 py-2 text-sm font-semibold text-white"
+                >
+                  Nieuwe les starten
+                </button>
+              </div>
+            ) : (
+              <>
+                {activeTab === 'planner' && (
+                  <PlannerTab
+                    lesson={currentLesson}
+                    onUpdateLesson={updateCurrentLesson}
+                    showToast={showToast}
+                    initialPhase={plannerPhase}
+                  />
+                )}
+
+                {activeTab === 'lvf' && (
+                  <LvfWorkflow
+                    lesson={currentLesson}
+                    onUpdateLesson={updateCurrentLesson}
+                    onExportPdf={handleExportPdf}
+                    onExportDocx={handleExportDocx}
+                    onGoToPlanner={(phase) => {
+                      setPlannerPhase(phase || 'inleiding');
+                      setActiveTab('planner');
+                    }}
+                  />
+                )}
+              </>
+            )}
+          </section>
+        </main>
+      )}
 
       {toast && (
         <div className="fixed bottom-5 right-5 rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-2xl">
