@@ -5,6 +5,7 @@ import {
   FEEDBACK_FORM_ACTION,
   FEEDBACK_MAILTO,
   FEEDBACK_SUBJECT,
+  FEATURE_SUBJECT,
 } from './feedbackConfig';
 
 /**
@@ -14,10 +15,21 @@ import {
  * adres. Er is geen backend, API-key of frontend-geheim nodig. De eerste echte
  * inzending start de eenmalige verificatie van FormSubmit.
  */
-export const FeedbackButton = () => {
+export const FeedbackButton = ({ feature = false }) => {
   const [open, setOpen] = useState(false);
   const dialogRef = useRef(null);
   const feedbackRef = useRef(null);
+  const isFeature = feature;
+  const title = isFeature ? 'Feature aanvragen' : 'Feedback versturen';
+  const description = isFeature
+    ? 'Welke functie wil je toevoegen of verbeteren?'
+    : 'Wat kan er beter aan deze gymplanner?';
+  const subject = isFeature ? FEATURE_SUBJECT : FEEDBACK_SUBJECT;
+  const submitLabel = isFeature ? 'Feature aanvragen' : 'Feedback versturen';
+  const fieldLabel = isFeature ? 'Gewenste feature' : 'Feedback';
+  const placeholder = isFeature
+    ? 'Bijvoorbeeld: een filter om lessons te zoeken ...'
+    : 'Bijvoorbeeld: de plattegrond is goed, maar ...';
 
   useEffect(() => {
     if (!open) return undefined;
@@ -69,7 +81,7 @@ export const FeedbackButton = () => {
         className="flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
       >
         <MessageSquare size={15} />
-        Feedback
+        {isFeature ? 'Feature aanvragen' : 'Feedback versturen'}
       </button>
 
       {open && (
@@ -90,15 +102,15 @@ export const FeedbackButton = () => {
           >
             <div className="flex items-start justify-between gap-4">
               <div>
-                <h2 id="feedback-title" className="text-lg font-bold text-slate-900">Feedback geven</h2>
+                <h2 id="feedback-title" className="text-lg font-bold text-slate-900">{title}</h2>
                 <p id="feedback-description" className="mt-1 text-sm text-slate-600">
-                  Wat kan er beter aan deze gymplanner?
+                  {description}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                aria-label="Feedbackdialoog sluiten"
+                aria-label={isFeature ? 'Featureaanvraag sluiten' : 'Feedbackdialoog sluiten'}
                 className="rounded-full p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
               >
                 <X size={18} />
@@ -112,8 +124,9 @@ export const FeedbackButton = () => {
               rel="noreferrer"
               className="mt-5 space-y-4"
             >
-              <input type="hidden" name="_subject" value={FEEDBACK_SUBJECT} />
+              <input type="hidden" name="_subject" value={subject} />
               <input type="hidden" name="_template" value="table" />
+              <input type="hidden" name="type" value={isFeature ? 'feature' : 'feedback'} />
               <input type="hidden" name="bron" value="Gymplanner webapp" />
               <input
                 type="text"
@@ -145,20 +158,20 @@ export const FeedbackButton = () => {
               </label>
 
               <label className="grid gap-1 text-sm font-medium text-slate-700">
-                Feedback
+                {fieldLabel}
                 <textarea
                   ref={feedbackRef}
                   name="feedback"
                   required
                   maxLength={2000}
                   rows={5}
-                  placeholder="Bijvoorbeeld: de plattegrond is goed, maar ..."
+                  placeholder={placeholder}
                   className="rounded-lg border-slate-300 text-sm shadow-sm focus:border-blue-400 focus:ring-blue-400"
                 />
               </label>
 
               <p className="text-xs leading-relaxed text-slate-500">
-                Feedback wordt via FormSubmit naar {FEEDBACK_EMAIL} gestuurd. Deel geen gevoelige persoonsgegevens.
+                {isFeature ? 'Je featureaanvraag' : 'Je feedback'} wordt via FormSubmit naar {FEEDBACK_EMAIL} gestuurd. Deel geen gevoelige persoonsgegevens.
               </p>
 
               <div className="flex flex-wrap items-center gap-3">
@@ -167,7 +180,7 @@ export const FeedbackButton = () => {
                   className="flex items-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-700"
                 >
                   <Send size={15} />
-                  Verstuur feedback
+                  {submitLabel}
                 </button>
                 <a
                   href={FEEDBACK_MAILTO}

@@ -7,7 +7,10 @@ import {
   FEEDBACK_FORM_ACTION,
   FEEDBACK_MAILTO,
   FEEDBACK_SUBJECT,
+  FEATURE_SUBJECT,
 } from '../../src/modules/lope-toolkit/feedbackConfig.js';
+
+const readSource = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 describe('feedback form configuration', () => {
   it('uses the requested FormSubmit recipient without a backend key', () => {
@@ -15,18 +18,37 @@ describe('feedback form configuration', () => {
     assert.equal(FEEDBACK_FORM_ACTION, 'https://formsubmit.co/info@paulzuiderduin.com');
     assert.equal(FEEDBACK_MAILTO, 'mailto:info@paulzuiderduin.com');
     assert.ok(FEEDBACK_SUBJECT.length > 0);
+    assert.equal(FEATURE_SUBJECT, 'Featureaanvraag – GymPlanner');
   });
 
   it('renders a real POST form with required feedback and a direct-email fallback', () => {
-    const source = readFileSync(
-      new URL('../../src/modules/lope-toolkit/FeedbackButton.jsx', import.meta.url),
-      'utf8',
-    );
+    const source = readSource('../../src/modules/lope-toolkit/FeedbackButton.jsx');
     assert.match(source, /action=\{FEEDBACK_FORM_ACTION\}/);
     assert.match(source, /method="POST"/);
     assert.match(source, /name="feedback"/);
     assert.match(source, /required/);
     assert.match(source, /href=\{FEEDBACK_MAILTO\}/);
     assert.match(source, /name="_subject"/);
+    assert.match(source, /name="type"/);
+  });
+
+  it('supports separate feedback and feature request variants', () => {
+    const source = readSource('../../src/modules/lope-toolkit/FeedbackButton.jsx');
+    assert.ok(source.includes('feature = false'));
+    assert.ok(source.includes("isFeature ? FEATURE_SUBJECT : FEEDBACK_SUBJECT"));
+    assert.ok(source.includes("isFeature ? 'feature' : 'feedback'"));
+    assert.ok(source.includes("isFeature ? 'Feature aanvragen' : 'Feedback versturen'"));
+    assert.ok(source.includes('{submitLabel}'));
+  });
+
+  it('renders both buttons on the app and landing pages', () => {
+    for (const path of [
+      '../../src/modules/lope-toolkit/NewApp.jsx',
+      '../../src/LandingPage.jsx',
+    ]) {
+      const source = readSource(path);
+      assert.ok(source.includes('<FeedbackButton />'), `${path} mist de feedbackknop`);
+      assert.ok(source.includes('<FeedbackButton feature />'), `${path} mist de featureknop`);
+    }
   });
 });

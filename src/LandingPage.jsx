@@ -37,6 +37,7 @@ const LandingPage = ({ onOpenPlanner, onOpenStandalone }) => {
               Lokaal in je browser
             </span>
             <FeedbackButton />
+            <FeedbackButton feature />
           </div>
         </div>
       </header>

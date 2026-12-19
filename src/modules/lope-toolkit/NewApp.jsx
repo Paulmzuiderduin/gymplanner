@@ -370,6 +370,7 @@ const App = ({ initialStandalone = false, onHome }) => {
               Voorbeeld
             </button>
             <FeedbackButton />
+            <FeedbackButton feature />
           </div>
         </div>
       </header>
