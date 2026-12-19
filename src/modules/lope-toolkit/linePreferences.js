@@ -1,0 +1,125 @@
+/**
+ * Line preferences — onthoudt per-sport belijning-aanpassingen.
+ *
+ * Gebruikers kunnen per sportvariant de kleur, lijndikte en streepjespatroon
+ * overschrijven (bijvoorbeeld omdat hun school eigen belijning heeft).
+ * Deze voorkeuren worden bewaard in localStorage.
+ */
+
+const PREFS_KEY = 'lo-line-preferences';
+
+const safeParse = (value) => {
+  if (!value) return null;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Standaardlijninstellingen per sport (NISAV).
+ * Wordt gebruikt als fallback wanneer er geen override is.
+ */
+export const DEFAULT_LINE_STYLES = {
+  basketball: { color: '#D40000', strokeWidth: 0.05, dash: null },
+  volleyball: { color: '#F5C800', strokeWidth: 0.05, dash: null },
+  badminton:  { color: '#0055AA', strokeWidth: 0.05, dash: null },
+  combiveld:  { color: '#222222', strokeWidth: 0.05, dash: null },
+  tennis:     { color: '#2E7D32', strokeWidth: 0.05, dash: null },
+};
+
+/**
+ * Beschikbare streepjespatronen voor belijning.
+ */
+export const DASH_PATTERNS = [
+  { id: 'solid', label: 'Doorgetrokken', value: null },
+  { id: 'dashed', label: 'Gestippeld', value: '2 1' },
+  { id: 'dotted', label: 'Fijn gestippeld', value: '0.5 0.5' },
+  { id: 'dashdot', label: 'Streep-punt', value: '2 0.5 0.5 0.5' },
+];
+
+export const linePreferences = {
+  /**
+   * Laad alle opgeslagen lijn-overrides.
+   * Retourneert een object: { [variantId]: { color, strokeWidth, dash } }
+   */
+  load() {
+    if (typeof window === 'undefined') return {};
+    try {
+      return safeParse(window.localStorage.getItem(PREFS_KEY)) || {};
+    } catch {
+      return {};
+    }
+  },
+
+  /**
+   * Laad de override voor één specifieke variant.
+   */
+  loadForVariant(variantId) {
+    const all = this.load();
+    return all[variantId] || null;
+  },
+
+  /**
+   * Sla een override op voor één variant.
+   */
+  saveForVariant(variantId, overrides) {
+    if (typeof window === 'undefined') return;
+    try {
+      const all = this.load();
+      all[variantId] = {
+        color: overrides.color,
+        strokeWidth: overrides.strokeWidth,
+        dash: overrides.dash,
+        savedAt: new Date().toISOString(),
+      };
+      window.localStorage.setItem(PREFS_KEY, JSON.stringify(all));
+    } catch {
+      // Storage full or blocked — ignore
+    }
+  },
+
+  /**
+   * Verwijder de override voor één variant (reset naar NISAV-standaard).
+   */
+  clearForVariant(variantId) {
+    if (typeof window === 'undefined') return;
+    try {
+      const all = this.load();
+      delete all[variantId];
+      window.localStorage.setItem(PREFS_KEY, JSON.stringify(all));
+    } catch {
+      // ignore
+    }
+  },
+
+  /**
+   * Wis alle overrides.
+   */
+  clearAll() {
+    if (typeof window === 'undefined') return;
+    window.localStorage.removeItem(PREFS_KEY);
+  },
+};
+
+/**
+ * Pas line-overrides toe op een lijst van geometrie-elementen.
+ *
+ * @param {Array} elements - Geometrie-elementen van buildVariantLines
+ * @param {Object|null} overrides - { color, strokeWidth, dash } of null
+ * @returns {Array} Elementen met toegepaste overrides
+ */
+export const applyLineOverrides = (elements, overrides) => {
+  if (!overrides) return elements;
+
+  return elements.map((el) => {
+    const updated = { ...el };
+    if (overrides.color) updated.stroke = overrides.color;
+    if (overrides.strokeWidth != null) updated.strokeWidth = overrides.strokeWidth;
+    if (overrides.dash !== undefined) updated.dash = overrides.dash;
+    // Ook fill-kleur aanpassen als die gelijk was aan de stroke (bijv. stippen)
+    if (overrides.color && el.fill === el.stroke) updated.fill = overrides.color;
+    return updated;
+  });
+};

@@ -1,11 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Search, Trash2, Grid3X3, Magnet } from 'lucide-react';
+import { Search, Trash2, Grid3X3, Magnet, Settings2, RotateCcw, X } from 'lucide-react';
 import PlattegrondCanvas from './PlattegrondCanvas';
 import Overzichtstekening from './Overzichtstekening';
 import { ItemLegendIcon } from './svgGlyphs';
 import { INVENTORY_CATEGORIES, INVENTORY_ITEMS, inventoryLookup } from '../inventory';
 import { VENUE_TEMPLATES, venueLookup, getDefaultActiveLineModes, getLineModesForVenue, hallHint } from './venueLines';
 import { getSectionPlacements, setSectionPlacements } from '../lvf/lvfDataModel';
+import { linePreferences, DASH_PATTERNS, DEFAULT_LINE_STYLES } from '../linePreferences';
 
 /**
  * PlannerTab — phase-based material placement editor.
@@ -43,6 +44,8 @@ const PlannerTab = ({
   const [showGrid, setShowGrid] = useState(true);
   const [snapToGrid, setSnapToGrid] = useState(true);
   const [showOverzicht, setShowOverzicht] = useState(false);
+  const [lineSettingsModeId, setLineSettingsModeId] = useState(null);
+  const [lineOverridesVersion, setLineOverridesVersion] = useState(0);
 
   const venue = venueLookup[lesson.venueTemplateId] || VENUE_TEMPLATES[0];
   const venueDimensions = lesson.venueDimensions || venue.defaultDimensions;
@@ -258,6 +261,24 @@ const PlannerTab = ({
     });
   };
 
+  // --- Per-sport lijn-aanpassingen (Optie B) ---
+
+  const getLineOverride = (modeId) => {
+    return linePreferences.loadForVariant(modeId);
+  };
+
+  const handleSaveLineOverride = (modeId, overrides) => {
+    linePreferences.saveForVariant(modeId, overrides);
+    setLineOverridesVersion((v) => v + 1); // trigger re-render
+    showToast?.('Belijning aangepast');
+  };
+
+  const handleResetLineOverride = (modeId) => {
+    linePreferences.clearForVariant(modeId);
+    setLineOverridesVersion((v) => v + 1);
+    showToast?.('Belijning hersteld naar standaard');
+  };
+
   const handlePhaseChange = (phase) => {
     setActivePhase(phase);
     setSelectedPlacementId('');
@@ -367,35 +388,158 @@ const PlannerTab = ({
                 {lineModes.map((mode) => {
                   const isActive = activeLineModes.includes(mode.id);
                   const isDisabled = !mode.fits && !isActive;
+                  const hasOverride = !!getLineOverride(mode.id);
+                  const effectiveColor = getLineOverride(mode.id)?.color || mode.color;
                   return (
-                    <button
-                      key={mode.id}
-                      type="button"
-                      onClick={() => handleLineModeToggle(mode.id)}
-                      disabled={isDisabled}
-                      className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
-                        isActive
-                          ? 'border-transparent text-white'
-                          : isDisabled
-                            ? 'border-slate-100 bg-slate-50 text-slate-300 cursor-not-allowed'
-                            : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
-                      }`}
-                      style={isActive ? { backgroundColor: mode.color } : undefined}
-                      title={isDisabled ? mode.reason : mode.label}
-                    >
-                      <span
-                        className="h-2 w-2 rounded-full border"
-                        style={{
-                          backgroundColor: isActive ? 'rgba(255,255,255,0.9)' : isDisabled ? '#E2E8F0' : mode.color,
-                          borderColor: isActive ? 'rgba(255,255,255,0.9)' : isDisabled ? '#E2E8F0' : mode.color,
-                        }}
-                      />
-                      {mode.label}
-                      {isDisabled && <span className="text-[10px]">⌀</span>}
-                    </button>
+                    <div key={mode.id} className="flex items-center gap-0.5">
+                      <button
+                        type="button"
+                        onClick={() => handleLineModeToggle(mode.id)}
+                        disabled={isDisabled}
+                        className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
+                          isActive
+                            ? 'border-transparent text-white'
+                            : isDisabled
+                              ? 'border-slate-100 bg-slate-50 text-slate-300 cursor-not-allowed'
+                              : 'border-slate-200 bg-white text-slate-500 hover:bg-slate-50'
+                        }`}
+                        style={isActive ? { backgroundColor: effectiveColor } : undefined}
+                        title={isDisabled ? mode.reason : mode.label}
+                      >
+                        <span
+                          className="h-2 w-2 rounded-full border"
+                          style={{
+                            backgroundColor: isActive ? 'rgba(255,255,255,0.9)' : isDisabled ? '#E2E8F0' : effectiveColor,
+                            borderColor: isActive ? 'rgba(255,255,255,0.9)' : isDisabled ? '#E2E8F0' : effectiveColor,
+                          }}
+                        />
+                        {mode.label}
+                        {isDisabled && <span className="text-[10px]">⌀</span>}
+                        {hasOverride && !isDisabled && (
+                          <span className="text-[10px] opacity-70" title="Aangepaste belijning">✎</span>
+                        )}
+                      </button>
+                      {isActive && !isDisabled && (
+                        <button
+                          type="button"
+                          onClick={() => setLineSettingsModeId(lineSettingsModeId === mode.id ? null : mode.id)}
+                          className={`rounded-full p-1 transition ${
+                            lineSettingsModeId === mode.id
+                              ? 'bg-slate-700 text-white'
+                              : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600'
+                          }`}
+                          title="Belijning aanpassen"
+                        >
+                          <Settings2 size={12} />
+                        </button>
+                      )}
+                    </div>
                   );
                 })}
               </div>
+
+              {/* Per-sport belijning aanpassen — paneel */}
+              {lineSettingsModeId && (() => {
+                const mode = lineModes.find((m) => m.id === lineSettingsModeId);
+                if (!mode) return null;
+                const current = getLineOverride(mode.id);
+                const currentColor = current?.color || mode.color;
+                const currentWidth = current?.strokeWidth ?? 0.05;
+                const currentDash = current?.dash ?? null;
+
+                return (
+                  <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-slate-700">
+                        Belijning aanpassen: {mode.label}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setLineSettingsModeId(null)}
+                        className="text-slate-400 hover:text-slate-600"
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
+
+                    <div className="flex flex-wrap items-end gap-3">
+                      {/* Kleur */}
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[10px] font-medium text-slate-500">Kleur</span>
+                        <input
+                          type="color"
+                          defaultValue={currentColor}
+                          id={`line-color-${mode.id}`}
+                          className="h-8 w-12 cursor-pointer rounded border border-slate-300"
+                        />
+                      </label>
+
+                      {/* Lijndikte */}
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[10px] font-medium text-slate-500">Dikte (cm)</span>
+                        <select
+                          defaultValue={currentWidth}
+                          id={`line-width-${mode.id}`}
+                          className="rounded-lg border-slate-300 text-xs py-1"
+                        >
+                          <option value="0.03">3 cm</option>
+                          <option value="0.05">5 cm (NISAV)</option>
+                          <option value="0.08">8 cm</option>
+                          <option value="0.10">10 cm</option>
+                          <option value="0.15">15 cm</option>
+                        </select>
+                      </label>
+
+                      {/* Streepjespatroon */}
+                      <label className="flex flex-col gap-1">
+                        <span className="text-[10px] font-medium text-slate-500">Patroon</span>
+                        <select
+                          defaultValue={currentDash ?? 'solid'}
+                          id={`line-dash-${mode.id}`}
+                          className="rounded-lg border-slate-300 text-xs py-1"
+                        >
+                          {DASH_PATTERNS.map((p) => (
+                            <option key={p.id} value={p.id}>{p.label}</option>
+                          ))}
+                        </select>
+                      </label>
+
+                      {/* Acties */}
+                      <div className="flex gap-1.5 ml-auto">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const color = document.getElementById(`line-color-${mode.id}`)?.value;
+                            const width = parseFloat(document.getElementById(`line-width-${mode.id}`)?.value);
+                            const dashId = document.getElementById(`line-dash-${mode.id}`)?.value;
+                            const dash = DASH_PATTERNS.find((p) => p.id === dashId)?.value ?? null;
+                            handleSaveLineOverride(mode.id, { color, strokeWidth: width, dash });
+                            setLineSettingsModeId(null);
+                          }}
+                          className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700"
+                        >
+                          Toepassen
+                        </button>
+                        {current && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              handleResetLineOverride(mode.id);
+                              setLineSettingsModeId(null);
+                            }}
+                            className="flex items-center gap-1 rounded-lg border border-slate-300 px-2 py-1.5 text-xs text-slate-600 hover:bg-slate-100"
+                            title="Herstel NISAV-standaard"
+                          >
+                            <RotateCcw size={12} />
+                            Reset
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
+
               {fitHint && (
                 <span className="text-[10px] text-slate-400 mt-0.5">{fitHint}</span>
               )}
@@ -506,6 +650,7 @@ const PlannerTab = ({
             style={{ borderColor: activePhaseTab?.color || '#E2E8F0' }}
           >
             <PlattegrondCanvas
+              key={`canvas-${lineOverridesVersion}`}
               venue={venue}
               venueDimensions={venueDimensions}
               placements={placements}

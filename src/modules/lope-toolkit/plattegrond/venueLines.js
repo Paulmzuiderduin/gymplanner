@@ -26,6 +26,7 @@ import {
   neededHall,
   buildVariantLines,
 } from './courtGeometry.js';
+import { applyLineOverrides, linePreferences } from '../linePreferences.js';
 
 // Re-export for consumers
 export {
@@ -86,9 +87,12 @@ export const getDefaultActiveLineModes = (venue, dimensions) => {
  * Bouw alle lijn-elementen voor de actieve varianten in een indoor venue.
  * Elementen worden gesorteerd op zOrder (grootste veld onderop, NISAV).
  */
-const buildIndoorLines = ({ width, height }, activeModeIds = []) => {
+const buildIndoorLines = ({ width, height }, activeModeIds = [], lineOverrides = null) => {
   const hall = { width, height };
   const modes = Array.isArray(activeModeIds) ? activeModeIds : [activeModeIds];
+
+  // Laad opgeslagen overrides als die niet expliciet zijn meegegeven
+  const overrides = lineOverrides ?? linePreferences.load();
 
   // Verzamel elementen per variant met zOrder
   const elementsWithZ = [];
@@ -100,7 +104,14 @@ const buildIndoorLines = ({ width, height }, activeModeIds = []) => {
     const fit = computeMaxCopies(variant, hall);
     if (!fit.fits) continue; // sla niet-passende varianten over
 
-    const elements = buildVariantLines(variant, hall);
+    let elements = buildVariantLines(variant, hall);
+
+    // Pas per-sport overrides toe (kleur, dikte, streepjespatroon)
+    const override = overrides[modeId];
+    if (override) {
+      elements = applyLineOverrides(elements, override);
+    }
+
     for (const el of elements) {
       elementsWithZ.push({ el, zOrder: variant.zOrder });
     }
