@@ -300,16 +300,36 @@ const App = ({ initialStandalone = false, onHome }) => {
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
-      <header className="border-b border-slate-200 bg-white">
+      <header
+        className="border-b border-slate-200 bg-white"
+        onClick={(event) => {
+          if (!onHome || event.target.closest?.('button, a, input, select, textarea')) return;
+          onHome();
+        }}
+      >
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4 px-4 py-4">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-slate-600">
-              Lichamelijke Opvoeding · HAN
-            </p>
-            <h1 className="mt-0.5 text-xl font-extrabold tracking-tight text-slate-900">
-              Lesvoorbereiding & Plattegrond
-            </h1>
-          </div>
+          <a
+            href="/"
+            onClick={(event) => {
+              if (onHome) {
+                event.preventDefault();
+                onHome();
+              }
+            }}
+            className="flex items-center gap-3 rounded-xl text-left transition hover:opacity-80 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            aria-label="GymPlanner — terug naar startpagina"
+            title="Terug naar startpagina"
+          >
+            <img src="/logo-mark.svg" alt="" className="h-11 w-11 shrink-0" />
+            <div>
+              <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-slate-600">
+                GymPlanner · Lichamelijke Opvoeding
+              </p>
+              <h1 className="mt-0.5 text-xl font-extrabold tracking-tight text-slate-900">
+                Lesvoorbereiding & Plattegrond
+              </h1>
+            </div>
+          </a>
           <div className="flex flex-wrap gap-2">
             {onHome && (
               <button

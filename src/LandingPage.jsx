@@ -25,12 +25,13 @@ const LandingPage = ({ onOpenPlanner, onOpenStandalone }) => {
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-5">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.2em] text-emerald-800">
-              GymPlanner
-            </p>
-            <p className="mt-1 text-sm text-slate-600">Lichamelijke Opvoeding · HAN</p>
-          </div>
+          <a
+            href="/"
+            className="flex items-center rounded-xl transition hover:opacity-80 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+            aria-label="GymPlanner — startpagina"
+          >
+            <img src="/logo.svg" alt="GymPlanner — Lichamelijke Opvoeding" className="h-14 w-auto" />
+          </a>
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-medium text-slate-600">
               Lokaal in je browser
