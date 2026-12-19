@@ -21,13 +21,17 @@ describe('feedback form configuration', () => {
     assert.equal(FEATURE_SUBJECT, 'Featureaanvraag – GymPlanner');
   });
 
-  it('renders a real POST form with required feedback and a direct-email fallback', () => {
+  it('renders a real POST form with required feedback and a copy-email fallback', () => {
     const source = readSource('../../src/modules/lope-toolkit/FeedbackButton.jsx');
     assert.match(source, /action=\{FEEDBACK_FORM_ACTION\}/);
     assert.match(source, /method="POST"/);
     assert.match(source, /name="feedback"/);
     assert.match(source, /required/);
-    assert.match(source, /href=\{FEEDBACK_MAILTO\}/);
+    assert.match(source, /navigator\.clipboard/);
+    assert.match(source, /document\.execCommand/);
+    assert.match(source, /Kopieer e-mailadres/);
+    assert.match(source, /\{FEEDBACK_EMAIL\}/);
+    assert.doesNotMatch(source, /href=\{FEEDBACK_MAILTO\}/);
     assert.match(source, /name="_subject"/);
     assert.match(source, /name="type"/);
   });

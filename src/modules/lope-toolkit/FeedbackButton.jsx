@@ -1,9 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Mail, MessageSquare, Send, X } from 'lucide-react';
+import { Copy, MessageSquare, Send, X } from 'lucide-react';
 import {
   FEEDBACK_EMAIL,
   FEEDBACK_FORM_ACTION,
-  FEEDBACK_MAILTO,
   FEEDBACK_SUBJECT,
   FEATURE_SUBJECT,
 } from './feedbackConfig';
@@ -17,6 +16,7 @@ import {
  */
 export const FeedbackButton = ({ feature = false }) => {
   const [open, setOpen] = useState(false);
+  const [emailCopyStatus, setEmailCopyStatus] = useState('idle');
   const dialogRef = useRef(null);
   const feedbackRef = useRef(null);
   const isFeature = feature;
@@ -30,6 +30,32 @@ export const FeedbackButton = ({ feature = false }) => {
   const placeholder = isFeature
     ? 'Bijvoorbeeld: een filter om lessons te zoeken ...'
     : 'Bijvoorbeeld: de plattegrond is goed, maar ...';
+
+  const copyEmail = async () => {
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(FEEDBACK_EMAIL);
+      } else {
+        const field = document.createElement('textarea');
+        field.value = FEEDBACK_EMAIL;
+        field.setAttribute('readonly', '');
+        field.style.position = 'fixed';
+        field.style.opacity = '0';
+        document.body.appendChild(field);
+        field.select();
+        let copied = false;
+        try {
+          copied = document.execCommand('copy');
+        } finally {
+          field.remove();
+        }
+        if (!copied) throw new Error('Clipboard copy failed');
+      }
+      setEmailCopyStatus('copied');
+    } catch {
+      setEmailCopyStatus('error');
+    }
+  };
 
   useEffect(() => {
     if (!open) return undefined;
@@ -76,7 +102,10 @@ export const FeedbackButton = ({ feature = false }) => {
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          setEmailCopyStatus('idle');
+          setOpen(true);
+        }}
         aria-haspopup="dialog"
         className="flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
       >
@@ -182,14 +211,20 @@ export const FeedbackButton = ({ feature = false }) => {
                   <Send size={15} />
                   {submitLabel}
                 </button>
-                <a
-                  href={FEEDBACK_MAILTO}
+                <button
+                  type="button"
+                  onClick={copyEmail}
                   className="flex items-center gap-1.5 text-sm font-semibold text-slate-600 underline-offset-4 hover:underline"
                 >
-                  <Mail size={14} />
-                  Of mail direct
-                </a>
+                  <Copy size={14} />
+                  {emailCopyStatus === 'copied' ? 'E-mailadres gekopieerd' : 'Kopieer e-mailadres'}
+                </button>
               </div>
+              <p className="text-xs text-slate-500" aria-live="polite">
+                Direct mailen naar <span className="font-medium text-slate-700">{FEEDBACK_EMAIL}</span>.
+                {emailCopyStatus === 'copied' && ' E-mailadres gekopieerd.'}
+                {emailCopyStatus === 'error' && ' Kopiëren niet gelukt; selecteer het adres handmatig.'}
+              </p>
               <p className="text-xs text-slate-500">
                 Na verzenden opent FormSubmit in een nieuw tabblad voor de bevestiging.
               </p>
