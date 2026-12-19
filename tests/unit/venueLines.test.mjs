@@ -342,15 +342,18 @@ describe('court geometry — NISAV standard met fit-validatie', () => {
     assert.ok(rects.length >= 4);
   });
 
-  it('athletics track heeft ovale baan met 8 banen', () => {
+  it('athletics track heeft rechte sprintbaan met 8 banen (HAN-aanpak)', () => {
     const venue = venueLookup['atletiek-standard'];
     const elements = venue.buildLineLayers(venue.defaultDimensions);
-    // Nieuwe implementatie gebruikt paths voor ovale baanlijnen
-    const paths = elements.filter((e) => e.type === 'path');
-    // Buitenlijn + 8 baanlijnen + infield = minimaal 9 paths
-    assert.ok(paths.length >= 9, `verwacht >=9 paden, kreeg ${paths.length}`);
-    // Start/finish lijnen
+    // HAN-aanpak: rechte 60m sprintbaan, geen ovaal
+    // Buitenrand = 1 rect
+    const rects = elements.filter((e) => e.type === 'rect');
+    assert.ok(rects.length >= 1, `verwacht >=1 rect (buitenrand), kreeg ${rects.length}`);
+    // 7 baan-scheidingslijnen + start + finish + wisselzones = minimaal 9 lijnen
     const lines = elements.filter((e) => e.type === 'line');
-    assert.ok(lines.length >= 2, 'start/finish lijnen aanwezig');
+    assert.ok(lines.length >= 9, `verwacht >=9 lijnen (7 baan + start/finish + wissel), kreeg ${lines.length}`);
+    // Geen ovale paths meer
+    const paths = elements.filter((e) => e.type === 'path');
+    assert.ok(paths.length === 0, `verwacht 0 paden (geen ovaal), kreeg ${paths.length}`);
   });
 });

@@ -265,6 +265,97 @@ const SymbolStrings = {
   paddle: (c) => `
     <circle cx="55" cy="32" r="20" stroke="${c}" ${STROKE}/>
     <line x1="42" y1="48" x2="22" y2="85" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round"/>`,
+
+  // --- Gesplitste bal-glyphs (was: allemaal 'ball') ---
+  'table-tennis-ball': (c) => `
+    <circle cx="50" cy="50" r="30" stroke="${c}" ${STROKE}/>
+    <path d="M25 35 Q50 50 75 35" stroke="${c}" stroke-width="${SW * 0.5}" fill="none" stroke-linecap="round"/>
+    <path d="M25 65 Q50 50 75 65" stroke="${c}" stroke-width="${SW * 0.5}" fill="none" stroke-linecap="round"/>`,
+  softball: (c) => `
+    <circle cx="50" cy="50" r="34" stroke="${c}" ${STROKE}/>
+    <path d="M30 30 L40 40 M40 30 L30 40" stroke="${c}" stroke-width="${SW * 0.5}" fill="none" stroke-linecap="round"/>
+    <path d="M60 30 L70 40 M70 30 L60 40" stroke="${c}" stroke-width="${SW * 0.5}" fill="none" stroke-linecap="round"/>
+    <path d="M30 60 L40 70 M40 60 L30 70" stroke="${c}" stroke-width="${SW * 0.5}" fill="none" stroke-linecap="round"/>
+    <path d="M60 60 L70 70 M70 60 L60 70" stroke="${c}" stroke-width="${SW * 0.5}" fill="none" stroke-linecap="round"/>`,
+  'foam-ball': (c) => `
+    <circle cx="50" cy="50" r="34" stroke="${c}" ${STROKE}/>
+    <circle cx="38" cy="38" r="2" fill="${c}" stroke="none"/>
+    <circle cx="58" cy="34" r="2" fill="${c}" stroke="none"/>
+    <circle cx="66" cy="52" r="2" fill="${c}" stroke="none"/>
+    <circle cx="42" cy="62" r="2" fill="${c}" stroke="none"/>
+    <circle cx="56" cy="66" r="2" fill="${c}" stroke="none"/>
+    <circle cx="34" cy="52" r="2" fill="${c}" stroke="none"/>`,
+  'play-ball': (c) => `
+    <circle cx="50" cy="50" r="34" stroke="${c}" ${STROKE}/>
+    <path d="M50 30 L54 44 L68 44 L57 53 L61 67 L50 58 L39 67 L43 53 L32 44 L46 44 Z" stroke="${c}" stroke-width="${SW * 0.5}" fill="none" stroke-linejoin="round"/>`,
+  'shot-put': (c) => `
+    <circle cx="50" cy="46" r="30" stroke="${c}" ${STROKE} fill="${c}" fill-opacity="0.15"/>
+    <line x1="22" y1="76" x2="78" y2="76" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round"/>
+    <circle cx="50" cy="46" r="20" stroke="${c}" stroke-width="${SW * 0.5}" fill="none"/>`,
+  'bounce-ball': (c) => `
+    <circle cx="50" cy="42" r="26" stroke="${c}" ${STROKE}/>
+    <path d="M20 80 Q35 70 50 80 Q65 90 80 80" stroke="${c}" stroke-width="${SW * 0.6}" fill="none" stroke-linecap="round"/>
+    <path d="M28 90 Q40 82 50 88" stroke="${c}" stroke-width="${SW * 0.4}" opacity="0.6" fill="none" stroke-linecap="round"/>`,
+  'beach-ball': (c) => `
+    <circle cx="50" cy="50" r="34" stroke="${c}" ${STROKE}/>
+    <path d="M50 16 Q30 50 50 84" stroke="${c}" stroke-width="${SW * 0.5}" fill="none" stroke-linecap="round"/>
+    <path d="M50 16 Q70 50 50 84" stroke="${c}" stroke-width="${SW * 0.5}" fill="none" stroke-linecap="round"/>
+    <path d="M20 35 Q50 42 80 35" stroke="${c}" stroke-width="${SW * 0.5}" fill="none" stroke-linecap="round"/>
+    <path d="M20 65 Q50 58 80 65" stroke="${c}" stroke-width="${SW * 0.5}" fill="none" stroke-linecap="round"/>`,
+
+  // --- Gesplitste ring-glyphs (was: allemaal 'ring') ---
+  gatenbal: (c) => `
+    <circle cx="50" cy="50" r="34" stroke="${c}" stroke-width="${SW * 1.5}" fill="none" stroke-linecap="round"/>
+    <circle cx="50" cy="50" r="18" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>
+    <circle cx="50" cy="20" r="3" fill="${c}" stroke="none"/>
+    <circle cx="50" cy="80" r="3" fill="${c}" stroke="none"/>
+    <circle cx="20" cy="50" r="3" fill="${c}" stroke="none"/>
+    <circle cx="80" cy="50" r="3" fill="${c}" stroke="none"/>
+    <circle cx="29" cy="29" r="3" fill="${c}" stroke="none"/>
+    <circle cx="71" cy="71" r="3" fill="${c}" stroke="none"/>
+    <circle cx="71" cy="29" r="3" fill="${c}" stroke="none"/>
+    <circle cx="29" cy="71" r="3" fill="${c}" stroke="none"/>`,
+  'hula-hoop': (c) => `
+    <circle cx="50" cy="50" r="38" stroke="${c}" stroke-width="${SW * 1.2}" fill="none" stroke-linecap="round"/>
+    <circle cx="50" cy="50" r="30" stroke="${c}" stroke-width="${SW * 0.4}" opacity="0.4" fill="none"/>`,
+  'throwing-rings': (c) => `
+    <ellipse cx="50" cy="70" rx="28" ry="10" stroke="${c}" ${STROKE}/>
+    <ellipse cx="50" cy="50" rx="24" ry="8" stroke="${c}" ${STROKE}/>
+    <ellipse cx="50" cy="32" rx="20" ry="7" stroke="${c}" ${STROKE}/>`,
+
+  // --- Gesplitste racket-glyphs (was: allemaal 'racket') ---
+  'badminton-racket': (c) => `
+    <ellipse cx="58" cy="30" rx="18" ry="24" stroke="${c}" ${STROKE}/>
+    <line x1="48" y1="14" x2="48" y2="46" stroke="${c}" stroke-width="${SW * 0.3}" opacity="0.5" fill="none"/>
+    <line x1="58" y1="8" x2="58" y2="52" stroke="${c}" stroke-width="${SW * 0.3}" opacity="0.5" fill="none"/>
+    <line x1="68" y1="14" x2="68" y2="46" stroke="${c}" stroke-width="${SW * 0.3}" opacity="0.5" fill="none"/>
+    <line x1="42" y1="30" x2="74" y2="30" stroke="${c}" stroke-width="${SW * 0.3}" opacity="0.5" fill="none"/>
+    <line x1="46" y1="50" x2="28" y2="90" stroke="${c}" stroke-width="${SW * 0.8}" fill="none" stroke-linecap="round"/>`,
+  'tennis-racket': (c) => `
+    <ellipse cx="56" cy="32" rx="24" ry="28" stroke="${c}" ${STROKE}/>
+    <line x1="42" y1="14" x2="42" y2="50" stroke="${c}" stroke-width="${SW * 0.4}" opacity="0.5" fill="none"/>
+    <line x1="56" y1="6" x2="56" y2="58" stroke="${c}" stroke-width="${SW * 0.4}" opacity="0.5" fill="none"/>
+    <line x1="70" y1="14" x2="70" y2="50" stroke="${c}" stroke-width="${SW * 0.4}" opacity="0.5" fill="none"/>
+    <line x1="36" y1="32" x2="76" y2="32" stroke="${c}" stroke-width="${SW * 0.4}" opacity="0.5" fill="none"/>
+    <line x1="42" y1="56" x2="22" y2="88" stroke="${c}" stroke-width="${SW * 1.4}" fill="none" stroke-linecap="round"/>`,
+  'squash-racket': (c) => `
+    <path d="M58 10 Q78 20 74 40 Q70 56 54 54 Q40 50 42 32 Q44 14 58 10 Z" stroke="${c}" ${STROKE}/>
+    <line x1="50" y1="18" x2="50" y2="48" stroke="${c}" stroke-width="${SW * 0.3}" opacity="0.5" fill="none"/>
+    <line x1="62" y1="14" x2="62" y2="50" stroke="${c}" stroke-width="${SW * 0.3}" opacity="0.5" fill="none"/>
+    <line x1="44" y1="32" x2="70" y2="32" stroke="${c}" stroke-width="${SW * 0.3}" opacity="0.5" fill="none"/>
+    <line x1="48" y1="54" x2="34" y2="82" stroke="${c}" stroke-width="${SW * 1.0}" fill="none" stroke-linecap="round"/>`,
+
+  // --- Gesplitste box-glyphs (was: allemaal 'box') ---
+  plinth: (c) => `
+    <rect x="6" y="55" width="88" height="30" rx="3" stroke="${c}" ${STROKE}/>
+    <line x1="6" y1="65" x2="94" y2="65" stroke="${c}" stroke-width="${SW * 0.5}" fill="none"/>
+    <path d="M6 55 L16 45 L84 45 L94 55" stroke="${c}" stroke-width="${SW * 0.6}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>`,
+  'box-part': (c) => `
+    <rect x="20" y="35" width="60" height="50" rx="3" stroke="${c}" ${STROKE}/>
+    <path d="M20 35 L30 22 L80 22 L90 35" stroke="${c}" stroke-width="${SW * 0.6}" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    <line x1="80" y1="35" x2="80" y2="22" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>
+    <line x1="80" y1="85" x2="90" y2="72" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>
+    <line x1="90" y1="35" x2="90" y2="72" stroke="${c}" stroke-width="${SW * 0.6}" fill="none"/>`,
   // --- Doelen en baskets ---
   basket: (c) => `
     <rect x="15" y="10" width="70" height="45" rx="3" stroke="${c}" ${STROKE}/>

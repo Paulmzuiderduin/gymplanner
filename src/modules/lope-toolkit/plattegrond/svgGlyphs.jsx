@@ -517,6 +517,168 @@ const SymbolGlyphs = {
       <line x1="42" y1="48" x2="22" y2="85" strokeWidth={STROKE_WIDTH * 1.2} />
     </g>
   ),
+
+  // --- Gesplitste bal-glyphs (was: allemaal 'ball') ---
+  'table-tennis-ball': (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      <circle cx="50" cy="50" r="30" />
+      {/* Naadlijn */}
+      <path d="M25 35 Q50 50 75 35" strokeWidth={STROKE_WIDTH * 0.5} />
+      <path d="M25 65 Q50 50 75 65" strokeWidth={STROKE_WIDTH * 0.5} />
+    </g>
+  ),
+  softball: (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      <circle cx="50" cy="50" r="34" />
+      {/* Kruisstiksels (softbal) */}
+      <path d="M30 30 L40 40 M40 30 L30 40" strokeWidth={STROKE_WIDTH * 0.5} />
+      <path d="M60 30 L70 40 M70 30 L60 40" strokeWidth={STROKE_WIDTH * 0.5} />
+      <path d="M30 60 L40 70 M40 60 L30 70" strokeWidth={STROKE_WIDTH * 0.5} />
+      <path d="M60 60 L70 70 M70 60 L60 70" strokeWidth={STROKE_WIDTH * 0.5} />
+    </g>
+  ),
+  'foam-ball': (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      <circle cx="50" cy="50" r="34" />
+      {/* Spons-achtige stippen */}
+      <circle cx="38" cy="38" r="2" fill={color} stroke="none" />
+      <circle cx="58" cy="34" r="2" fill={color} stroke="none" />
+      <circle cx="66" cy="52" r="2" fill={color} stroke="none" />
+      <circle cx="42" cy="62" r="2" fill={color} stroke="none" />
+      <circle cx="56" cy="66" r="2" fill={color} stroke="none" />
+      <circle cx="34" cy="52" r="2" fill={color} stroke="none" />
+    </g>
+  ),
+  'play-ball': (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      <circle cx="50" cy="50" r="34" />
+      {/* Ster-patroon */}
+      <path d="M50 30 L54 44 L68 44 L57 53 L61 67 L50 58 L39 67 L43 53 L32 44 L46 44 Z" strokeWidth={STROKE_WIDTH * 0.5} />
+    </g>
+  ),
+  'shot-put': (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Zware kogel: gevulde cirkel met platte onderkant */}
+      <circle cx="50" cy="46" r="30" fill={color} fillOpacity="0.15" />
+      <line x1="22" y1="76" x2="78" y2="76" strokeWidth={STROKE_WIDTH * 1.2} />
+      {/* Zwaarte-indicatie: doble ring */}
+      <circle cx="50" cy="46" r="20" strokeWidth={STROKE_WIDTH * 0.5} />
+    </g>
+  ),
+  'bounce-ball': (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      <circle cx="50" cy="42" r="26" />
+      {/* Bewegingslijnen (stuiteren) */}
+      <path d="M20 80 Q35 70 50 80 Q65 90 80 80" strokeWidth={STROKE_WIDTH * 0.6} />
+      <path d="M28 90 Q40 82 50 88" strokeWidth={STROKE_WIDTH * 0.4} opacity="0.6" />
+    </g>
+  ),
+  'beach-ball': (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      <circle cx="50" cy="50" r="34" />
+      {/* Gebogen segmenten (strandbal) */}
+      <path d="M50 16 Q30 50 50 84" strokeWidth={STROKE_WIDTH * 0.5} />
+      <path d="M50 16 Q70 50 50 84" strokeWidth={STROKE_WIDTH * 0.5} />
+      <path d="M20 35 Q50 42 80 35" strokeWidth={STROKE_WIDTH * 0.5} />
+      <path d="M20 65 Q50 58 80 65" strokeWidth={STROKE_WIDTH * 0.5} />
+    </g>
+  ),
+
+  // --- Gesplitste ring-glyphs (was: allemaal 'ring') ---
+  gatenbal: (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Ring met gaten */}
+      <circle cx="50" cy="50" r="34" strokeWidth={STROKE_WIDTH * 1.5} />
+      <circle cx="50" cy="50" r="18" strokeWidth={STROKE_WIDTH * 0.6} />
+      {/* Gaten in de ring */}
+      <circle cx="50" cy="20" r="3" fill={color} stroke="none" />
+      <circle cx="50" cy="80" r="3" fill={color} stroke="none" />
+      <circle cx="20" cy="50" r="3" fill={color} stroke="none" />
+      <circle cx="80" cy="50" r="3" fill={color} stroke="none" />
+      <circle cx="29" cy="29" r="3" fill={color} stroke="none" />
+      <circle cx="71" cy="71" r="3" fill={color} stroke="none" />
+      <circle cx="71" cy="29" r="3" fill={color} stroke="none" />
+      <circle cx="29" cy="71" r="3" fill={color} stroke="none" />
+    </g>
+  ),
+  'hula-hoop': (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Grote dunne hoepel */}
+      <circle cx="50" cy="50" r="38" strokeWidth={STROKE_WIDTH * 1.2} />
+      <circle cx="50" cy="50" r="30" strokeWidth={STROKE_WIDTH * 0.4} opacity="0.4" />
+    </g>
+  ),
+  'throwing-rings': (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Drie gestapelde werpringen */}
+      <ellipse cx="50" cy="70" rx="28" ry="10" />
+      <ellipse cx="50" cy="50" rx="24" ry="8" />
+      <ellipse cx="50" cy="32" rx="20" ry="7" />
+    </g>
+  ),
+
+  // --- Gesplitste racket-glyphs (was: allemaal 'racket') ---
+  'badminton-racket': (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Langwerpig ovaal blad */}
+      <ellipse cx="58" cy="30" rx="18" ry="24" />
+      {/* Fijn snarpatroon */}
+      <line x1="48" y1="14" x2="48" y2="46" strokeWidth={STROKE_WIDTH * 0.3} opacity="0.5" />
+      <line x1="58" y1="8" x2="58" y2="52" strokeWidth={STROKE_WIDTH * 0.3} opacity="0.5" />
+      <line x1="68" y1="14" x2="68" y2="46" strokeWidth={STROKE_WIDTH * 0.3} opacity="0.5" />
+      <line x1="42" y1="30" x2="74" y2="30" strokeWidth={STROKE_WIDTH * 0.3} opacity="0.5" />
+      {/* Lange dunne steel */}
+      <line x1="46" y1="50" x2="28" y2="90" strokeWidth={STROKE_WIDTH * 0.8} />
+    </g>
+  ),
+  'tennis-racket': (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Groot rond blad */}
+      <ellipse cx="56" cy="32" rx="24" ry="28" />
+      {/* Grof snarpatroon */}
+      <line x1="42" y1="14" x2="42" y2="50" strokeWidth={STROKE_WIDTH * 0.4} opacity="0.5" />
+      <line x1="56" y1="6" x2="56" y2="58" strokeWidth={STROKE_WIDTH * 0.4} opacity="0.5" />
+      <line x1="70" y1="14" x2="70" y2="50" strokeWidth={STROKE_WIDTH * 0.4} opacity="0.5" />
+      <line x1="36" y1="32" x2="76" y2="32" strokeWidth={STROKE_WIDTH * 0.4} opacity="0.5" />
+      {/* Stevige steel */}
+      <line x1="42" y1="56" x2="22" y2="88" strokeWidth={STROKE_WIDTH * 1.4} />
+    </g>
+  ),
+  'squash-racket': (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Traanvormig klein blad */}
+      <path d="M58 10 Q78 20 74 40 Q70 56 54 54 Q40 50 42 32 Q44 14 58 10 Z" />
+      {/* Minimaal snarpatroon */}
+      <line x1="50" y1="18" x2="50" y2="48" strokeWidth={STROKE_WIDTH * 0.3} opacity="0.5" />
+      <line x1="62" y1="14" x2="62" y2="50" strokeWidth={STROKE_WIDTH * 0.3} opacity="0.5" />
+      <line x1="44" y1="32" x2="70" y2="32" strokeWidth={STROKE_WIDTH * 0.3} opacity="0.5" />
+      {/* Korte steel */}
+      <line x1="48" y1="54" x2="34" y2="82" strokeWidth={STROKE_WIDTH * 1.0} />
+    </g>
+  ),
+
+  // --- Gesplitste box-glyphs (was: allemaal 'box') ---
+  plinth: (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Lage brede plint */}
+      <rect x="6" y="55" width="88" height="30" rx="3" />
+      <line x1="6" y1="65" x2="94" y2="65" strokeWidth={STROKE_WIDTH * 0.5} />
+      {/* Bovenkant (3D-effect) */}
+      <path d="M6 55 L16 45 L84 45 L94 55" strokeWidth={STROKE_WIDTH * 0.6} />
+    </g>
+  ),
+  'box-part': (color) => (
+    <g stroke={color} {...STROKE_PROPS}>
+      {/* Enkel kastdeel: kubus met 3D-bovenaanzicht */}
+      <rect x="20" y="35" width="60" height="50" rx="3" />
+      {/* Bovenvlak */}
+      <path d="M20 35 L30 22 L80 22 L90 35" strokeWidth={STROKE_WIDTH * 0.6} />
+      {/* Zijkant */}
+      <line x1="80" y1="35" x2="80" y2="22" strokeWidth={STROKE_WIDTH * 0.6} />
+      <line x1="80" y1="85" x2="90" y2="72" strokeWidth={STROKE_WIDTH * 0.6} />
+      <line x1="90" y1="35" x2="90" y2="72" strokeWidth={STROKE_WIDTH * 0.6} />
+    </g>
+  ),
   // --- Doelen en baskets ---
   basket: (color) => (
     <g stroke={color} {...STROKE_PROPS}>

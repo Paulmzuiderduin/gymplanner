@@ -4,8 +4,10 @@ import {
   FileText,
   FolderPlus,
   Move3D,
+  PenTool,
 } from 'lucide-react';
 import PlannerTab from './plattegrond/PlannerTab';
+import StandalonePlanner from './plattegrond/StandalonePlanner';
 import LvfWorkflow from './lvf/LvfWorkflow';
 import { exportLvfAsPdf } from './lvf/lvfExport';
 import { createEmptyData, createLesson, createSampleData } from './dataModel';
@@ -17,6 +19,7 @@ import { formatLessonDate } from './calculations';
 const TABS = [
   { id: 'planner', label: 'Plattegrond', icon: Move3D },
   { id: 'lvf', label: 'Lesvoorbereiding (LVF)', icon: FileText },
+  { id: 'tekenprogramma', label: 'Tekenprogramma', icon: PenTool },
 ];
 
 const clone = (value) => {
@@ -316,7 +319,9 @@ const App = () => {
             })}
           </div>
 
-          {!currentLesson ? (
+          {activeTab === 'tekenprogramma' ? (
+            <StandalonePlanner showToast={showToast} />
+          ) : !currentLesson ? (
             <div className="rounded-2xl border border-slate-200 bg-white p-12 text-center">
               <Calendar size={36} className="mx-auto text-slate-300" />
               <p className="mt-3 text-sm text-slate-500">Geen les geselecteerd</p>
