@@ -184,8 +184,10 @@ export const createLvfMeta = () => ({
  * N1 has a single beweegdoel; N2/N3/N4 have differentiated goals.
  */
 export const createLeerlijnEnBeweegdoel = (config) => {
+  // Gebruik de eerste optie uit het format als default (consistent met UI)
+  const defaultOnderwijs = config.onderwijsOpties?.[0]?.label || '';
   const base = {
-    onderwijsType: ONDERWIJS_TYPES[1],
+    onderwijsType: defaultOnderwijs,
     leerlijnPO: '',
     leerlijnVO: '',
     doelstellingDoeldomein: '',
@@ -408,24 +410,30 @@ export const getLvfCompletion = (lvf) => {
   const config = getFormatConfig(lvf.format);
   const sections = [];
 
-  // Meta section (all formats)
+  // Meta section (all formats) — inclusief lessonDate
   sections.push({
     id: 'meta',
     label: 'Algemene gegevens',
     fields: [
       lvf.meta.studentName,
       lvf.meta.classLabel,
+      lvf.meta.lessonDate,
       lvf.meta.verschijningsvorm,
       lvf.meta.didactischeRol,
     ],
   });
 
-  // Leerlijn section
+  // Leerlijn section — alle niveau's bij gedifferentieerd beweegdoel
   const leerlijnFields = [
     lvf.leerlijnEnBeweegdoel.leerlijnVO || lvf.leerlijnEnBeweegdoel.leerlijnPO,
   ];
   if (config.beweegdoelDifferentiated) {
-    leerlijnFields.push(lvf.leerlijnEnBeweegdoel.beweegdoel?.gemiddelde);
+    const bd = lvf.leerlijnEnBeweegdoel.beweegdoel;
+    if (bd && typeof bd === 'object') {
+      leerlijnFields.push(bd.onderGemiddelde, bd.gemiddelde, bd.bovenGemiddelde);
+    } else {
+      leerlijnFields.push(bd);
+    }
   } else {
     leerlijnFields.push(lvf.leerlijnEnBeweegdoel.beweegdoel);
   }
@@ -434,7 +442,7 @@ export const getLvfCompletion = (lvf) => {
   }
   sections.push({ id: 'leerlijn', label: 'Leerlijn en beweegdoel', fields: leerlijnFields });
 
-  // Verantwoording section (N4 only)
+  // Verantwoording section (N4 only) — alle 4 velden
   if (config.hasVerantwoording && lvf.verantwoording) {
     sections.push({
       id: 'verantwoording',
@@ -442,6 +450,8 @@ export const getLvfCompletion = (lvf) => {
       fields: [
         lvf.verantwoording.doelen,
         lvf.verantwoording.verschijningsvorm,
+        lvf.verantwoording.handelen,
+        lvf.verantwoording.opbouw,
       ],
     });
   }
@@ -452,16 +462,19 @@ export const getLvfCompletion = (lvf) => {
     label: 'Inleiding',
     fields: [
       lvf.inleiding.activiteitMethodiek.leertaak,
-      lvf.inleiding.didactiek.beweegaanwijzingen[0],
+      lvf.inleiding.didactiek.beweegaanwijzingen?.[0],
     ],
   });
 
-  // Kern
+  // Kern — ALLE arrangementen en belevingskernen tellen mee
   const kernArrangementen = getKernArrangementen(lvf.kern);
-  const kernFields = [kernArrangementen[0]?.leertaak];
-  if (config.kernType === 'split' && lvf.kern.belevingskernen?.[0]) {
-    kernFields.push(lvf.kern.belevingskernen[0].activiteitMethodiek?.leertaak);
+  const kernFields = kernArrangementen.map((arr) => arr?.leertaak);
+  if (config.kernType === 'split' && Array.isArray(lvf.kern.belevingskernen)) {
+    lvf.kern.belevingskernen.forEach((bev) => {
+      kernFields.push(bev?.activiteitMethodiek?.leertaak);
+    });
   }
+  if (kernFields.length === 0) kernFields.push('');
   sections.push({ id: 'kern', label: 'Kern', fields: kernFields });
 
   // Afsluiting
@@ -471,13 +484,25 @@ export const getLvfCompletion = (lvf) => {
     fields: [lvf.afsluiting.activiteitMethodiek.leertaak],
   });
 
-  // Persoonlijk doel
+  // Persoonlijk doel — inclusief criterium
   sections.push({
     id: 'persoonlijk',
     label: 'Persoonlijk doel',
     fields: [
       lvf.persoonlijkDoel.beroepsbekwaamheidId,
+      lvf.persoonlijkDoel.criterium,
       lvf.persoonlijkDoel.beschrijving,
+    ],
+  });
+
+  // Feedback & weekreflectie
+  sections.push({
+    id: 'feedback',
+    label: 'Feedback en reflectie',
+    fields: [
+      lvf.feedback?.feedbackText,
+      lvf.weekreflectie?.reflectiemodel,
+      lvf.weekreflectie?.reflectieText,
     ],
   });
 

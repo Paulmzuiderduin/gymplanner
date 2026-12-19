@@ -492,7 +492,13 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
             />
           </Field>
 
-          {lvf.leerlijnEnBeweegdoel.onderwijsType.includes('PO') ? (
+          {(() => {
+            // Bepaal PO/VO op basis van de optie-ID, niet op label-substring
+            const currentOpt = (config.onderwijsOpties || []).find(
+              (o) => o.label === lvf.leerlijnEnBeweegdoel.onderwijsType
+            );
+            const isPO = currentOpt?.id === 'PO';
+            return isPO ? (
             <Field label={config.leerlijnPOLabel || 'Leerlijn Primair onderwijs'}>
               <Select
                 value={lvf.leerlijnEnBeweegdoel.leerlijnPO}
@@ -508,7 +514,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
                 options={LEERLIJNEN_VO}
               />
             </Field>
-          )}
+          );})()}
 
           {config.hasDoeldomein && (
             <Field label="Doelstelling doeldomein">
@@ -856,7 +862,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
         subtitle="Verwerking feedback en reflectie op persoonlijk doel"
         isOpen={openSections.reflectie}
         onToggle={() => toggleSection('reflectie')}
-        isComplete={false}
+        isComplete={sectionComplete('feedback')}
         accentColor={config.accentColor}
       >
         <div className="space-y-4">

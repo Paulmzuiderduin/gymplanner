@@ -951,7 +951,11 @@ export const exportLvfAsDocx = async ({ lesson, lvf: rawLvf }) => {
   });
 
   const blob = await Packer.toBlob(doc);
-  const safeName = cleanText(lesson.title).replace(/[^a-z0-9]/gi, '-').toLowerCase() || 'les';
+  // Unicode-safe: behoud alle letters (incl. accenttekens) en cijfers
+  const safeName = cleanText(lesson.title)
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+    .toLowerCase() || 'les';
   const date = lvf.meta.lessonDate || 'concept';
 
   const objectUrl = URL.createObjectURL(blob);
