@@ -6,6 +6,20 @@ import { INVENTORY_CATEGORIES, INVENTORY_ITEMS, inventoryLookup } from '../inven
 import { VENUE_TEMPLATES, venueLookup, getDefaultActiveLineModes, getLineModesForVenue, hallHint } from './venueLines';
 import { getSectionPlacements, setSectionPlacements } from '../lvf/lvfDataModel';
 import { linePreferences, DASH_PATTERNS, DEFAULT_LINE_STYLES } from '../linePreferences';
+import {
+  generateId,
+  clampPlacementToVenue,
+  clampPlacements,
+  nextZIndex,
+  clampX,
+  clampY,
+  createMaterialPlacement,
+  createTextPlacement,
+  duplicatePlacement as dupPlacement,
+  isTextPlacement,
+  estimateTextWidth,
+  estimateTextHeight,
+} from './plannerUtils';
 
 /**
  * PlannerTab — phase-based material placement editor.
@@ -23,13 +37,6 @@ const PHASE_TABS = [
   { id: 'kern', label: 'Kern', color: '#22C55E' },
   { id: 'afsluiting', label: 'Afsluiting', color: '#F59E0B' },
 ];
-
-const generateId = () => {
-  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
-    return crypto.randomUUID();
-  }
-  return Math.random().toString(36).substring(2, 15);
-};
 
 const PlannerTab = ({
   lesson,
@@ -243,16 +250,6 @@ const PlannerTab = ({
   };
 
   // Clamp een placement binnen de venue bounds (rotatie-bewust via bounding box)
-  const clampPlacementToVenue = (p, dims) => {
-    const maxX = Math.max(0, dims.width - p.widthM);
-    const maxY = Math.max(0, dims.height - p.heightM);
-    return {
-      ...p,
-      xM: Math.max(0, Math.min(p.xM, maxX)),
-      yM: Math.max(0, Math.min(p.yM, maxY)),
-    };
-  };
-
   const handleVenueChange = (venueTemplateId) => {
     const newVenue = venueLookup[venueTemplateId];
     if (!newVenue) return;

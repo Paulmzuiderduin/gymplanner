@@ -1,6 +1,12 @@
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { Search, Trash2, Grid3X3, Magnet, Settings2, RotateCcw, X, Download, Pencil, ChevronDown, ChevronRight, Type } from 'lucide-react';
 import PlattegrondCanvas from './PlattegrondCanvas';
+import {
+  generateId,
+  clampPlacementToVenue as clampPlacement,
+  nextZIndex,
+  isTextPlacement,
+} from './plannerUtils';
 import { ItemLegendIcon } from './svgGlyphs';
 import { INVENTORY_CATEGORIES, INVENTORY_ITEMS, inventoryLookup } from '../inventory';
 import { VENUE_TEMPLATES, venueLookup, getDefaultActiveLineModes, getLineModesForVenue, hallHint } from './venueLines';
@@ -16,13 +22,6 @@ import { renderPlattegrondToPng } from './svgExport';
  */
 
 const STORAGE_KEY = 'lo-standalone-planner';
-
-const generateId = () => {
-  if (typeof crypto !== 'undefined' && crypto.randomUUID) {
-    return crypto.randomUUID();
-  }
-  return Math.random().toString(36).substring(2, 15);
-};
 
 const loadState = () => {
   if (typeof window === 'undefined') return null;
@@ -273,17 +272,6 @@ const StandalonePlanner = ({ showToast }) => {
   // -------------------------------------------------------------------------
   // Venue & line mode handlers
   // -------------------------------------------------------------------------
-
-  // Clamp een placement binnen de venue bounds
-  const clampPlacement = (p, dims) => {
-    const maxX = Math.max(0, dims.width - p.widthM);
-    const maxY = Math.max(0, dims.height - p.heightM);
-    return {
-      ...p,
-      xM: Math.max(0, Math.min(p.xM, maxX)),
-      yM: Math.max(0, Math.min(p.yM, maxY)),
-    };
-  };
 
   const handleVenueChange = (venueTemplateId) => {
     const newVenue = venueLookup[venueTemplateId];
