@@ -28,7 +28,24 @@ const loadState = () => {
   if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw ? JSON.parse(raw) : null;
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    // Valideer en normaliseer de geladen state
+    const defaults = defaultState();
+    return {
+      title: typeof parsed.title === 'string' ? parsed.title : defaults.title,
+      venueTemplateId: venueLookup[parsed.venueTemplateId] ? parsed.venueTemplateId : defaults.venueTemplateId,
+      venueDimensions:
+        parsed.venueDimensions &&
+        typeof parsed.venueDimensions.width === 'number' &&
+        typeof parsed.venueDimensions.height === 'number'
+          ? parsed.venueDimensions
+          : defaults.venueDimensions,
+      activeLineModes: Array.isArray(parsed.activeLineModes) ? parsed.activeLineModes : defaults.activeLineModes,
+      placements: Array.isArray(parsed.placements)
+        ? parsed.placements.filter((p) => p && typeof p === 'object' && typeof p.id === 'string')
+        : [],
+    };
   } catch {
     return null;
   }
@@ -135,15 +152,16 @@ const StandalonePlanner = ({ showToast }) => {
     const widthM = isFootprint ? item.width : 0.5;
     const heightM = isFootprint ? item.height : 0.5;
 
+    const maxZ = placements.reduce((max, p) => Math.max(max, p.zIndex || 0), 0);
     const count = placements.length;
-    const xM = Math.min(
+    const xM = Math.max(0, Math.min(
       Math.max(0.5, (venueDimensions.width * 0.2) + (count % 5) * 2),
       venueDimensions.width - widthM - 0.5
-    );
-    const yM = Math.min(
+    ));
+    const yM = Math.max(0, Math.min(
       Math.max(0.5, (venueDimensions.height * 0.2) + Math.floor(count / 5) * 2),
       venueDimensions.height - heightM - 0.5
-    );
+    ));
 
     const placement = {
       id: `placement_${generateId()}`,
@@ -155,7 +173,7 @@ const StandalonePlanner = ({ showToast }) => {
       rotation: 0,
       quantity: 1,
       renderMode: item.renderMode,
-      zIndex: placements.length + 1,
+      zIndex: maxZ + 1,
     };
 
     updatePlacements((prev) => [...prev, placement]);
@@ -168,6 +186,7 @@ const StandalonePlanner = ({ showToast }) => {
     const fontSize = 0.8;
     const widthM = Math.max(2, defaultText.length * fontSize * 0.55);
     const heightM = fontSize * 1.4;
+    const maxZ = placements.reduce((max, p) => Math.max(max, p.zIndex || 0), 0);
 
     const placement = {
       id: `placement_${generateId()}`,
@@ -176,12 +195,12 @@ const StandalonePlanner = ({ showToast }) => {
       fontSize,
       color: '#1E293B',
       fontWeight: 'bold',
-      xM: Number((venueDimensions.width / 2 - widthM / 2).toFixed(2)),
-      yM: Number((venueDimensions.height / 2 - heightM / 2).toFixed(2)),
+      xM: Number(Math.max(0, venueDimensions.width / 2 - widthM / 2).toFixed(2)),
+      yM: Number(Math.max(0, venueDimensions.height / 2 - heightM / 2).toFixed(2)),
       widthM: Number(widthM.toFixed(2)),
       heightM: Number(heightM.toFixed(2)),
       rotation: 0,
-      zIndex: placements.length + 1,
+      zIndex: maxZ + 1,
     };
 
     updatePlacements((prev) => [...prev, placement]);
@@ -204,12 +223,13 @@ const StandalonePlanner = ({ showToast }) => {
 
   const duplicatePlacement = () => {
     if (!selectedPlacement) return;
+    const maxZ = placements.reduce((max, p) => Math.max(max, p.zIndex || 0), 0);
     const copy = {
       ...selectedPlacement,
       id: `placement_${generateId()}`,
-      xM: Math.min(selectedPlacement.xM + 1, venueDimensions.width - selectedPlacement.widthM),
-      yM: Math.min(selectedPlacement.yM + 1, venueDimensions.height - selectedPlacement.heightM),
-      zIndex: placements.length + 1,
+      xM: Math.max(0, Math.min(selectedPlacement.xM + 1, venueDimensions.width - selectedPlacement.widthM)),
+      yM: Math.max(0, Math.min(selectedPlacement.yM + 1, venueDimensions.height - selectedPlacement.heightM)),
+      zIndex: maxZ + 1,
     };
     updatePlacements((prev) => [...prev, copy]);
     setSelectedPlacementId(copy.id);
@@ -217,12 +237,13 @@ const StandalonePlanner = ({ showToast }) => {
   };
 
   const handleDuplicateForCanvas = (placement) => {
+    const maxZ = placements.reduce((max, p) => Math.max(max, p.zIndex || 0), 0);
     const copy = {
       ...placement,
       id: `placement_${generateId()}`,
-      xM: Math.min(placement.xM + 0.5, venueDimensions.width - placement.widthM),
-      yM: Math.min(placement.yM + 0.5, venueDimensions.height - placement.heightM),
-      zIndex: placements.length + 1,
+      xM: Math.max(0, Math.min(placement.xM + 0.5, venueDimensions.width - placement.widthM)),
+      yM: Math.max(0, Math.min(placement.yM + 0.5, venueDimensions.height - placement.heightM)),
+      zIndex: maxZ + 1,
     };
     updatePlacements((prev) => [...prev, copy]);
     return copy;
@@ -253,6 +274,17 @@ const StandalonePlanner = ({ showToast }) => {
   // Venue & line mode handlers
   // -------------------------------------------------------------------------
 
+  // Clamp een placement binnen de venue bounds
+  const clampPlacement = (p, dims) => {
+    const maxX = Math.max(0, dims.width - p.widthM);
+    const maxY = Math.max(0, dims.height - p.heightM);
+    return {
+      ...p,
+      xM: Math.max(0, Math.min(p.xM, maxX)),
+      yM: Math.max(0, Math.min(p.yM, maxY)),
+    };
+  };
+
   const handleVenueChange = (venueTemplateId) => {
     const newVenue = venueLookup[venueTemplateId];
     if (!newVenue) return;
@@ -262,6 +294,10 @@ const StandalonePlanner = ({ showToast }) => {
       s.venueTemplateId = venueTemplateId;
       s.venueDimensions = dims;
       s.activeLineModes = defaultModes;
+      // Clamp placements naar nieuwe zaalgrootte
+      if (Array.isArray(s.placements)) {
+        s.placements = s.placements.map((p) => clampPlacement(p, dims));
+      }
     });
     setSelectedPlacementId('');
   };
@@ -278,6 +314,10 @@ const StandalonePlanner = ({ showToast }) => {
           const m = modes.find((mm) => mm.id === id);
           return !m || m.fits;
         });
+      }
+      // Clamp placements naar nieuwe dimensies
+      if (Array.isArray(s.placements)) {
+        s.placements = s.placements.map((p) => clampPlacement(p, newDims));
       }
     });
   };
