@@ -644,26 +644,27 @@ export const getSectionPlacements = (lesson, sectionKey) => {
 
   switch (sectionKey) {
     case 'inleiding':
-      return lesson.lvf.inleiding.organisatie.placements || [];
+      return lesson.lvf.inleiding?.organisatie?.placements || [];
     case 'kern':
-      return lesson.lvf.kern.organisatie.placements || [];
+      return lesson.lvf.kern?.organisatie?.placements || [];
     case 'afsluiting':
-      return lesson.lvf.afsluiting.organisatie.placements || [];
+      return lesson.lvf.afsluiting?.organisatie?.placements || [];
     default:
       return [];
   }
 };
 
 export const setSectionPlacements = (lvf, sectionKey, placements) => {
+  if (!lvf) return;
   switch (sectionKey) {
     case 'inleiding':
-      lvf.inleiding.organisatie.placements = placements;
+      if (lvf.inleiding?.organisatie) lvf.inleiding.organisatie.placements = placements;
       break;
     case 'kern':
-      lvf.kern.organisatie.placements = placements;
+      if (lvf.kern?.organisatie) lvf.kern.organisatie.placements = placements;
       break;
     case 'afsluiting':
-      lvf.afsluiting.organisatie.placements = placements;
+      if (lvf.afsluiting?.organisatie) lvf.afsluiting.organisatie.placements = placements;
       break;
   }
 };
