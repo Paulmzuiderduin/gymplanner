@@ -88,10 +88,7 @@ const Select = ({ value, onChange, options, placeholder = 'Kies een item...' }) 
 );
 
 const Section = ({ title, subtitle, isOpen, onToggle, isComplete, children, accentColor }) => (
-  <div
-    className="overflow-hidden rounded-2xl border border-slate-200 bg-white"
-    style={{ borderLeftColor: accentColor, borderLeftWidth: '3px' }}
-  >
+  <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
     <button
       type="button"
       onClick={onToggle}
@@ -109,7 +106,7 @@ const Section = ({ title, subtitle, isOpen, onToggle, isComplete, children, acce
       {isComplete ? (
         <span
           className="flex h-6 w-6 items-center justify-center rounded-full"
-          style={{ backgroundColor: `${accentColor}20` }}
+          style={{ backgroundColor: `${accentColor}15` }}
         >
           <Check size={14} style={{ color: accentColor }} />
         </span>
@@ -352,6 +349,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
           {LVF_FORMATS.map((format) => {
             const isActive = lvf.format === format.id;
+            const formatConfig = getFormatConfig(format.id);
             return (
               <button
                 key={format.id}
@@ -364,8 +362,14 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
                 }`}
                 title={format.description}
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold">{format.label}</span>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <span
+                      className="h-3 w-3 shrink-0 rounded-full border border-black/10"
+                      style={{ backgroundColor: formatConfig.accentColor }}
+                    />
+                    <span className="text-xs font-bold">{format.label}</span>
+                  </div>
                   {isActive && <Check size={14} className="shrink-0" />}
                 </div>
                 <p className={`mt-1 text-[10px] ${isActive ? 'text-white/60' : 'text-slate-400'}`}>
@@ -378,16 +382,15 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
       </div>
 
       {/* Header with progress and export */}
-      <div
-        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4"
-        style={{ borderTopColor: config.accentColor, borderTopWidth: '3px' }}
-      >
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4">
         <div>
           <span
             className="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider"
             style={{
-              backgroundColor: `${config.accentColor}20`,
-              color: config.accentColor,
+              backgroundColor: config.accentColor,
+              color: config.accentTextRgb
+                ? `rgb(${config.accentTextRgb.join(',')})`
+                : '#000000',
             }}
           >
             {config.label}
