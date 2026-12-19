@@ -152,6 +152,8 @@ export const FeedbackButton = ({ feature = false }) => {
             <form
               action={FEEDBACK_FORM_ACTION}
               method="POST"
+              target="_blank"
+              rel="noopener"
               className="mt-5 space-y-4"
             >
               <input type="hidden" name="_subject" value={subject} />
@@ -228,7 +230,7 @@ export const FeedbackButton = ({ feature = false }) => {
                 {emailCopyStatus === 'error' && ' Kopiëren niet gelukt; selecteer het adres handmatig.'}
               </p>
               <p className="text-xs text-slate-500">
-                Bij de eerste inzending kan FormSubmit een activeringsmail naar {FEEDBACK_EMAIL} sturen.
+                Na verzenden opent FormSubmit in een nieuw tabblad; de app blijft open. Bij de eerste inzending kan FormSubmit een activeringsmail naar {FEEDBACK_EMAIL} sturen.
               </p>
             </form>
           </div>

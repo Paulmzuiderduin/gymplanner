@@ -35,7 +35,8 @@ describe('feedback form configuration', () => {
     assert.match(source, /name="_subject"/);
     assert.match(source, /name="type"/);
     assert.match(source, /name="_url"/);
-    assert.doesNotMatch(source, /target="_blank"/);
+    assert.match(source, /target="_blank"/);
+    assert.match(source, /rel="noopener"/);
     assert.doesNotMatch(source, /rel="noreferrer"/);
     const html = readSource('../../index.html');
     assert.match(html, /<meta name="referrer" content="origin" \/>/);
