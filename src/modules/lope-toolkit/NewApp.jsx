@@ -261,7 +261,7 @@ const App = () => {
         </main>
       ) : (
         <main className="mx-auto grid max-w-[1600px] gap-6 px-4 py-6 lg:grid-cols-[260px_minmax(0,1fr)]">
-          <aside className="space-y-4">
+          <aside className="order-2 space-y-4 lg:order-1">
             <div className="rounded-2xl border border-slate-200 bg-white p-4">
               <h2 className="text-sm font-bold text-slate-900">Lessen</h2>
               <div className="mt-3 space-y-2">
@@ -347,7 +347,7 @@ const App = () => {
             )}
           </aside>
 
-          <section className="min-w-0 space-y-5">
+          <section className="order-1 min-w-0 space-y-5 lg:order-2">
             <div className="flex flex-wrap gap-2" role="tablist" aria-label="Hoofdsecties">
               {TABS.map((tab) => {
                 const Icon = tab.icon;

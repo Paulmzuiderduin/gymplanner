@@ -87,11 +87,15 @@ const Select = ({ value, onChange, options, placeholder = 'Kies een item...' }) 
   </select>
 );
 
-const Section = ({ title, subtitle, isOpen, onToggle, isComplete, children, accentColor }) => (
+const Section = ({ title, subtitle, isOpen, onToggle, isComplete, children, accentColor }) => {
+  const contentId = `section-${title.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+  return (
   <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
     <button
       type="button"
       onClick={onToggle}
+      aria-expanded={isOpen}
+      aria-controls={contentId}
       className="flex w-full items-center gap-3 px-5 py-4 text-left transition hover:bg-slate-50"
     >
       {isOpen ? (
@@ -116,9 +120,10 @@ const Section = ({ title, subtitle, isOpen, onToggle, isComplete, children, acce
         </span>
       )}
     </button>
-    {isOpen && <div className="border-t border-slate-100 px-5 py-4">{children}</div>}
+    {isOpen && <div id={contentId} className="border-t border-slate-100 px-5 py-4">{children}</div>}
   </div>
-);
+  );
+};
 
 // ---------------------------------------------------------------------------
 // STROM differentiation editor
