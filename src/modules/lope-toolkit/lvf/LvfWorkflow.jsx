@@ -50,7 +50,7 @@ const Field = ({ label, children, hint }) => (
   <label className="grid gap-1.5">
     <span className="text-xs font-semibold text-slate-700">{label}</span>
     {children}
-    {hint && <span className="text-[10px] text-slate-400">{hint}</span>}
+    {hint && <span className="text-[10px] text-slate-600">{hint}</span>}
   </label>
 );
 
@@ -60,7 +60,7 @@ const TextInput = ({ value, onChange, placeholder, type = 'text' }) => (
     value={value || ''}
     onChange={(e) => onChange(e.target.value)}
     placeholder={placeholder}
-    className="w-full rounded-lg border-slate-200 text-sm shadow-sm focus:border-blue-400 focus:ring-blue-400"
+    className="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-blue-400 focus:ring-blue-400"
   />
 );
 
@@ -70,7 +70,7 @@ const TextArea = ({ value, onChange, placeholder, rows = 3 }) => (
     onChange={(e) => onChange(e.target.value)}
     placeholder={placeholder}
     rows={rows}
-    className="w-full rounded-lg border-slate-200 text-sm shadow-sm focus:border-blue-400 focus:ring-blue-400"
+    className="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-blue-400 focus:ring-blue-400"
   />
 );
 
@@ -78,7 +78,7 @@ const Select = ({ value, onChange, options, placeholder = 'Kies een item...' }) 
   <select
     value={value || ''}
     onChange={(e) => onChange(e.target.value)}
-    className="w-full rounded-lg border-slate-200 text-sm shadow-sm focus:border-blue-400 focus:ring-blue-400"
+    className="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-blue-400 focus:ring-blue-400"
   >
     <option value="">{placeholder}</option>
     {options.map((opt) => (
@@ -95,9 +95,9 @@ const Section = ({ title, subtitle, isOpen, onToggle, isComplete, children, acce
       className="flex w-full items-center gap-3 px-5 py-4 text-left transition hover:bg-slate-50"
     >
       {isOpen ? (
-        <ChevronDown size={18} className="shrink-0 text-slate-400" />
+        <ChevronDown size={18} className="shrink-0 text-slate-600" />
       ) : (
-        <ChevronRight size={18} className="shrink-0 text-slate-400" />
+        <ChevronRight size={18} className="shrink-0 text-slate-600" />
       )}
       <div className="min-w-0 flex-1">
         <h3 className="text-sm font-bold text-slate-900">{title}</h3>
@@ -142,7 +142,7 @@ const StromEditor = ({ value, onChange, label }) => (
         </label>
       ))}
     </div>
-    <p className="mt-1.5 text-[10px] text-slate-400">Omschrijf alleen de gebruikte letters</p>
+    <p className="mt-1.5 text-[10px] text-slate-600">Omschrijf alleen de gebruikte letters</p>
   </div>
 );
 
@@ -160,11 +160,11 @@ const DidactiekEditor = ({ value, onChange }) => {
         <div className="space-y-1.5">
           {(value.beweegaanwijzingen || ['', '', '', '', '']).map((aanwijzing, i) => (
             <div key={i} className="flex items-center gap-2">
-              <span className="text-xs text-slate-400">—</span>
+              <span className="text-xs text-slate-600">—</span>
               <input
                 value={aanwijzing}
                 onChange={(e) => updateAanwijzing(i, e.target.value)}
-                className="flex-1 rounded-md border-slate-200 text-sm"
+                className="flex-1 rounded-md border-slate-300 text-sm"
                 placeholder={`Aanwijzing ${i + 1}`}
               />
             </div>
@@ -248,7 +248,7 @@ const PhasePlattegrondPreview = ({
         />
       ) : (
         <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-600">
             Nog geen materialen geplaatst voor {phaseLabel.toLowerCase()}.
           </p>
         </div>
@@ -360,7 +360,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
     <div className="space-y-4">
       {/* Format selector — all 4 formats now available */}
       <div className="rounded-2xl border border-slate-200 bg-white px-5 py-4">
-        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-400">
+        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">
           Kies je LVF-formaat
         </p>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
@@ -389,7 +389,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
                   </div>
                   {isActive && <Check size={14} className="shrink-0" />}
                 </div>
-                <p className={`mt-1 text-[10px] ${isActive ? 'text-white/60' : 'text-slate-400'}`}>
+                <p className={`mt-1 text-[10px] ${isActive ? 'text-white/60' : 'text-slate-600'}`}>
                   Jaar {format.year}
                 </p>
               </button>
@@ -817,7 +817,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
                 l.persoonlijkDoel.beroepsbekwaamheidId = e.target.value;
                 l.persoonlijkDoel.criterium = '';
               })}
-              className="w-full rounded-lg border-slate-200 text-sm shadow-sm focus:border-blue-400 focus:ring-blue-400"
+              className="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-blue-400 focus:ring-blue-400"
             >
               <option value="">Kies een beroepsbekwaamheid...</option>
               {svsCriteria.map((b) => (
@@ -829,12 +829,12 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
           {selectedBeroepsbekwaamheid && (
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4">
               <p className="mb-1 text-xs font-bold text-slate-700">{selectedBeroepsbekwaamheid.naam}</p>
-              <p className="mb-3 text-[10px] text-slate-400">{selectedBeroepsbekwaamheid.dimensie}</p>
+              <p className="mb-3 text-[10px] text-slate-600">{selectedBeroepsbekwaamheid.dimensie}</p>
               <Field label="Criterium">
                 <select
                   value={lvf.persoonlijkDoel.criterium}
                   onChange={(e) => updateLvf((l) => { l.persoonlijkDoel.criterium = e.target.value; })}
-                  className="w-full rounded-lg border-slate-200 text-sm shadow-sm focus:border-blue-400 focus:ring-blue-400"
+                  className="w-full rounded-lg border-slate-300 text-sm shadow-sm focus:border-blue-400 focus:ring-blue-400"
                 >
                   <option value="">Kies een criterium...</option>
                   {selectedBeroepsbekwaamheid.criteria.map((c, i) => (

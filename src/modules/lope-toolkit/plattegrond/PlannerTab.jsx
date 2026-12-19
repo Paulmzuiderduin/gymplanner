@@ -487,7 +487,7 @@ const PlannerTab = ({
                           className={`rounded-full p-1 transition ${
                             lineSettingsModeId === mode.id
                               ? 'bg-slate-700 text-white'
-                              : 'text-slate-400 hover:bg-slate-100 hover:text-slate-600'
+                              : 'text-slate-600 hover:bg-slate-100 hover:text-slate-600'
                           }`}
                           title="Belijning aanpassen"
                         >
@@ -517,7 +517,7 @@ const PlannerTab = ({
                       <button
                         type="button"
                         onClick={() => setLineSettingsModeId(null)}
-                        className="text-slate-400 hover:text-slate-600"
+                        className="text-slate-600 hover:text-slate-600"
                       >
                         <X size={14} />
                       </button>
@@ -602,7 +602,7 @@ const PlannerTab = ({
               })()}
 
               {fitHint && (
-                <span className="text-[10px] text-slate-400 mt-0.5">{fitHint}</span>
+                <span className="text-[10px] text-slate-600 mt-0.5">{fitHint}</span>
               )}
             </div>
           </>
@@ -654,9 +654,9 @@ const PlannerTab = ({
           </p>
 
           <div className="relative mt-3">
-            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-600" size={14} />
             <input
-              className="w-full rounded-lg border-slate-200 py-2 pl-9 text-sm"
+              className="w-full rounded-lg border-slate-300 py-2 pl-9 text-sm"
               placeholder="Zoek materiaal..."
               value={inventorySearch}
               onChange={(e) => setInventorySearch(e.target.value)}
@@ -674,14 +674,14 @@ const PlannerTab = ({
                     className="flex w-full items-center gap-2 rounded-md py-2 text-left transition hover:bg-slate-50"
                   >
                     {isOpen ? (
-                      <ChevronDown size={14} className="shrink-0 text-slate-400" />
+                      <ChevronDown size={14} className="shrink-0 text-slate-600" />
                     ) : (
-                      <ChevronRight size={14} className="shrink-0 text-slate-400" />
+                      <ChevronRight size={14} className="shrink-0 text-slate-600" />
                     )}
                     <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
                       {category.label}
                     </span>
-                    <span className="ml-auto text-[10px] font-normal text-slate-400">
+                    <span className="ml-auto text-[10px] font-normal text-slate-600">
                       ({category.items.length})
                     </span>
                   </button>
@@ -705,7 +705,7 @@ const PlannerTab = ({
                             </div>
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-xs font-semibold text-slate-800">{item.nameNl}</p>
-                              <p className="text-[10px] text-slate-400">
+                              <p className="text-[10px] text-slate-600">
                                 {item.renderMode === 'footprint'
                                   ? `${item.width}×${item.height} m`
                                   : 'symbool'}
@@ -744,7 +744,7 @@ const PlannerTab = ({
               activeLineModes={activeLineModes}
             />
           </div>
-          <p className="mt-2 text-center text-xs text-slate-400">
+          <p className="mt-2 text-center text-xs text-slate-600">
             Sleep = verplaatsen · Shift = recht · Alt = kopie · Blauw handvat = roteer · Delete = verwijder
           </p>
         </div>
@@ -777,7 +777,7 @@ const PlannerTab = ({
                     });
                   }}
                   rows={2}
-                  className="rounded-lg border-slate-200 text-sm resize-none"
+                  className="rounded-lg border-slate-300 text-sm resize-none"
                   placeholder="Voer tekst in..."
                 />
               </label>
@@ -800,7 +800,7 @@ const PlannerTab = ({
                       heightM: Number(newHeight.toFixed(2)),
                     });
                   }}
-                  className="rounded-lg border-slate-200 text-sm"
+                  className="rounded-lg border-slate-300 text-sm"
                 />
               </label>
 
@@ -835,7 +835,7 @@ const PlannerTab = ({
                   step="15"
                   value={selectedPlacement.rotation}
                   onChange={(e) => updatePlacement(selectedPlacement.id, { rotation: Number(e.target.value) || 0 })}
-                  className="rounded-lg border-slate-200 text-sm"
+                  className="rounded-lg border-slate-300 text-sm"
                 />
               </label>
 
@@ -848,7 +848,7 @@ const PlannerTab = ({
                     step="0.25"
                     value={selectedPlacement.xM}
                     onChange={(e) => updatePlacement(selectedPlacement.id, { xM: Number(e.target.value) || 0 })}
-                    className="rounded-lg border-slate-200 text-sm"
+                    className="rounded-lg border-slate-300 text-sm"
                   />
                 </label>
                 <label className="grid gap-1 text-xs font-medium text-slate-600">
@@ -859,7 +859,7 @@ const PlannerTab = ({
                     step="0.25"
                     value={selectedPlacement.yM}
                     onChange={(e) => updatePlacement(selectedPlacement.id, { yM: Number(e.target.value) || 0 })}
-                    className="rounded-lg border-slate-200 text-sm"
+                    className="rounded-lg border-slate-300 text-sm"
                   />
                 </label>
               </div>
@@ -943,7 +943,7 @@ const PlannerTab = ({
                   max="99"
                   value={selectedPlacement.quantity || 1}
                   onChange={(e) => updatePlacement(selectedPlacement.id, { quantity: Number(e.target.value) || 1 })}
-                  className="rounded-lg border-slate-200 text-sm"
+                  className="rounded-lg border-slate-300 text-sm"
                 />
               </label>
 
@@ -956,7 +956,7 @@ const PlannerTab = ({
                   step="15"
                   value={selectedPlacement.rotation}
                   onChange={(e) => updatePlacement(selectedPlacement.id, { rotation: Number(e.target.value) || 0 })}
-                  className="rounded-lg border-slate-200 text-sm"
+                  className="rounded-lg border-slate-300 text-sm"
                 />
               </label>
 
@@ -990,7 +990,7 @@ const PlannerTab = ({
                     step="0.25"
                     value={selectedPlacement.xM}
                     onChange={(e) => updatePlacement(selectedPlacement.id, { xM: Number(e.target.value) || 0 })}
-                    className="rounded-lg border-slate-200 text-sm"
+                    className="rounded-lg border-slate-300 text-sm"
                   />
                 </label>
                 <label className="grid gap-1 text-xs font-medium text-slate-600">
@@ -1001,7 +1001,7 @@ const PlannerTab = ({
                     step="0.25"
                     value={selectedPlacement.yM}
                     onChange={(e) => updatePlacement(selectedPlacement.id, { yM: Number(e.target.value) || 0 })}
-                    className="rounded-lg border-slate-200 text-sm"
+                    className="rounded-lg border-slate-300 text-sm"
                   />
                 </label>
               </div>
@@ -1064,7 +1064,7 @@ const PlannerTab = ({
               </div>
             </div>
           ) : (
-            <p className="mt-3 text-xs text-slate-400">
+            <p className="mt-3 text-xs text-slate-600">
               Selecteer een materiaal op de plattegrond om eigenschappen te bewerken.
             </p>
           )}

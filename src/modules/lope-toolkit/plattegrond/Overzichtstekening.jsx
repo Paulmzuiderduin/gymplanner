@@ -34,7 +34,7 @@ const Legenda = ({ placements, inventoryLookup, title = 'Legenda' }) => {
     return (
       <div className="rounded-lg border border-slate-200 bg-white p-3">
         <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">{title}</h4>
-        <p className="text-xs text-slate-400">Geen materialen geplaatst</p>
+        <p className="text-xs text-slate-600">Geen materialen geplaatst</p>
       </div>
     );
   }
@@ -85,7 +85,7 @@ const MaterialenLijst = ({ placements, inventoryLookup, title = 'Materialen' }) 
     return (
       <div className="rounded-lg border border-slate-200 bg-white p-3">
         <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">{title}</h4>
-        <p className="text-xs text-slate-400">Geen materialen</p>
+        <p className="text-xs text-slate-600">Geen materialen</p>
       </div>
     );
   }

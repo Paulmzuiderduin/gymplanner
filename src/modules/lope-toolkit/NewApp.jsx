@@ -214,7 +214,7 @@ const App = () => {
       <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4 px-4 py-4">
           <div>
-            <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-slate-400">
+            <p className="text-[10px] font-bold uppercase tracking-[0.25em] text-slate-600">
               Lichamelijke Opvoeding · HAN
             </p>
             <h1 className="mt-0.5 text-xl font-extrabold tracking-tight text-slate-900">
@@ -281,14 +281,14 @@ const App = () => {
                         }`}
                       >
                         <p className="truncate text-sm font-semibold">{lesson.title}</p>
-                        <p className={`mt-0.5 text-xs ${isActive ? 'text-white/60' : 'text-slate-400'}`}>
+                        <p className={`mt-0.5 text-xs ${isActive ? 'text-white/60' : 'text-slate-600'}`}>
                           {formatLessonDate(lesson.date)} · {venue?.nameNl}
                         </p>
                       </button>
                     );
                   })
                 ) : (
-                  <p className="py-4 text-center text-xs text-slate-400">
+                  <p className="py-4 text-center text-xs text-slate-600">
                     Nog geen lessen.
                     <br />
                     Start een nieuwe les of laad het voorbeeld.
@@ -306,7 +306,7 @@ const App = () => {
                     <input
                       value={currentLesson.title}
                       onChange={(e) => updateCurrentLesson((l) => { l.title = e.target.value; })}
-                      className="rounded-lg border-slate-200 text-sm"
+                      className="rounded-lg border-slate-300 text-sm"
                     />
                   </label>
                   <label className="grid gap-1 text-xs font-medium text-slate-600">
@@ -315,7 +315,7 @@ const App = () => {
                       type="date"
                       value={currentLesson.date}
                       onChange={(e) => updateCurrentLesson((l) => { l.date = e.target.value; })}
-                      className="rounded-lg border-slate-200 text-sm"
+                      className="rounded-lg border-slate-300 text-sm"
                     />
                   </label>
                   <label className="grid gap-1 text-xs font-medium text-slate-600">
@@ -323,7 +323,7 @@ const App = () => {
                     <input
                       value={currentLesson.classLabel}
                       onChange={(e) => updateCurrentLesson((l) => { l.classLabel = e.target.value; })}
-                      className="rounded-lg border-slate-200 text-sm"
+                      className="rounded-lg border-slate-300 text-sm"
                     />
                   </label>
                   <div className="flex gap-2 pt-2">
