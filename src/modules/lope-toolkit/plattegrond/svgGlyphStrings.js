@@ -495,8 +495,11 @@ export const itemGlyphToSvgString = (item, options = {}) => {
   const key = item.imageKey || 'ball';
   const isFootprint = item.renderMode === 'footprint';
 
-  const glyphs = isFootprint ? FootprintStrings : SymbolStrings;
-  const renderGlyph = glyphs[key] || glyphs.ball || SymbolStrings.ball;
+  // Probeer eerst de verwachte map, dan de andere map, dan fallback naar ball
+  const renderGlyph =
+    (isFootprint ? FootprintStrings[key] : SymbolStrings[key]) ||
+    (isFootprint ? SymbolStrings[key] : FootprintStrings[key]) ||
+    SymbolStrings.ball;
   const inner = renderGlyph(color);
 
   const { x = 0, y = 0, width = 100, height = 100, rotation = 0 } = options;

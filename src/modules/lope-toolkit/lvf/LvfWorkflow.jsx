@@ -334,6 +334,23 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
   // Handle format change — migrate LVF data to the new format structure
   const handleFormatChange = (formatId) => {
     if (formatId === lvf.format) return;
+    const targetConfig = getFormatConfig(formatId);
+    const currentConfig = getFormatConfig(lvf.format);
+    const changes = [];
+    if (currentConfig.kernType !== targetConfig.kernType) {
+      changes.push(targetConfig.kernType === 'simple'
+        ? 'Belevingskernen worden gearchiveerd (niet verwijderd)'
+        : 'Kern wordt omgezet naar instructiekern + belevingskernen');
+    }
+    if (currentConfig.beweegdoelDifferentiated !== targetConfig.beweegdoelDifferentiated) {
+      changes.push(targetConfig.beweegdoelDifferentiated
+        ? 'Beweegdoel wordt gedifferentieerd in 3 niveaus'
+        : 'Beweegdoel wordt samengevoegd tot 1 niveau');
+    }
+    const msg = changes.length > 0
+      ? `Formaat wijzigen naar ${targetConfig.label}?\n\nWijzigingen:\n${changes.map((c) => '• ' + c).join('\n')}`
+      : `Formaat wijzigen naar ${targetConfig.label}?`;
+    if (!window.confirm(msg)) return;
     onUpdateLesson((l) => {
       l.lvf = migrateLvfFormat(l.lvf, formatId);
     });

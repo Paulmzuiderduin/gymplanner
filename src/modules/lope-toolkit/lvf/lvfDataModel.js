@@ -299,6 +299,71 @@ export const createLvf = (formatId = 'hoofdfase-2-n3', overrides = {}) => {
   return { ...lvf, ...overrides };
 };
 
+/**
+ * Deep-merge geladen LVF-data met de defaults van het format.
+ * Zorgt dat alle geneste velden bestaan, ook bij legacy/partial data.
+ */
+export const normalizeLvf = (raw) => {
+  if (!raw || typeof raw !== 'object') return createLvf();
+  const formatId = raw.format || 'hoofdfase-2-n3';
+  const base = createLvf(formatId);
+
+  // Deep merge: base als foundation, raw als overrides
+  const merged = {
+    ...base,
+    ...raw,
+    meta: { ...base.meta, ...(raw.meta || {}) },
+    leerlijnEnBeweegdoel: { ...base.leerlijnEnBeweegdoel, ...(raw.leerlijnEnBeweegdoel || {}) },
+    inleiding: {
+      ...base.inleiding,
+      ...(raw.inleiding || {}),
+      organisatie: { ...base.inleiding.organisatie, ...(raw.inleiding?.organisatie || {}) },
+      activiteitMethodiek: { ...base.inleiding.activiteitMethodiek, ...(raw.inleiding?.activiteitMethodiek || {}) },
+      didactiek: { ...base.inleiding.didactiek, ...(raw.inleiding?.didactiek || {}) },
+    },
+    kern: {
+      ...base.kern,
+      ...(raw.kern || {}),
+      organisatie: { ...base.kern.organisatie, ...(raw.kern?.organisatie || {}) },
+    },
+    afsluiting: {
+      ...base.afsluiting,
+      ...(raw.afsluiting || {}),
+      organisatie: { ...base.afsluiting.organisatie, ...(raw.afsluiting?.organisatie || {}) },
+      activiteitMethodiek: { ...base.afsluiting.activiteitMethodiek, ...(raw.afsluiting?.activiteitMethodiek || {}) },
+      didactiek: { ...base.afsluiting.didactiek, ...(raw.afsluiting?.didactiek || {}) },
+    },
+    persoonlijkDoel: { ...base.persoonlijkDoel, ...(raw.persoonlijkDoel || {}) },
+    feedback: { ...base.feedback, ...(raw.feedback || {}) },
+    weekreflectie: { ...base.weekreflectie, ...(raw.weekreflectie || {}) },
+    bronnenlijst: { ...base.bronnenlijst, ...(raw.bronnenlijst || {}) },
+  };
+
+  // Kern-specifieke nesting afhankelijk van kernType
+  const config = getFormatConfig(formatId);
+  if (config.kernType === 'split') {
+    merged.kern.instructiekern = {
+      ...(base.kern.instructiekern || {}),
+      ...(raw.kern?.instructiekern || {}),
+    };
+    merged.kern.belevingskernen = Array.isArray(raw.kern?.belevingskernen)
+      ? raw.kern.belevingskernen
+      : (base.kern.belevingskernen || []);
+  } else {
+    merged.kern.arrangementen = Array.isArray(raw.kern?.arrangementen)
+      ? raw.kern.arrangementen
+      : (base.kern.arrangementen || []);
+    merged.kern.didactiek = { ...(base.kern.didactiek || {}), ...(raw.kern?.didactiek || {}) };
+  }
+
+  // Verantwoording (N4)
+  if (config.hasVerantwoording) {
+    merged.verantwoording = { ...(base.verantwoording || {}), ...(raw.verantwoording || {}) };
+  }
+
+  return merged;
+};
+
 // ---------------------------------------------------------------------------
 // Arrangement management — works with both simple and split kern types
 // ---------------------------------------------------------------------------
@@ -480,18 +545,20 @@ export const migrateLvfFormat = (lvf, newFormatId) => {
   if (oldConfig.beweegdoelDifferentiated && !newConfig.beweegdoelDifferentiated) {
     // Differentiated -> single: use the "gemiddelde" goal as the single goal
     const diff = lvf.leerlijnEnBeweegdoel.beweegdoel;
+    const isObj = diff !== null && typeof diff === 'object' && !Array.isArray(diff);
     migrated.leerlijnEnBeweegdoel = {
       ...lvf.leerlijnEnBeweegdoel,
-      beweegdoel: typeof diff === 'object' ? diff.gemiddelde || '' : diff,
+      beweegdoel: isObj ? (diff.gemiddelde || '') : (diff || ''),
     };
   } else if (!oldConfig.beweegdoelDifferentiated && newConfig.beweegdoelDifferentiated) {
     // Single -> differentiated: copy single goal to all three levels
     const single = lvf.leerlijnEnBeweegdoel.beweegdoel;
+    const singleStr = typeof single === 'string' ? single : '';
     migrated.leerlijnEnBeweegdoel = {
       ...lvf.leerlijnEnBeweegdoel,
       beweegdoel: {
-        onderGemiddelde: typeof single === 'string' ? single : '',
-        gemiddelde: typeof single === 'string' ? single : '',
+        onderGemiddelde: singleStr,
+        gemiddelde: singleStr,
         bovenGemiddelde: '',
       },
     };
@@ -500,25 +567,30 @@ export const migrateLvfFormat = (lvf, newFormatId) => {
   // --- Kern migration ---
   if (oldConfig.kernType === 'split' && newConfig.kernType === 'simple') {
     // Split -> simple: merge instructiekern arrangementen into direct arrangementen
+    // Bewaar belevingskernen als backup-veld zodat data niet verloren gaat
     const instrArr = lvf.kern.instructiekern?.arrangementen || [];
     migrated.kern = {
       organisatie: lvf.kern.organisatie,
       arrangementen: instrArr,
       didactiek: lvf.kern.instructiekern?.didactiek || createDidactiek(),
+      _archivedBelevingskernen: lvf.kern.belevingskernen || [],
     };
   } else if (oldConfig.kernType === 'simple' && newConfig.kernType === 'split') {
     // Simple -> split: wrap arrangementen in instructiekern
+    // Herstel gearchiveerde belevingskernen indien aanwezig
+    const archived = lvf.kern._archivedBelevingskernen;
     migrated.kern = {
       organisatie: lvf.kern.organisatie,
       instructiekern: {
         arrangementen: lvf.kern.arrangementen || [createArrangement('Arrangement 1')],
         didactiek: lvf.kern.didactiek || createDidactiek(),
       },
-      belevingskernen: [
-        createBelevingsKern('Belevingskern 1'),
-        createBelevingsKern('Belevingskern 2'),
-      ],
+      belevingskernen:
+        Array.isArray(archived) && archived.length > 0
+          ? archived
+          : [createBelevingsKern('Belevingskern 1'), createBelevingsKern('Belevingskern 2')],
     };
+    delete migrated.kern._archivedBelevingskernen;
   }
 
   // --- Verantwoording migration ---

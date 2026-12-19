@@ -89,12 +89,16 @@ export const buildPlattegrondSvgString = ({
       const item = inventoryLookup[placement.inventoryItemId];
       if (!item) return '';
 
-      const isFootprint = item.renderMode === 'footprint';
+      // Pas colorOverride toe (consistent met PlattegrondCanvas)
+      const effectiveItem = placement.colorOverride
+        ? { ...item, color: placement.colorOverride }
+        : item;
+      const isFootprint = effectiveItem.renderMode === 'footprint';
       const centerX = placement.xM + placement.widthM / 2;
       const centerY = placement.yM + placement.heightM / 2;
 
       if (isFootprint) {
-        return itemGlyphToSvgString(item, {
+        return itemGlyphToSvgString(effectiveItem, {
           x: placement.xM,
           y: placement.yM,
           width: placement.widthM,
@@ -106,7 +110,7 @@ export const buildPlattegrondSvgString = ({
       // Symbol: fixed visual size centered on placement
       const symbolSize = Math.max(getMinSymbolSize(venueDimensions), placement.widthM);
       const halfSize = symbolSize / 2;
-      return itemGlyphToSvgString(item, {
+      return itemGlyphToSvgString(effectiveItem, {
         x: centerX - halfSize,
         y: centerY - halfSize,
         width: symbolSize,
@@ -147,12 +151,21 @@ export const svgStringToPngDataUrl = (svgString, width = 800, height = 600) => {
 
     const img = new Image();
     img.onload = () => {
-      ctx.fillStyle = '#ffffff';
-      ctx.fillRect(0, 0, width, height);
-      ctx.drawImage(img, 0, 0, width, height);
-      resolve(canvas.toDataURL('image/png'));
+      try {
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, width, height);
+        ctx.drawImage(img, 0, 0, width, height);
+        resolve(canvas.toDataURL('image/png'));
+      } catch (err) {
+        reject(new Error(`Canvas rendering failed: ${err.message}`));
+      } finally {
+        img.onload = null;
+        img.onerror = null;
+      }
     };
     img.onerror = () => {
+      img.onload = null;
+      img.onerror = null;
       reject(new Error('Failed to load SVG as image'));
     };
 

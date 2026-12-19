@@ -887,8 +887,11 @@ export const ItemGlyphSVG = ({ item, x = 0, y = 0, width = 1, height = 1, rotati
   const key = item.imageKey || 'ball';
   const isFootprint = item.renderMode === 'footprint';
 
-  const glyphs = isFootprint ? FootprintGlyphs : SymbolGlyphs;
-  const renderGlyph = glyphs[key] || glyphs.ball || SymbolGlyphs.ball;
+  // Probeer eerst de verwachte map, dan de andere map, dan fallback naar ball
+  const renderGlyph =
+    (isFootprint ? FootprintGlyphs[key] : SymbolGlyphs[key]) ||
+    (isFootprint ? SymbolGlyphs[key] : FootprintGlyphs[key]) ||
+    SymbolGlyphs.ball;
 
   const scaleX = width / 100;
   const scaleY = height / 100;
@@ -907,8 +910,10 @@ export const ItemLegendIcon = ({ item, size = 32 }) => {
   const key = item.imageKey || 'ball';
   const isFootprint = item.renderMode === 'footprint';
 
-  const glyphs = isFootprint ? FootprintGlyphs : SymbolGlyphs;
-  const renderGlyph = glyphs[key] || glyphs.ball || SymbolGlyphs.ball;
+  const renderGlyph =
+    (isFootprint ? FootprintGlyphs[key] : SymbolGlyphs[key]) ||
+    (isFootprint ? SymbolGlyphs[key] : FootprintGlyphs[key]) ||
+    SymbolGlyphs.ball;
 
   return (
     <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">

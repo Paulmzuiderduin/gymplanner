@@ -53,10 +53,8 @@ const PlannerTab = ({
   const venueDimensions = lesson.venueDimensions || venue.defaultDimensions;
   const lvf = lesson.lvf;
 
-  // Line modes state — array of active sport toggles, stored per lesson
-  const [activeLineModes, setActiveLineModes] = useState(
-    lesson.activeLineModes || getDefaultActiveLineModes(venue, venueDimensions)
-  );
+  // activeLineModes komt DIRECT uit lesson — geen dubbele useState
+  const activeLineModes = lesson.activeLineModes || getDefaultActiveLineModes(venue, venueDimensions);
 
   // Beschikbare belijning-varianten met fit-status voor de huidige zaalmaten
   const lineModes = useMemo(() => {
@@ -123,15 +121,16 @@ const PlannerTab = ({
     const widthM = isFootprint ? item.width : 0.5;
     const heightM = isFootprint ? item.height : 0.5;
 
+    const maxZ = placements.reduce((max, p) => Math.max(max, p.zIndex || 0), 0);
     const count = placements.length;
-    const xM = Math.min(
+    const xM = Math.max(0, Math.min(
       Math.max(0.5, (venueDimensions.width * 0.2) + (count % 5) * 2),
       venueDimensions.width - widthM - 0.5
-    );
-    const yM = Math.min(
+    ));
+    const yM = Math.max(0, Math.min(
       Math.max(0.5, (venueDimensions.height * 0.2) + Math.floor(count / 5) * 2),
       venueDimensions.height - heightM - 0.5
-    );
+    ));
 
     const placement = {
       id: `placement_${generateId()}`,
@@ -143,7 +142,7 @@ const PlannerTab = ({
       rotation: 0,
       quantity: 1,
       renderMode: item.renderMode,
-      zIndex: placements.length + 1,
+      zIndex: maxZ + 1,
     };
 
     updatePlacements((prev) => [...prev, placement]);
@@ -156,6 +155,7 @@ const PlannerTab = ({
     const fontSize = 0.8;
     const widthM = Math.max(2, defaultText.length * fontSize * 0.55);
     const heightM = fontSize * 1.4;
+    const maxZ = placements.reduce((max, p) => Math.max(max, p.zIndex || 0), 0);
 
     const placement = {
       id: `placement_${generateId()}`,
@@ -164,12 +164,12 @@ const PlannerTab = ({
       fontSize,
       color: '#1E293B',
       fontWeight: 'bold',
-      xM: Number((venueDimensions.width / 2 - widthM / 2).toFixed(2)),
-      yM: Number((venueDimensions.height / 2 - heightM / 2).toFixed(2)),
+      xM: Number(Math.max(0, venueDimensions.width / 2 - widthM / 2).toFixed(2)),
+      yM: Number(Math.max(0, venueDimensions.height / 2 - heightM / 2).toFixed(2)),
       widthM: Number(widthM.toFixed(2)),
       heightM: Number(heightM.toFixed(2)),
       rotation: 0,
-      zIndex: placements.length + 1,
+      zIndex: maxZ + 1,
     };
 
     updatePlacements((prev) => [...prev, placement]);
@@ -192,12 +192,13 @@ const PlannerTab = ({
 
   const duplicatePlacement = () => {
     if (!selectedPlacement) return;
+    const maxZ = placements.reduce((max, p) => Math.max(max, p.zIndex || 0), 0);
     const copy = {
       ...selectedPlacement,
       id: `placement_${generateId()}`,
-      xM: Math.min(selectedPlacement.xM + 1, venueDimensions.width - selectedPlacement.widthM),
-      yM: Math.min(selectedPlacement.yM + 1, venueDimensions.height - selectedPlacement.heightM),
-      zIndex: placements.length + 1,
+      xM: Math.max(0, Math.min(selectedPlacement.xM + 1, venueDimensions.width - selectedPlacement.widthM)),
+      yM: Math.max(0, Math.min(selectedPlacement.yM + 1, venueDimensions.height - selectedPlacement.heightM)),
+      zIndex: maxZ + 1,
     };
     updatePlacements((prev) => [...prev, copy]);
     setSelectedPlacementId(copy.id);
@@ -206,12 +207,13 @@ const PlannerTab = ({
 
   // Duplicate voor ALT+slepen in de canvas — retourneert de kopie zodat de canvas hem kan slepen
   const handleDuplicateForCanvas = (placement) => {
+    const maxZ = placements.reduce((max, p) => Math.max(max, p.zIndex || 0), 0);
     const copy = {
       ...placement,
       id: `placement_${generateId()}`,
-      xM: Math.min(placement.xM + 0.5, venueDimensions.width - placement.widthM),
-      yM: Math.min(placement.yM + 0.5, venueDimensions.height - placement.heightM),
-      zIndex: placements.length + 1,
+      xM: Math.max(0, Math.min(placement.xM + 0.5, venueDimensions.width - placement.widthM)),
+      yM: Math.max(0, Math.min(placement.yM + 0.5, venueDimensions.height - placement.heightM)),
+      zIndex: maxZ + 1,
     };
     updatePlacements((prev) => [...prev, copy]);
     return copy;
@@ -240,6 +242,17 @@ const PlannerTab = ({
     });
   };
 
+  // Clamp een placement binnen de venue bounds (rotatie-bewust via bounding box)
+  const clampPlacementToVenue = (p, dims) => {
+    const maxX = Math.max(0, dims.width - p.widthM);
+    const maxY = Math.max(0, dims.height - p.heightM);
+    return {
+      ...p,
+      xM: Math.max(0, Math.min(p.xM, maxX)),
+      yM: Math.max(0, Math.min(p.yM, maxY)),
+    };
+  };
+
   const handleVenueChange = (venueTemplateId) => {
     const newVenue = venueLookup[venueTemplateId];
     if (!newVenue) return;
@@ -250,8 +263,17 @@ const PlannerTab = ({
       l.venueTemplateId = venueTemplateId;
       l.venueDimensions = newVenue.dimensionEditable ? newVenue.defaultDimensions : null;
       l.activeLineModes = defaultModes;
+      // Clamp alle placements in alle fasen naar nieuwe zaalgrootte
+      ['inleiding', 'kern', 'afsluiting'].forEach((phase) => {
+        const placements = l.lvf?.[phase]?.organisatie?.placements;
+        if (Array.isArray(placements)) {
+          l.lvf[phase].organisatie.placements = placements.map((p) => clampPlacementToVenue(p, dims));
+        }
+      });
+      if (Array.isArray(l.layoutPlacements)) {
+        l.layoutPlacements = l.layoutPlacements.map((p) => clampPlacementToVenue(p, dims));
+      }
     });
-    setActiveLineModes(defaultModes);
     setSelectedPlacementId('');
   };
 
@@ -262,17 +284,27 @@ const PlannerTab = ({
       ...venueDimensions,
       [axis]: Number(numeric.toFixed(1)),
     };
+    // Bereken gefilterde modi BUITEN de updater (geen side effects in state-updater)
+    let filtered = null;
+    if (lesson.activeLineModes && venue.kind !== 'outdoor') {
+      const modes = getLineModesForVenue(venue.kind, newDims);
+      filtered = lesson.activeLineModes.filter((id) => {
+        const m = modes.find((mm) => mm.id === id);
+        return !m || m.fits;
+      });
+    }
     onUpdateLesson((l) => {
       l.venueDimensions = newDims;
-      // Remove active line modes that no longer fit
-      if (l.activeLineModes && venue.kind !== 'outdoor') {
-        const modes = getLineModesForVenue(venue.kind, newDims);
-        const filtered = l.activeLineModes.filter((id) => {
-          const m = modes.find((mm) => mm.id === id);
-          return !m || m.fits;
-        });
-        l.activeLineModes = filtered;
-        setActiveLineModes(filtered);
+      if (filtered) l.activeLineModes = filtered;
+      // Clamp placements naar nieuwe dimensies
+      ['inleiding', 'kern', 'afsluiting'].forEach((phase) => {
+        const placements = l.lvf?.[phase]?.organisatie?.placements;
+        if (Array.isArray(placements)) {
+          l.lvf[phase].organisatie.placements = placements.map((p) => clampPlacementToVenue(p, newDims));
+        }
+      });
+      if (Array.isArray(l.layoutPlacements)) {
+        l.layoutPlacements = l.layoutPlacements.map((p) => clampPlacementToVenue(p, newDims));
       }
     });
   };
@@ -286,7 +318,6 @@ const PlannerTab = ({
     const next = activeLineModes.includes(modeId)
       ? activeLineModes.filter((m) => m !== modeId)
       : [...activeLineModes, modeId];
-    setActiveLineModes(next);
     onUpdateLesson((l) => {
       l.activeLineModes = next;
     });
@@ -400,7 +431,6 @@ const PlannerTab = ({
                 <button
                   type="button"
                   onClick={() => {
-                    setActiveLineModes([]);
                     onUpdateLesson((l) => { l.activeLineModes = []; });
                   }}
                   className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${

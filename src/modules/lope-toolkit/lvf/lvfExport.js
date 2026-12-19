@@ -5,6 +5,7 @@ import {
   getFormatConfig,
   getSvsCriteria,
   getKernArrangementen,
+  normalizeLvf,
   STROM_LETTERS,
 } from './lvfDataModel';
 import { venueLookup, VENUE_TEMPLATES } from '../plattegrond/venueLines';
@@ -482,8 +483,8 @@ const buildOverzichtstekening = async (layout, { lesson, sectionKey, venue, venu
   const rightX = MARGIN + imgWidth + 6;
   const rightWidth = CONTENT_WIDTH - imgWidth - 6;
 
-  const startY = layout.y;
   layout.ensureSpace(Math.max(imgHeight, 30) + 4);
+  const startY = layout.y; // NA ensureSpace — correct bij paginawissel
 
   // Afbeelding links
   if (pngDataUrl) {
@@ -620,7 +621,8 @@ const buildKernSection = async (layout, { kern, lesson, venue, venueDimensions, 
 // Main export function
 // ---------------------------------------------------------------------------
 
-export const exportLvfAsPdf = async ({ lesson, lvf }) => {
+export const exportLvfAsPdf = async ({ lesson, lvf: rawLvf }) => {
+  const lvf = normalizeLvf(rawLvf);
   const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const config = getFormatConfig(lvf.format);
   const layout = new PdfLayout(pdf, config);

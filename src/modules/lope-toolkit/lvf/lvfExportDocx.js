@@ -34,6 +34,7 @@ import {
   getFormatConfig,
   getSvsCriteria,
   getKernArrangementen,
+  normalizeLvf,
   STROM_LETTERS,
 } from './lvfDataModel';
 import { venueLookup, VENUE_TEMPLATES } from '../plattegrond/venueLines';
@@ -45,6 +46,16 @@ import { inventoryLookup } from '../inventory';
 
 const cleanText = (v) => (v === null || v === undefined ? '' : String(v).trim());
 const hex = (h) => (h || '').replace('#', '').toUpperCase();
+
+/** Converteer RGB-array [r,g,b] naar 6-cijfer hex zonder # (voor docx TextRun.color) */
+const rgbToHex = (rgb) => {
+  if (!Array.isArray(rgb) || rgb.length < 3) return '000000';
+  return rgb
+    .slice(0, 3)
+    .map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0'))
+    .join('')
+    .toUpperCase();
+};
 
 const dataUrlToBase64 = (dataUrl) => {
   const match = dataUrl.match(/^data:image\/png;base64,(.+)$/);
@@ -88,9 +99,7 @@ const CELL_MARGINS = { top: 40, bottom: 40, left: 120, right: 120 };
 
 /** Sectiekop met accentachtergrond over volle breedte */
 const sectionHeaderCell = (text, config, columnSpan) => {
-  const accentText = config.accentTextRgb
-    ? `rgb(${config.accentTextRgb.join(',')})`
-    : 'FFFFFF';
+  const accentText = config.accentTextRgb ? rgbToHex(config.accentTextRgb) : 'FFFFFF';
   return new TableCell({
     shading: { type: ShadingType.CLEAR, fill: hex(config.accentColor), color: 'auto' },
     borders: BORDER_NONE,
@@ -873,7 +882,8 @@ const spacer = () =>
 // Main export function
 // ---------------------------------------------------------------------------
 
-export const exportLvfAsDocx = async ({ lesson, lvf }) => {
+export const exportLvfAsDocx = async ({ lesson, lvf: rawLvf }) => {
+  const lvf = normalizeLvf(rawLvf);
   const config = getFormatConfig(lvf.format);
   const venue = venueLookup[lesson.venueTemplateId] || VENUE_TEMPLATES[0];
   const venueDimensions = lesson.venueDimensions || venue.defaultDimensions;
@@ -944,9 +954,13 @@ export const exportLvfAsDocx = async ({ lesson, lvf }) => {
   const safeName = cleanText(lesson.title).replace(/[^a-z0-9]/gi, '-').toLowerCase() || 'les';
   const date = lvf.meta.lessonDate || 'concept';
 
+  const objectUrl = URL.createObjectURL(blob);
   const link = document.createElement('a');
-  link.href = URL.createObjectURL(blob);
+  link.href = objectUrl;
   link.download = `LVF-${safeName}-${date}.docx`;
+  document.body.appendChild(link);
   link.click();
-  URL.revokeObjectURL(link.href);
+  link.remove();
+  // Trek URL pas na een kleine delay in (browsers consumeren asynchroon)
+  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 };

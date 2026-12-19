@@ -34,9 +34,10 @@ const App = () => {
   const [activeTab, setActiveTab] = useState('planner');
   const [showStandalone, setShowStandalone] = useState(false);
   const [toast, setToast] = useState('');
-  const [exporting, setExporting] = useState(false);
+  const [exporting, setExporting] = useState(null); // null | 'pdf' | 'docx'
   const [plannerPhase, setPlannerPhase] = useState('inleiding');
   const toastTimerRef = useRef(null);
+  const saveTimerRef = useRef(null);
 
   useEffect(() => {
     let mounted = true;
@@ -49,12 +50,23 @@ const App = () => {
     return () => {
       mounted = false;
       if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
     };
   }, []);
 
   useEffect(() => {
     if (loading) return;
-    storage.save(data);
+    // Debounce autosave (500ms) om excessieve localStorage writes te voorkomen
+    if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    saveTimerRef.current = window.setTimeout(() => {
+      storage.save(data).catch((err) => {
+        console.error('Autosave failed:', err);
+        showToast('Opslaan mislukt — controleer opslagruimte');
+      });
+    }, 500);
+    return () => {
+      if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
+    };
   }, [data, loading]);
 
   useEffect(() => {
@@ -118,6 +130,7 @@ const App = () => {
   };
 
   const loadSample = () => {
+    if (data.lessons.length > 0 && !window.confirm('Dit vervangt alle bestaande lessen. Doorgaan?')) return;
     const sample = createSampleData();
     setData(sample);
     setActiveLessonId(sample.lessons[0].id);
@@ -154,7 +167,7 @@ const App = () => {
 
   const handleExportPdf = async () => {
     if (!currentLesson?.lvf) return;
-    setExporting(true);
+    setExporting('pdf');
     showToast('PDF genereren...');
     try {
       await exportLvfAsPdf({
@@ -166,13 +179,13 @@ const App = () => {
       console.error('Export failed:', error);
       showToast('Export mislukt — probeer opnieuw');
     } finally {
-      setExporting(false);
+      setExporting(null);
     }
   };
 
   const handleExportDocx = async () => {
     if (!currentLesson?.lvf) return;
-    setExporting(true);
+    setExporting('docx');
     showToast('DOCX genereren...');
     try {
       await exportLvfAsDocx({
@@ -184,7 +197,7 @@ const App = () => {
       console.error('DOCX export failed:', error);
       showToast('Export mislukt — probeer opnieuw');
     } finally {
-      setExporting(false);
+      setExporting(null);
     }
   };
 
@@ -399,16 +412,27 @@ const App = () => {
       )}
 
       {toast && (
-        <div className="fixed bottom-5 right-5 rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-2xl">
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white shadow-2xl"
+        >
           {toast}
         </div>
       )}
 
       {exporting && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${exporting === 'pdf' ? 'PDF' : 'DOCX'} genereren`}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50"
+        >
           <div className="rounded-2xl bg-white px-8 py-6 text-center shadow-2xl">
             <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-slate-900" />
-            <p className="mt-3 text-sm font-semibold text-slate-700">PDF genereren...</p>
+            <p className="mt-3 text-sm font-semibold text-slate-700">
+              {exporting === 'pdf' ? 'PDF' : 'DOCX'} genereren...
+            </p>
           </div>
         </div>
       )}

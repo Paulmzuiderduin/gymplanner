@@ -1,7 +1,7 @@
 import { getVenueDimensions, migrateLegacyPlacement } from './calculations';
 import { inventoryLookup } from './inventory';
 import { venueLookup, getDefaultActiveLineModes, courtVariantLookup, fitsInHall } from './plattegrond/venueLines';
-import { createLvf } from './lvf/lvfDataModel';
+import { createLvf, normalizeLvf } from './lvf/lvfDataModel';
 
 const generateId = () => {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -48,9 +48,8 @@ const normalizePlacements = (placements, venueDimensions) => {
 const normalizeLesson = (lesson) => {
   const venue = venueLookup[lesson.venueTemplateId] || venueLookup['gymzaal-standard'];
   const venueDimensions = getVenueDimensions(lesson, venue);
-  // Use the stored format when creating the base LVF structure
-  const formatId = lesson.lvf?.format || 'hoofdfase-2-n3';
-  const lvf = lesson.lvf ? { ...createLvf(formatId), ...lesson.lvf } : createLvf(formatId);
+  // Normaliseer LVF met deep defaults zodat alle geneste velden bestaan
+  const lvf = lesson.lvf ? normalizeLvf(lesson.lvf) : createLvf(lesson.lvf?.format || 'hoofdfase-2-n3');
 
   // Migrate old single lineMode to activeLineModes array
   let activeLineModes = lesson.activeLineModes;
