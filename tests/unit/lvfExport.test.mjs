@@ -179,6 +179,7 @@ const buildDocx = async (lesson, { renderer = async () => null, lvf = lesson.lvf
     buffer,
     xml: strFromU8(zip['word/document.xml']),
     footer: zip['word/footer1.xml'] ? strFromU8(zip['word/footer1.xml']) : '',
+    warnings: doc.__lvfWarnings || [],
   };
 };
 
@@ -424,9 +425,23 @@ describe('LVF DOCX export and PDF/DOCX parity', () => {
       ]);
       assert.ok(allText(records).includes('[Plattegrond kon niet worden gegenereerd]'));
       assert.ok(docx.xml.includes('[Plattegrond kon niet worden gegenereerd]'));
+      assert.ok(pdf.__lvfWarnings.length > 0, 'PDF must report its plattegrond warning');
+      assert.ok(docx.warnings.length > 0, 'DOCX must report its plattegrond warning');
       assert.equal(records.images.length, 0);
       assertNoFooterOnlyPages(records, pdf.internal.getNumberOfPages());
     }
+  });
+
+  it('keeps export warnings when the plattegrond renderer throws', async () => {
+    const lesson = makeLesson('hoofdfase-2-n3', { placementCount: 1 });
+    const renderer = async () => { throw new Error('renderer unavailable'); };
+    const [{ pdf }, docx] = await Promise.all([
+      buildPdf(lesson, { renderer }),
+      buildDocx(lesson, { renderer }),
+    ]);
+    assert.ok(pdf.__lvfWarnings.length >= 3);
+    assert.ok(docx.warnings.length >= 3);
+    assert.ok(docx.xml.includes('[Plattegrond kon niet worden gegenereerd]'));
   });
 
   it('uses normalized LVF placements in PDF and DOCX', async () => {

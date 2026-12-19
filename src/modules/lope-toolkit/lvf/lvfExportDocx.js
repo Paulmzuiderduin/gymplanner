@@ -997,6 +997,19 @@ export const buildLvfDocx = async ({ lesson, lvf: rawLvf, renderPlattegrond = re
   const config = getFormatConfig(lvf.format);
   const venue = venueLookup[lesson.venueTemplateId] || VENUE_TEMPLATES[0];
   const venueDimensions = lesson.venueDimensions || venue.defaultDimensions;
+  const warnings = [];
+  const renderWithWarnings = async (...args) => {
+    try {
+      const result = await renderPlattegrond(...args);
+      if (!isPngDataUrl(result)) {
+        warnings.push('Een plattegrond was ongeldig en is als plaatsaanduiding opgenomen.');
+      }
+      return result;
+    } catch (error) {
+      warnings.push('Een plattegrond kon niet worden gegenereerd en is als plaatsaanduiding opgenomen.');
+      throw error;
+    }
+  };
 
   const children = [
     new Paragraph({
@@ -1027,15 +1040,15 @@ export const buildLvfDocx = async ({ lesson, lvf: rawLvf, renderPlattegrond = re
   }
 
   // Inleiding
-  children.push(await buildPhaseTable(lvf, normalizedLesson, 'inleiding', 'Inleiding', venue, venueDimensions, config, renderPlattegrond));
+  children.push(await buildPhaseTable(lvf, normalizedLesson, 'inleiding', 'Inleiding', venue, venueDimensions, config, renderWithWarnings));
   children.push(spacer());
 
   // Kern
-  children.push(await buildKernTable(lvf, normalizedLesson, venue, venueDimensions, config, renderPlattegrond));
+  children.push(await buildKernTable(lvf, normalizedLesson, venue, venueDimensions, config, renderWithWarnings));
   children.push(spacer());
 
   // Afsluiting
-  children.push(await buildPhaseTable(lvf, normalizedLesson, 'afsluiting', 'Afsluiting', venue, venueDimensions, config, renderPlattegrond));
+  children.push(await buildPhaseTable(lvf, normalizedLesson, 'afsluiting', 'Afsluiting', venue, venueDimensions, config, renderWithWarnings));
   children.push(spacer());
 
   // Persoonlijk doel + Feedback (1 tabel)
@@ -1096,6 +1109,7 @@ export const buildLvfDocx = async ({ lesson, lvf: rawLvf, renderPlattegrond = re
     ],
   });
 
+  doc.__lvfWarnings = warnings;
   return doc;
 };
 
@@ -1113,8 +1127,12 @@ export const exportLvfAsDocx = async (options) => {
   const link = document.createElement('a');
   link.href = objectUrl;
   link.download = `LVF-${safeName}-${date}.docx`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  try {
+    document.body.appendChild(link);
+    link.click();
+  } finally {
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+  }
+  return { warnings: doc.__lvfWarnings || [] };
 };

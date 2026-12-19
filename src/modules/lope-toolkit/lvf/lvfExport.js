@@ -479,6 +479,19 @@ export const buildLvfPdf = async ({
   const layout = new PdfTableLayout(pdf, { config, fontFamily });
   const venue = venueLookup[lesson.venueTemplateId] || VENUE_TEMPLATES[0];
   const venueDimensions = lesson.venueDimensions || venue.defaultDimensions;
+  const warnings = [];
+  const renderWithWarnings = async (...args) => {
+    try {
+      const result = await renderPlattegrond(...args);
+      if (!isPngDataUrl(result)) {
+        warnings.push('Een plattegrond was ongeldig en is als plaatsaanduiding opgenomen.');
+      }
+      return result;
+    } catch (error) {
+      warnings.push('Een plattegrond kon niet worden gegenereerd en is als plaatsaanduiding opgenomen.');
+      throw error;
+    }
+  };
 
   layout.addTitle('Lesvoorbereidingsformulier');
   layout.addSubtitle(lvf.formatLabel || config.label);
@@ -490,13 +503,13 @@ export const buildLvfPdf = async ({
     if (verantwoording) tables.push(verantwoording);
   }
   tables.push(await buildPhaseTable(
-    lvf, normalizedLesson, 'inleiding', 'Inleiding', venue, venueDimensions, config, renderPlattegrond,
+    lvf, normalizedLesson, 'inleiding', 'Inleiding', venue, venueDimensions, config, renderWithWarnings,
   ));
   tables.push(await buildKernTable(
-    lvf, normalizedLesson, venue, venueDimensions, config, renderPlattegrond,
+    lvf, normalizedLesson, venue, venueDimensions, config, renderWithWarnings,
   ));
   tables.push(await buildPhaseTable(
-    lvf, normalizedLesson, 'afsluiting', 'Afsluiting', venue, venueDimensions, config, renderPlattegrond,
+    lvf, normalizedLesson, 'afsluiting', 'Afsluiting', venue, venueDimensions, config, renderWithWarnings,
   ));
   tables.push(buildPersoonlijkFeedbackTable(lvf, config));
 
@@ -506,6 +519,7 @@ export const buildLvfPdf = async ({
   });
 
   layout.addFooter(`${cleanPdfText(lvf.meta?.studentName) || 'LVF'} — ${cleanPdfText(lesson.title)}`);
+  pdf.__lvfWarnings = warnings;
   return pdf;
 };
 
@@ -513,6 +527,7 @@ export const exportLvfAsPdf = async (options) => {
   const lvf = normalizeLvf(options.lvf);
   const pdf = await buildLvfPdf({ ...options, lvf });
   pdf.save(filenameFor(options.lesson, lvf));
+  return { warnings: pdf.__lvfWarnings || [] };
 };
 
 export const exportOverzichtstekeningAsPng = async ({

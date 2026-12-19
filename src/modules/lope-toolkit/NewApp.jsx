@@ -251,11 +251,14 @@ const App = ({ initialStandalone = false, onHome }) => {
     showToast('PDF genereren...');
     try {
       const { exportLvfAsPdf } = await import('./lvf/lvfExport');
-      await exportLvfAsPdf({
+      const result = await exportLvfAsPdf({
         lesson: currentLesson,
         lvf: currentLesson.lvf,
       });
-      showToast('PDF gedownload');
+      const warningCount = result?.warnings?.length || 0;
+      showToast(warningCount > 0
+        ? `PDF gedownload met ${warningCount} plattegrond-waarschuwing${warningCount === 1 ? '' : 'en'}`
+        : 'PDF gedownload');
     } catch (error) {
       console.error('Export failed:', error);
       showToast('Export mislukt — probeer opnieuw');
@@ -270,11 +273,14 @@ const App = ({ initialStandalone = false, onHome }) => {
     showToast('DOCX genereren...');
     try {
       const { exportLvfAsDocx } = await import('./lvf/lvfExportDocx');
-      await exportLvfAsDocx({
+      const result = await exportLvfAsDocx({
         lesson: currentLesson,
         lvf: currentLesson.lvf,
       });
-      showToast('DOCX gedownload');
+      const warningCount = result?.warnings?.length || 0;
+      showToast(warningCount > 0
+        ? `DOCX gedownload met ${warningCount} plattegrond-waarschuwing${warningCount === 1 ? '' : 'en'}`
+        : 'DOCX gedownload');
     } catch (error) {
       console.error('DOCX export failed:', error);
       showToast('Export mislukt — probeer opnieuw');
