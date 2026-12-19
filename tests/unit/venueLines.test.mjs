@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { SVGPathData } from 'svg-pathdata';
 import {
   VENUE_TEMPLATES,
   venueLookup,
@@ -254,6 +255,22 @@ describe('court geometry — NISAV standard met fit-validatie', () => {
       if (el.type === 'circle') {
         assert.ok(el.cx >= -0.01 && el.cx <= v.lengthM + 0.01, `circle cx ${el.cx}`);
         assert.ok(el.cy >= -0.01 && el.cy <= v.widthM + 0.01, `circle cy ${el.cy}`);
+      }
+    }
+  });
+
+  it('clipt handbal free-throw arcs at the sidelines without leaving the court', () => {
+    for (const id of ['handball_small', 'handball_full']) {
+      const variant = courtVariantLookup[id];
+      const elements = variant.buildGeometry(0, 0, variant.lengthM, variant.widthM, variant.color);
+      const paths = elements.filter((element) => element.type === 'path');
+      assert.ok(paths.length >= 4, `${id} should contain goal-area and free-throw paths`);
+      for (const element of paths) {
+        const bounds = new SVGPathData(element.d).getBounds();
+        assert.ok(bounds.minX >= -1e-6, `${id} path minX ${bounds.minX}`);
+        assert.ok(bounds.maxX <= variant.lengthM + 1e-6, `${id} path maxX ${bounds.maxX}`);
+        assert.ok(bounds.minY >= -1e-6, `${id} path minY ${bounds.minY}`);
+        assert.ok(bounds.maxY <= variant.widthM + 1e-6, `${id} path maxY ${bounds.maxY}`);
       }
     }
   });

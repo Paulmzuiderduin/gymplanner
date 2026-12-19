@@ -236,20 +236,46 @@ const buildHandballGeometry = (x0, y0, lengthM, widthM, color) => {
     { stroke: color, strokeWidth: lw }
   ));
 
-  // Vrije-worplijn: 9m D-vorm, gestippeld (zelfde structuur, straal 9m)
+  // Vrije-worplijn: 9m D-vorm, gestippeld. Op een 20m breed veld loopt een
+  // volledige kwartcirkel over de zijlijn heen; de IHF-lijn wordt daar afgekapt.
   const freeR = 9 * s;
+  const upperPostY = cy - goalHalf;
+  const lowerPostY = cy + goalHalf;
+  const topDistance = upperPostY - y0;
+  const bottomDistance = y0 + widthM - lowerPostY;
+  const upperClipped = freeR > topDistance;
+  const lowerClipped = freeR > bottomDistance;
+  const upperArcDx = upperClipped
+    ? Math.sqrt(Math.max(0, freeR * freeR - topDistance * topDistance))
+    : 0;
+  const lowerArcDx = lowerClipped
+    ? Math.sqrt(Math.max(0, freeR * freeR - bottomDistance * bottomDistance))
+    : 0;
+  const leftUpperStart = upperClipped
+    ? { x: x0 + upperArcDx, y: y0 }
+    : { x: x0, y: upperPostY - freeR };
+  const leftLowerEnd = lowerClipped
+    ? { x: x0 + lowerArcDx, y: y0 + widthM }
+    : { x: x0, y: lowerPostY + freeR };
+  const rightUpperStart = upperClipped
+    ? { x: x0 + lengthM - upperArcDx, y: y0 }
+    : { x: x0 + lengthM, y: upperPostY - freeR };
+  const rightLowerEnd = lowerClipped
+    ? { x: x0 + lengthM - lowerArcDx, y: y0 + widthM }
+    : { x: x0 + lengthM, y: lowerPostY + freeR };
+
   el.push(path(
-    `M ${r(x0)} ${r(cy - goalHalf - freeR)} ` +
-    `A ${r(freeR)} ${r(freeR)} 0 0 1 ${r(x0 + freeR)} ${r(cy - goalHalf)} ` +
-    `L ${r(x0 + freeR)} ${r(cy + goalHalf)} ` +
-    `A ${r(freeR)} ${r(freeR)} 0 0 1 ${r(x0)} ${r(cy + goalHalf + freeR)}`,
+    `M ${r(leftUpperStart.x)} ${r(leftUpperStart.y)} ` +
+    `A ${r(freeR)} ${r(freeR)} 0 0 1 ${r(x0 + freeR)} ${r(upperPostY)} ` +
+    `L ${r(x0 + freeR)} ${r(lowerPostY)} ` +
+    `A ${r(freeR)} ${r(freeR)} 0 0 1 ${r(leftLowerEnd.x)} ${r(leftLowerEnd.y)}`,
     { stroke: color, strokeWidth: lw, dash: '0.15 0.12' }
   ));
   el.push(path(
-    `M ${r(x0 + lengthM)} ${r(cy - goalHalf - freeR)} ` +
-    `A ${r(freeR)} ${r(freeR)} 0 0 0 ${r(x0 + lengthM - freeR)} ${r(cy - goalHalf)} ` +
-    `L ${r(x0 + lengthM - freeR)} ${r(cy + goalHalf)} ` +
-    `A ${r(freeR)} ${r(freeR)} 0 0 0 ${r(x0 + lengthM)} ${r(cy + goalHalf + freeR)}`,
+    `M ${r(rightUpperStart.x)} ${r(rightUpperStart.y)} ` +
+    `A ${r(freeR)} ${r(freeR)} 0 0 0 ${r(x0 + lengthM - freeR)} ${r(upperPostY)} ` +
+    `L ${r(x0 + lengthM - freeR)} ${r(lowerPostY)} ` +
+    `A ${r(freeR)} ${r(freeR)} 0 0 0 ${r(rightLowerEnd.x)} ${r(rightLowerEnd.y)}`,
     { stroke: color, strokeWidth: lw, dash: '0.15 0.12' }
   ));
 

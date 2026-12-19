@@ -311,15 +311,15 @@ const PlannerTab = ({
   };
 
   const handleSaveLineOverride = (modeId, overrides) => {
-    linePreferences.saveForVariant(modeId, overrides);
+    const saved = linePreferences.saveForVariant(modeId, overrides);
     setLineOverridesVersion((v) => v + 1); // trigger re-render
-    showToast?.('Belijning aangepast');
+    showToast?.(saved ? 'Belijning aangepast' : 'Belijning niet lokaal opgeslagen — controleer de opslagruimte');
   };
 
   const handleResetLineOverride = (modeId) => {
-    linePreferences.clearForVariant(modeId);
+    const cleared = linePreferences.clearForVariant(modeId);
     setLineOverridesVersion((v) => v + 1);
-    showToast?.('Belijning hersteld naar standaard');
+    showToast?.(cleared ? 'Belijning hersteld naar standaard' : 'Herstel niet lokaal opgeslagen — controleer de opslagruimte');
   };
 
   const handlePhaseChange = (phase) => {

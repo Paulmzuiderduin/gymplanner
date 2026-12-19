@@ -85,7 +85,7 @@ export const linePreferences = {
    * Sla een override op voor één variant.
    */
   saveForVariant(variantId, overrides) {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') return false;
     try {
       const all = this.load();
       all[variantId] = {
@@ -95,8 +95,9 @@ export const linePreferences = {
         savedAt: new Date().toISOString(),
       };
       window.localStorage.setItem(PREFS_KEY, JSON.stringify(all));
+      return true;
     } catch {
-      // Storage full or blocked — ignore
+      return false;
     }
   },
 
@@ -104,13 +105,14 @@ export const linePreferences = {
    * Verwijder de override voor één variant (reset naar NISAV-standaard).
    */
   clearForVariant(variantId) {
-    if (typeof window === 'undefined') return;
+    if (typeof window === 'undefined') return false;
     try {
       const all = this.load();
       delete all[variantId];
       window.localStorage.setItem(PREFS_KEY, JSON.stringify(all));
+      return true;
     } catch {
-      // ignore
+      return false;
     }
   },
 
@@ -118,8 +120,13 @@ export const linePreferences = {
    * Wis alle overrides.
    */
   clearAll() {
-    if (typeof window === 'undefined') return;
-    window.localStorage.removeItem(PREFS_KEY);
+    if (typeof window === 'undefined') return false;
+    try {
+      window.localStorage.removeItem(PREFS_KEY);
+      return true;
+    } catch {
+      return false;
+    }
   },
 };
 

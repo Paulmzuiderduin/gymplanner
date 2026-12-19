@@ -24,7 +24,7 @@ import { buildPlattegrondSvgString } from '../../src/modules/lope-toolkit/platte
 import { itemGlyphToSvgString } from '../../src/modules/lope-toolkit/plattegrond/svgGlyphStrings.js';
 import { getPlattegrondOverviewModel } from '../../src/modules/lope-toolkit/plattegrond/plattegrondOverview.js';
 import { INVENTORY_ITEMS } from '../../src/modules/lope-toolkit/inventory.js';
-import { DASH_PATTERNS, getDashPatternId, normalizeDashPattern } from '../../src/modules/lope-toolkit/linePreferences.js';
+import { DASH_PATTERNS, getDashPatternId, linePreferences, normalizeDashPattern } from '../../src/modules/lope-toolkit/linePreferences.js';
 
 describe('planner safety and geometry regressions', () => {
   it('rejects intermediate and out-of-range dimension keystrokes', () => {
@@ -220,5 +220,24 @@ describe('planner safety and geometry regressions', () => {
     assert.equal(getDashPatternId('0.3 0.2'), 'dashed');
     assert.equal(getDashPatternId('2 1'), 'dashed');
     assert.equal(getDashPatternId('0.08 0.12'), 'dotted');
+  });
+
+  it('reports line-preference storage failures instead of hiding them', () => {
+    const previousWindow = globalThis.window;
+    globalThis.window = {
+      localStorage: {
+        getItem: () => null,
+        setItem: () => { throw new Error('storage full'); },
+        removeItem: () => { throw new Error('storage blocked'); },
+      },
+    };
+    try {
+      assert.equal(linePreferences.saveForVariant('basketball_school', { color: '#000000' }), false);
+      assert.equal(linePreferences.clearForVariant('basketball_school'), false);
+      assert.equal(linePreferences.clearAll(), false);
+    } finally {
+      if (previousWindow === undefined) delete globalThis.window;
+      else globalThis.window = previousWindow;
+    }
   });
 });
