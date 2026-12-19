@@ -488,7 +488,7 @@ const SymbolStrings = {
 // Public API
 // ---------------------------------------------------------------------------
 
-export const itemGlyphToSvgString = (item) => {
+export const itemGlyphToSvgString = (item, options = {}) => {
   if (!item) return '';
 
   const color = item.color || '#64748b';
@@ -497,6 +497,17 @@ export const itemGlyphToSvgString = (item) => {
 
   const glyphs = isFootprint ? FootprintStrings : SymbolStrings;
   const renderGlyph = glyphs[key] || glyphs.ball || SymbolStrings.ball;
+  const inner = renderGlyph(color);
 
-  return renderGlyph(color);
+  const { x = 0, y = 0, width = 100, height = 100, rotation = 0 } = options;
+
+  // Zonder positioneering: return raw inner SVG (backward compatible)
+  if (x === 0 && y === 0 && width === 100 && height === 100 && rotation === 0) {
+    return inner;
+  }
+
+  // Met positioneering: wrap in transform group (spiegelt ItemGlyphSVG in svgGlyphs.jsx)
+  const scaleX = width / 100;
+  const scaleY = height / 100;
+  return `<g transform="translate(${x} ${y}) rotate(${rotation} ${width / 2} ${height / 2}) scale(${scaleX} ${scaleY})">${inner}</g>`;
 };
