@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 import {
   FEEDBACK_EMAIL,
   FEEDBACK_FORM_ACTION,
+  FEEDBACK_FORM_ID,
   FEEDBACK_MAILTO,
   FEEDBACK_SUBJECT,
   FEATURE_SUBJECT,
@@ -15,7 +16,8 @@ const readSource = (path) => readFileSync(new URL(path, import.meta.url), 'utf8'
 describe('feedback form configuration', () => {
   it('uses the requested FormSubmit recipient without a backend key', () => {
     assert.equal(FEEDBACK_EMAIL, 'info@paulzuiderduin.com');
-    assert.equal(FEEDBACK_FORM_ACTION, 'https://formsubmit.co/info@paulzuiderduin.com');
+    assert.equal(FEEDBACK_FORM_ACTION, `https://formsubmit.co/${FEEDBACK_FORM_ID}`);
+    assert.ok(!FEEDBACK_FORM_ACTION.includes(FEEDBACK_EMAIL));
     assert.equal(FEEDBACK_MAILTO, 'mailto:info@paulzuiderduin.com');
     assert.ok(FEEDBACK_SUBJECT.length > 0);
     assert.equal(FEATURE_SUBJECT, 'Featureaanvraag – GymPlanner');
