@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Search, Trash2, Grid3X3, Magnet, Settings2, RotateCcw, X } from 'lucide-react';
+import { Search, Trash2, Grid3X3, Magnet, Settings2, RotateCcw, X, ChevronDown, ChevronRight } from 'lucide-react';
 import PlattegrondCanvas from './PlattegrondCanvas';
 import { ItemLegendIcon } from './svgGlyphs';
 import { INVENTORY_CATEGORIES, INVENTORY_ITEMS, inventoryLookup } from '../inventory';
@@ -44,6 +44,10 @@ const PlannerTab = ({
   const [snapToGrid, setSnapToGrid] = useState(true);
   const [lineSettingsModeId, setLineSettingsModeId] = useState(null);
   const [lineOverridesVersion, setLineOverridesVersion] = useState(0);
+  const [openCategories, setOpenCategories] = useState(() => {
+    // Standaard: eerste twee categorieën open
+    return { toestellen: true, ballen: true };
+  });
 
   const venue = venueLookup[lesson.venueTemplateId] || VENUE_TEMPLATES[0];
   const venueDimensions = lesson.venueDimensions || venue.defaultDimensions;
@@ -588,43 +592,62 @@ const PlannerTab = ({
             />
           </div>
 
-          <div className="mt-3 space-y-3 overflow-y-auto pr-1" style={{ maxHeight: '60vh' }}>
-            {inventoryByCategory.map((category) => (
-              <div key={category.id}>
-                <p className="mb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">
-                  {category.label}
-                </p>
-                <div className="space-y-1">
-                  {category.items.map((item) => {
-                    const isUsed = placements.some((p) => p.inventoryItemId === item.id);
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => placeItem(item.id)}
-                        className={`flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition ${
-                          isUsed
-                            ? 'border-slate-300 bg-slate-50'
-                            : 'border-transparent hover:border-slate-200 hover:bg-slate-50'
-                        }`}
-                      >
-                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100">
-                          <ItemLegendIcon item={item} size={24} />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-xs font-semibold text-slate-800">{item.nameNl}</p>
-                          <p className="text-[10px] text-slate-400">
-                            {item.renderMode === 'footprint'
-                              ? `${item.width}×${item.height} m`
-                              : 'symbool'}
-                          </p>
-                        </div>
-                      </button>
-                    );
-                  })}
+          <div className="mt-3 space-y-1 overflow-y-auto pr-1" style={{ maxHeight: '60vh' }}>
+            {inventoryByCategory.map((category) => {
+              const isOpen = openCategories[category.id] ?? false;
+              return (
+                <div key={category.id} className="border-b border-slate-100 pb-2 last:border-b-0">
+                  <button
+                    type="button"
+                    onClick={() => setOpenCategories((prev) => ({ ...prev, [category.id]: !isOpen }))}
+                    className="flex w-full items-center gap-2 rounded-md py-2 text-left transition hover:bg-slate-50"
+                  >
+                    {isOpen ? (
+                      <ChevronDown size={14} className="shrink-0 text-slate-400" />
+                    ) : (
+                      <ChevronRight size={14} className="shrink-0 text-slate-400" />
+                    )}
+                    <span className="text-[10px] font-bold uppercase tracking-widest text-slate-500">
+                      {category.label}
+                    </span>
+                    <span className="ml-auto text-[10px] font-normal text-slate-400">
+                      ({category.items.length})
+                    </span>
+                  </button>
+                  {isOpen && (
+                    <div className="mt-1 space-y-1 pl-5">
+                      {category.items.map((item) => {
+                        const isUsed = placements.some((p) => p.inventoryItemId === item.id);
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => placeItem(item.id)}
+                            className={`flex w-full items-center gap-2.5 rounded-xl border px-2.5 py-2 text-left transition ${
+                              isUsed
+                                ? 'border-slate-300 bg-slate-50'
+                                : 'border-transparent hover:border-slate-200 hover:bg-slate-50'
+                            }`}
+                          >
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100">
+                              <ItemLegendIcon item={item} size={24} />
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-xs font-semibold text-slate-800">{item.nameNl}</p>
+                              <p className="text-[10px] text-slate-400">
+                                {item.renderMode === 'footprint'
+                                  ? `${item.width}×${item.height} m`
+                                  : 'symbool'}
+                              </p>
+                            </div>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
 
