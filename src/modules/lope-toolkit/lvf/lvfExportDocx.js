@@ -1,12 +1,13 @@
 /**
  * LVF DOCX export — genereert een .docx in het exacte HAN ALO format.
  *
- * Nabootst de originele LVF-documenten (bronnen han/*.docx):
- * - Tabellen met accentgekleurde sectiekoppen per leerjaar
- * - Zelfde sectiestructuur: Algemene gegevens, Leerlijn, Inleiding, Kern,
- *   Afsluiting, Persoonlijk doel, Feedback en reflectie
- * - Ingebedde plattegronden met legenda en materialenlijst
- * - STROM-differentiatie (S/T/R/O/O/M)
+ * Nabootst de originele LVF-documenten (bronnen han/*.docx) qua tabelstructuur:
+ * - Header: Naam/Klas/Datum naast elkaar in 1 rij, VV/Rol in volgende rij
+ * - Beweegdoelen: alle 3 niveaus als paragrafen in ÉÉN cel (niet aparte rijen)
+ * - Didactiek: 3 kolommen naast elkaar (Didactiek | Maak makkelijker | Maak moeilijker)
+ * - STROM: verticaal binnen elke kolom (S:/T:/R:/O:/O:/M: als paragrafen)
+ * - Organisatie: label-kolom + plattegrond-afbeelding naast elkaar
+ * - Legenda en Materialen: naast elkaar in 2 kolommen
  *
  * Accentkleuren (uit originele docx celachtergronden):
  * - N1: 6EF62A (groen), N2: FFFF00 (geel), N3: E50056 (pink), N4: 00B0F0 (cyaan)
@@ -21,7 +22,6 @@ import {
   TableRow,
   TableCell,
   WidthType,
-  HeadingLevel,
   AlignmentType,
   BorderStyle,
   ImageRun,
@@ -44,17 +44,13 @@ import { inventoryLookup } from '../inventory';
 // ---------------------------------------------------------------------------
 
 const cleanText = (v) => (v === null || v === undefined ? '' : String(v).trim());
-
-/** Convert hex color to docx format (no #) */
 const hex = (h) => (h || '').replace('#', '').toUpperCase();
 
-/** Extract base64 data from a data URL */
 const dataUrlToBase64 = (dataUrl) => {
   const match = dataUrl.match(/^data:image\/png;base64,(.+)$/);
   return match ? match[1] : null;
 };
 
-/** Base64 to Uint8Array for docx ImageRun */
 const base64ToUint8Array = (base64) => {
   const binaryString = atob(base64);
   const bytes = new Uint8Array(binaryString.length);
@@ -65,11 +61,17 @@ const base64ToUint8Array = (base64) => {
 };
 
 // ---------------------------------------------------------------------------
-// Style constants (matching HAN docx format)
+// Style constants — gebaseerd op originele HAN docx (totale breedte 10632 dxa)
 // ---------------------------------------------------------------------------
 
-const PAGE_MARGIN = 720; // 0.5 inch in dxa
-const CONTENT_WIDTH = 10080 - PAGE_MARGIN * 2; // A4 width minus margins in dxa
+const PAGE_MARGIN = 720;
+const CONTENT_WIDTH = 10632;
+
+// Kolombreedtes per tabeltype (uit originele docx tblGrid)
+const COLS_HEADER = [4140, 1138, 1272, 4082];       // Tabel 1: Algemene gegevens
+const COLS_PHASE = [2978, 599, 3401, 3654];          // Tabel 2/5: Inleiding/Afsluiting
+const COLS_KERN = [738, 2240, 566, 3544, 3544];      // Tabel 3: Kern
+const COLS_FULL = [10632];                            // Tabel 6: Persoonlijk doel/Feedback
 
 const BORDER_NONE = {
   top: { style: BorderStyle.NONE },
@@ -78,45 +80,40 @@ const BORDER_NONE = {
   right: { style: BorderStyle.NONE },
 };
 
-const BORDER_THIN = {
-  top: { style: BorderStyle.SINGLE, size: 1, color: 'CCCCCC' },
-  bottom: { style: BorderStyle.SINGLE, size: 1, color: 'CCCCCC' },
-  left: { style: BorderStyle.SINGLE, size: 1, color: 'CCCCCC' },
-  right: { style: BorderStyle.SINGLE, size: 1, color: 'CCCCCC' },
-};
+const CELL_MARGINS = { top: 40, bottom: 40, left: 120, right: 120 };
 
 // ---------------------------------------------------------------------------
-// Cell builders
+// Cel-builders
 // ---------------------------------------------------------------------------
 
-/**
- * Sectiekop-cel met accentachtergrond (zoals in origineel HAN docx)
- */
-const sectionHeaderCell = (text, accentColor, accentTextColor = 'FFFFFF') =>
-  new TableCell({
-    shading: { type: ShadingType.CLEAR, fill: hex(accentColor), color: 'auto' },
+/** Sectiekop met accentachtergrond over volle breedte */
+const sectionHeaderCell = (text, config, columnSpan) => {
+  const accentText = config.accentTextRgb
+    ? `rgb(${config.accentTextRgb.join(',')})`
+    : 'FFFFFF';
+  return new TableCell({
+    shading: { type: ShadingType.CLEAR, fill: hex(config.accentColor), color: 'auto' },
     borders: BORDER_NONE,
-    columnSpan: 4,
+    columnSpan,
     verticalAlign: VerticalAlign.CENTER,
     margins: { top: 80, bottom: 80, left: 120, right: 120 },
     children: [
       new Paragraph({
         children: [
-          new TextRun({ text, bold: true, size: 22, color: hex(accentTextColor) }),
+          new TextRun({ text, bold: true, size: 22, color: hex(config.accentColor) === 'FFFF00' ? '000000' : accentText }),
         ],
       }),
     ],
   });
+};
 
-/**
- * Subkop-cel (lichtere stijl voor subsecties)
- */
-const subHeaderCell = (text, columnSpan = 4) =>
+/** Subkop-cel (grijze achtergrond) */
+const subHeaderCell = (text, columnSpan) =>
   new TableCell({
     borders: BORDER_NONE,
     columnSpan,
     shading: { type: ShadingType.CLEAR, fill: 'F2F2F2', color: 'auto' },
-    margins: { top: 60, bottom: 60, left: 120, right: 120 },
+    margins: CELL_MARGINS,
     children: [
       new Paragraph({
         children: [new TextRun({ text, bold: true, size: 20, color: '333333' })],
@@ -124,15 +121,13 @@ const subHeaderCell = (text, columnSpan = 4) =>
     ],
   });
 
-/**
- * Label-cel (vetgedrukt label in linkerkolom)
- */
-const labelCell = (text, width = 2400) =>
+/** Label-cel (vetgedrukt label) */
+const labelCell = (text, columnSpan = 1) =>
   new TableCell({
-    width: { size: width, type: WidthType.DXA },
     borders: BORDER_NONE,
+    columnSpan,
     verticalAlign: VerticalAlign.TOP,
-    margins: { top: 40, bottom: 40, left: 120, right: 80 },
+    margins: CELL_MARGINS,
     children: [
       new Paragraph({
         children: [new TextRun({ text, bold: true, size: 20, color: '444444' })],
@@ -140,15 +135,13 @@ const labelCell = (text, width = 2400) =>
     ],
   });
 
-/**
- * Waarde-cel (normale tekst in rechterkolom)
- */
-const valueCell = (text, columnSpan = 3) =>
+/** Waarde-cel (normale tekst) */
+const valueCell = (text, columnSpan = 1) =>
   new TableCell({
     borders: BORDER_NONE,
     columnSpan,
     verticalAlign: VerticalAlign.TOP,
-    margins: { top: 40, bottom: 40, left: 80, right: 120 },
+    margins: CELL_MARGINS,
     children: [
       new Paragraph({
         children: [
@@ -158,256 +151,236 @@ const valueCell = (text, columnSpan = 3) =>
     ],
   });
 
-/**
- * Lege cel (voor layout)
- */
-const emptyCell = (columnSpan = 1) =>
+/** Cel met meerdere paragrafen (voor beweegdoelen, STROM, etc.) */
+const multiParagraphCell = (paragraphs, columnSpan = 1, options = {}) =>
   new TableCell({
     borders: BORDER_NONE,
     columnSpan,
-    children: [new Paragraph({ children: [] })],
+    verticalAlign: VerticalAlign.TOP,
+    margins: CELL_MARGINS,
+    shading: options.shading,
+    children: paragraphs,
   });
 
-/**
- * Key-value rij
- */
-const keyValueRow = (key, value) =>
-  new TableRow({
-    children: [labelCell(`${key}:`), valueCell(value)],
-  });
+/** Bouw een label+waarde paragrafenpaar binnen één cel */
+const labelValueParagraph = (label, value) => [
+  new Paragraph({
+    children: [new TextRun({ text: label, bold: true, size: 20, color: '444444' })],
+    spacing: { after: 40 },
+  }),
+  new Paragraph({
+    children: [new TextRun({ text: cleanText(value) || '—', size: 20, color: '222222' })],
+    spacing: { after: 120 },
+  }),
+];
 
-// ---------------------------------------------------------------------------
-// Section builders
-// ---------------------------------------------------------------------------
-
-/**
- * Bouw de header-tabel (Naam student, klas, datum)
- */
-const buildHeaderTable = (lvf, config) => {
-  const accent = config.accentColor;
-  const accentText = config.accentTextRgb?.[0] === 255 ? 'FFFFFF' : '000000';
-
-  return new Table({
-    width: { size: CONTENT_WIDTH, type: WidthType.DXA },
-    columnWidths: [3000, 2340, 2340, 2400],
-    rows: [
-      new TableRow({
+/** Bouw STROM-paragrafen voor één kolom (makkelijker of moeilijker) */
+const buildStromParagraphs = (strom, title) => {
+  const paras = [
+    new Paragraph({
+      children: [new TextRun({ text: title, bold: true, size: 20, color: '333333' })],
+      spacing: { after: 80 },
+    }),
+  ];
+  for (const { key, letter } of STROM_LETTERS) {
+    const value = cleanText(strom?.[key]);
+    paras.push(
+      new Paragraph({
         children: [
-          new TableCell({
-            columnSpan: 4,
-            shading: { type: ShadingType.CLEAR, fill: hex(accent), color: 'auto' },
-            borders: BORDER_NONE,
-            margins: { top: 120, bottom: 120, left: 120, right: 120 },
-            children: [
-              new Paragraph({
-                children: [
-                  new TextRun({
-                    text: 'Lesvoorbereidingsformulier',
-                    bold: true,
-                    size: 32,
-                    color: hex(accentText),
-                  }),
-                ],
-              }),
-              new Paragraph({
-                children: [
-                  new TextRun({
-                    text: config.label,
-                    size: 20,
-                    color: hex(accentText),
-                  }),
-                ],
-              }),
-            ],
-          }),
+          new TextRun({ text: `${letter}: `, bold: true, size: 18, color: '444444' }),
+          new TextRun({ text: value || '—', size: 18, color: value ? '222222' : '999999' }),
         ],
-      }),
-      new TableRow({
-        children: [
-          labelCell('Naam student:'),
-          valueCell(lvf.meta.studentName, 1),
-          labelCell('LVF voor klas:'),
-          valueCell(lvf.meta.classLabel, 1),
-        ],
-      }),
-      new TableRow({
-        children: [
-          labelCell('Datum les:'),
-          valueCell(lvf.meta.lessonDate, 1),
-          labelCell('Verschijningsvorm:'),
-          valueCell(lvf.meta.verschijningsvorm, 1),
-        ],
-      }),
-      new TableRow({
-        children: [
-          labelCell('Didactische rol:'),
-          valueCell(lvf.meta.didactischeRol, 3),
-        ],
-      }),
-    ],
-  });
+        spacing: { after: 40 },
+      })
+    );
+  }
+  paras.push(
+    new Paragraph({
+      children: [
+        new TextRun({ text: 'Omschrijf alleen de gebruikte letter', size: 14, color: '999999', italics: true }),
+      ],
+      spacing: { before: 80 },
+    })
+  );
+  return paras;
 };
 
+/** Bouw beweegaanwijzingen-paragrafen */
+const buildBeweegaanwijzingenParagraphs = (didactiek) => {
+  const aanwijzingen = (didactiek.beweegaanwijzingen || []).filter((a) => cleanText(a));
+  const paras = [
+    new Paragraph({
+      children: [new TextRun({ text: 'Didactiek; Wat doet de docent?', bold: true, size: 20, color: '333333' })],
+      spacing: { after: 80 },
+    }),
+    new Paragraph({
+      children: [new TextRun({ text: 'Beweegaanwijzingen', bold: true, size: 18, color: '444444' })],
+      spacing: { after: 40 },
+    }),
+  ];
+  if (aanwijzingen.length > 0) {
+    aanwijzingen.forEach((a) => {
+      paras.push(
+        new Paragraph({
+          children: [new TextRun({ text: `• ${a}`, size: 18, color: '222222' })],
+          spacing: { after: 40 },
+        })
+      );
+    });
+  } else {
+    for (let i = 0; i < 5; i++) {
+      paras.push(
+        new Paragraph({
+          children: [new TextRun({ text: '—', size: 18, color: 'CCCCCC' })],
+          spacing: { after: 40 },
+        })
+      );
+    }
+  }
+  return paras;
+};
+
+// ---------------------------------------------------------------------------
+// Tabel-builders — volg de originele HAN-structuur
+// ---------------------------------------------------------------------------
+
 /**
- * Bouw de leerlijn & beweegdoel sectie
+ * TABEL 1 — Header / Algemene gegevens
+ * Structuur: Naam/Klas/Datum naast elkaar, VV/Rol naast elkaar,
+ * Kenmerken header, Leerlijn header, Leerlijnen naast elkaar,
+ * Beweegdoelen in ÉÉN cel als paragrafen
  */
-const buildLeerlijnTable = (lvf, config) => {
+const buildHeaderTable = (lvf, config) => {
   const l = lvf.leerlijnEnBeweegdoel;
   const rows = [];
 
-  rows.push(new TableRow({
-    children: [sectionHeaderCell('Leerlijn en beweegdoel', config.accentColor, config.accentTextRgb?.[0] === 255 ? 'FFFFFF' : '000000')],
-  }));
+  // Rij 1: Naam Student | LVF voor klas (span 2) | Datum les
+  rows.push(
+    new TableRow({
+      children: [
+        multiParagraphCell(labelValueParagraph('Naam Student:', lvf.meta.studentName), 1),
+        multiParagraphCell(labelValueParagraph('LVF voor klas:', lvf.meta.classLabel), 2),
+        multiParagraphCell(labelValueParagraph('Datum les:', lvf.meta.lessonDate), 1),
+      ],
+    })
+  );
 
-  rows.push(keyValueRow('Onderwijstype', l.onderwijsType));
-  rows.push(keyValueRow(
-    config.leerlijnPOLabel || 'Leerlijn',
-    l.leerlijnPO || l.leerlijnVO
-  ));
+  // Rij 2: Verschijningsvorm (span 2) | Didactische rol (span 2)
+  rows.push(
+    new TableRow({
+      children: [
+        multiParagraphCell(labelValueParagraph('Verschijningsvorm:', lvf.meta.verschijningsvorm), 2),
+        multiParagraphCell(labelValueParagraph('Didactische rol:', lvf.meta.didactischeRol), 2),
+      ],
+    })
+  );
 
-  if (config.hasDoeldomein) {
-    rows.push(keyValueRow('Doelstelling doeldomein', l.doelstellingDoeldomein));
-  }
+  // Rij 3: Kenmerken Verschijningsvormen (header, span 4)
+  rows.push(
+    new TableRow({
+      children: [sectionHeaderCell('Kenmerken Verschijningsvormen', config, 4)],
+    })
+  );
+
+  // Rij 4: Leerlijn en beweegdoel (header, span 4)
+  rows.push(
+    new TableRow({
+      children: [sectionHeaderCell('Leerlijn en beweegdoel', config, 4)],
+    })
+  );
+
+  // Rij 5: Leerlijn PO/SO (span 2) | Leerlijn VO/MBO (span 2)
+  rows.push(
+    new TableRow({
+      children: [
+        multiParagraphCell(
+          labelValueParagraph(config.leerlijnPOLabel || 'Leerlijn Primair/Speciaal onderwijs', l.leerlijnPO),
+          2
+        ),
+        multiParagraphCell(
+          labelValueParagraph(config.leerlijnVOLabel || 'Leerlijn/activiteitgebied VO/MBO', l.leerlijnVO),
+          2
+        ),
+      ],
+    })
+  );
+
+  // Rij 6: Beweegdoel — ALLE niveaus in ÉÉN cel als paragrafen (span 4)
+  const beweegdoelParas = [
+    new Paragraph({
+      children: [new TextRun({ text: 'Beweegdoel:', bold: true, size: 20, color: '444444' })],
+      spacing: { after: 80 },
+    }),
+  ];
 
   if (config.beweegdoelDifferentiated) {
-    rows.push(new TableRow({
-      children: [subHeaderCell('Beweegdoel (gedifferentieerd)')],
-    }));
-    rows.push(keyValueRow('Onder gemiddelde beweger', l.beweegdoel?.onderGemiddelde));
-    rows.push(keyValueRow('Gemiddelde beweger', l.beweegdoel?.gemiddelde));
-    rows.push(keyValueRow('Boven gemiddelde beweger', l.beweegdoel?.bovenGemiddelde));
+    beweegdoelParas.push(
+      ...labelValueParagraph('Onder gemiddelde beweger:', l.beweegdoel?.onderGemiddelde),
+      ...labelValueParagraph('Gemiddelde beweger:', l.beweegdoel?.gemiddelde),
+      ...labelValueParagraph('Boven gemiddelde beweger:', l.beweegdoel?.bovenGemiddelde)
+    );
   } else {
-    rows.push(keyValueRow('Beweegdoel', typeof l.beweegdoel === 'string' ? l.beweegdoel : l.beweegdoel?.gemiddelde));
+    beweegdoelParas.push(
+      ...labelValueParagraph('', typeof l.beweegdoel === 'string' ? l.beweegdoel : l.beweegdoel?.gemiddelde)
+    );
+  }
+
+  rows.push(
+    new TableRow({
+      children: [multiParagraphCell(beweegdoelParas, 4)],
+    })
+  );
+
+  // Rij 7: Doelstelling doeldomein (span 4) — alleen als config.hasDoeldomein
+  if (config.hasDoeldomein) {
+    rows.push(
+      new TableRow({
+        children: [
+          multiParagraphCell(labelValueParagraph('Doelstelling doeldomein:', l.doelstellingDoeldomein), 4),
+        ],
+      })
+    );
   }
 
   return new Table({
     width: { size: CONTENT_WIDTH, type: WidthType.DXA },
-    columnWidths: [3000, 2360, 2360, 2360],
+    columnWidths: COLS_HEADER,
     rows,
   });
 };
 
 /**
- * Bouw STROM-differentiatie tabel
+ * Bouw organisatie-rijen: plattegrond afbeelding + legenda + materialen
+ * Structuur: Organisatie label (span) | afbeelding, dan Legenda | Materialen naast elkaar
  */
-const buildStromRows = (strom, label) => {
+const buildOrganisatieRows = async (lesson, sectionKey, venue, venueDimensions, labelSpan, imageSpan, totalCols) => {
   const rows = [];
-  rows.push(new TableRow({
-    children: [subHeaderCell(label)],
-  }));
-  for (const { key, letter, label: stromLabel } of STROM_LETTERS) {
-    const value = cleanText(strom?.[key]);
-    if (value) {
-      rows.push(new TableRow({
+  const placements = getSectionPlacements(lesson, sectionKey);
+
+  if (placements.length === 0) {
+    rows.push(
+      new TableRow({
         children: [
           new TableCell({
-            width: { size: 600, type: WidthType.DXA },
+            columnSpan: totalCols,
             borders: BORDER_NONE,
-            margins: { top: 40, bottom: 40, left: 120, right: 80 },
-            children: [
-              new Paragraph({
-                children: [new TextRun({ text: `${letter}:`, bold: true, size: 20, color: '444444' })],
-              }),
-            ],
-          }),
-          new TableCell({
-            columnSpan: 3,
-            borders: BORDER_NONE,
-            margins: { top: 40, bottom: 40, left: 80, right: 120 },
+            margins: CELL_MARGINS,
             children: [
               new Paragraph({
                 children: [
-                  new TextRun({ text: `${stromLabel} — ${value}`, size: 20, color: '222222' }),
+                  new TextRun({ text: 'Geen materialen geplaatst voor deze fase.', size: 18, color: '999999', italics: true }),
                 ],
               }),
             ],
           }),
         ],
-      }));
-    }
-  }
-  return rows;
-};
-
-/**
- * Bouw didactiek-sectie (beweegaanwijzingen + STROM)
- */
-const buildDidactiekRows = (didactiek) => {
-  const rows = [];
-  const aanwijzingen = (didactiek.beweegaanwijzingen || []).filter((a) => cleanText(a));
-
-  rows.push(new TableRow({
-    children: [subHeaderCell('Didactiek; Wat doet de docent?')],
-  }));
-
-  rows.push(new TableRow({
-    children: [
-      labelCell('Beweegaanwijzingen:'),
-      new TableCell({
-        columnSpan: 3,
-        borders: BORDER_NONE,
-        margins: { top: 40, bottom: 40, left: 80, right: 120 },
-        children: aanwijzingen.length > 0
-          ? aanwijzingen.map((a) => new Paragraph({
-              children: [new TextRun({ text: `• ${a}`, size: 20, color: '222222' })],
-            }))
-          : [new Paragraph({ children: [new TextRun({ text: '—', size: 20, color: '999999' })] })],
-      }),
-    ],
-  }));
-
-  const makkelijkerRows = buildStromRows(didactiek.makkelijker, 'Maak de activiteit makkelijker');
-  const moeilijkerRows = buildStromRows(didactiek.moeilijker, 'Maak de activiteit moeilijker');
-  rows.push(...makkelijkerRows);
-  rows.push(...moeilijkerRows);
-
-  return rows;
-};
-
-/**
- * Bouw activiteit & methodiek rijen
- */
-const buildActiviteitRows = (activiteit, title = 'Activiteit en methodiek; Wat doet de leerling?') => {
-  return [
-    new TableRow({
-      children: [subHeaderCell(title)],
-    }),
-    keyValueRow('Leertaak', activiteit.leertaak),
-    keyValueRow('Aandachtspunten', activiteit.aandachtspunten),
-    keyValueRow('(Spel)regels', activiteit.spelregels),
-  ];
-};
-
-/**
- * Bouw organisatie-sectie met plattegrond afbeelding
- */
-const buildOrganisatieRows = async (lesson, sectionKey, venue, venueDimensions, config, phaseLabel) => {
-  const rows = [];
-  const placements = getSectionPlacements(lesson, sectionKey);
-
-  rows.push(new TableRow({
-    children: [subHeaderCell(`Organisatie — ${phaseLabel}`)],
-  }));
-
-  if (placements.length === 0) {
-    rows.push(new TableRow({
-      children: [
-        new TableCell({
-          columnSpan: 4,
-          borders: BORDER_NONE,
-          margins: { top: 40, bottom: 40, left: 120, right: 120 },
-          children: [
-            new Paragraph({
-              children: [new TextRun({ text: 'Geen materialen geplaatst voor deze fase.', size: 20, color: '999999', italics: true })],
-            }),
-          ],
-        }),
-      ],
-    }));
+      })
+    );
     return rows;
   }
 
   // Render plattegrond als PNG
+  let imageCell;
   try {
     const pngDataUrl = await renderPlattegrondToPng({
       venue,
@@ -422,48 +395,86 @@ const buildOrganisatieRows = async (lesson, sectionKey, venue, venueDimensions, 
     if (base64) {
       const imageBytes = base64ToUint8Array(base64);
       const aspectRatio = venueDimensions.height / venueDimensions.width;
-      const imgWidth = 500; // pixels in docx
+      const imgWidth = 400;
       const imgHeight = Math.round(imgWidth * aspectRatio);
 
-      rows.push(new TableRow({
+      imageCell = new TableCell({
+        columnSpan: imageSpan,
+        borders: BORDER_NONE,
+        margins: CELL_MARGINS,
         children: [
-          new TableCell({
-            columnSpan: 4,
-            borders: BORDER_NONE,
-            margins: { top: 80, bottom: 80, left: 120, right: 120 },
+          new Paragraph({
+            alignment: AlignmentType.CENTER,
             children: [
-              new Paragraph({
-                alignment: AlignmentType.CENTER,
-                children: [
-                  new ImageRun({
-                    data: imageBytes,
-                    transformation: { width: imgWidth, height: imgHeight },
-                  }),
-                ],
+              new ImageRun({
+                data: imageBytes,
+                transformation: { width: imgWidth, height: imgHeight },
               }),
             ],
           }),
         ],
-      }));
+      });
     }
   } catch (error) {
     console.error('Failed to render plattegrond for docx:', error);
-    rows.push(new TableRow({
+  }
+
+  if (!imageCell) {
+    imageCell = new TableCell({
+      columnSpan: imageSpan,
+      borders: BORDER_NONE,
+      margins: CELL_MARGINS,
+      children: [
+        new Paragraph({
+          children: [new TextRun({ text: '[Plattegrond kon niet worden gegenereerd]', size: 18, color: 'CC0000' })],
+        }),
+      ],
+    });
+  }
+
+  // Rij: Organisatie label | plattegrond afbeelding
+  rows.push(
+    new TableRow({
       children: [
         new TableCell({
-          columnSpan: 4,
+          columnSpan: labelSpan,
           borders: BORDER_NONE,
+          margins: CELL_MARGINS,
+          verticalAlign: VerticalAlign.TOP,
           children: [
             new Paragraph({
-              children: [new TextRun({ text: '[Plattegrond kon niet worden gegenereerd]', size: 20, color: 'CC0000' })],
+              children: [new TextRun({ text: 'Organisatie:', bold: true, size: 20, color: '444444' })],
+            }),
+            new Paragraph({
+              children: [
+                new TextRun({
+                  text: `Plaats hiernaast de organisatietekening en hieronder de legenda en materialen.`,
+                  size: 16,
+                  color: '666666',
+                  italics: true,
+                }),
+              ],
+              spacing: { before: 40 },
+            }),
+            new Paragraph({
+              children: [
+                new TextRun({
+                  text: `Schaal: ${venueDimensions.width} × ${venueDimensions.height} meter`,
+                  size: 14,
+                  color: '999999',
+                  italics: true,
+                }),
+              ],
+              spacing: { before: 80 },
             }),
           ],
         }),
+        imageCell,
       ],
-    }));
-  }
+    })
+  );
 
-  // Legenda + Materialen (twee kolommen naast elkaar)
+  // Legenda + Materialen data verzamelen
   const usedItems = new Map();
   const aggregated = new Map();
   placements.forEach((p) => {
@@ -478,276 +489,372 @@ const buildOrganisatieRows = async (lesson, sectionKey, venue, venueDimensions, 
     }
   });
 
+  // Legenda paragrafen
   const legendaParas = [
-    new Paragraph({ children: [new TextRun({ text: 'Legenda:', bold: true, size: 18, color: '444444' })] }),
-    ...[...usedItems.values()].map((item) =>
-      new Paragraph({ children: [new TextRun({ text: `• ${item.nameNl}`, size: 18, color: '222222' })] })
+    new Paragraph({
+      children: [new TextRun({ text: 'Legenda:', bold: true, size: 18, color: '444444' })],
+      spacing: { after: 40 },
+    }),
+    ...[...usedItems.values()].map(
+      (item) =>
+        new Paragraph({
+          children: [new TextRun({ text: `• ${item.nameNl}`, size: 16, color: '222222' })],
+          spacing: { after: 20 },
+        })
     ),
   ];
 
+  // Materialen paragrafen
   const materialenParas = [
-    new Paragraph({ children: [new TextRun({ text: 'Materialen:', bold: true, size: 18, color: '444444' })] }),
+    new Paragraph({
+      children: [new TextRun({ text: 'Materialen:', bold: true, size: 18, color: '444444' })],
+      spacing: { after: 40 },
+    }),
     ...[...aggregated.values()]
       .sort((a, b) => a.item.nameNl.localeCompare(b.item.nameNl, 'nl'))
-      .map(({ item, quantity }) =>
-        new Paragraph({
-          children: [new TextRun({ text: `${item.nameNl} — ${quantity}×`, size: 18, color: '222222' })],
-        })
+      .map(
+        ({ item, quantity }) =>
+          new Paragraph({
+            children: [new TextRun({ text: `${item.nameNl} — ${quantity}×`, size: 16, color: '222222' })],
+            spacing: { after: 20 },
+          })
       ),
   ];
 
-  rows.push(new TableRow({
-    children: [
-      new TableCell({
-        columnSpan: 2,
-        borders: BORDER_NONE,
-        margins: { top: 40, bottom: 40, left: 120, right: 80 },
-        children: legendaParas,
-      }),
-      new TableCell({
-        columnSpan: 2,
-        borders: BORDER_NONE,
-        margins: { top: 40, bottom: 40, left: 80, right: 120 },
-        children: materialenParas,
-      }),
-    ],
-  }));
-
-  // Schaal-vermelding
-  rows.push(new TableRow({
-    children: [
-      new TableCell({
-        columnSpan: 4,
-        borders: BORDER_NONE,
-        margins: { top: 20, bottom: 40, left: 120, right: 120 },
-        children: [
-          new Paragraph({
-            children: [
-              new TextRun({
-                text: `Schaal: ${venueDimensions.width} × ${venueDimensions.height} meter`,
-                size: 16,
-                color: '999999',
-                italics: true,
-              }),
-            ],
-          }),
-        ],
-      }),
-    ],
-  }));
+  // Rij: Legenda | Materialen (naast elkaar)
+  const halfSpan = Math.floor(totalCols / 2);
+  const otherHalf = totalCols - halfSpan;
+  rows.push(
+    new TableRow({
+      children: [
+        multiParagraphCell(legendaParas, halfSpan),
+        multiParagraphCell(materialenParas, otherHalf),
+      ],
+    })
+  );
 
   return rows;
 };
 
 /**
- * Bouw een fase-sectie (Inleiding of Afsluiting)
+ * Bouw didactiek-rij: 3 kolommen naast elkaar
+ * [Didactiek + Beweegaanwijzingen] [Maak makkelijker S/T/R/O/O/M] [Maak moeilijker S/T/R/O/O/M]
+ */
+const buildDidactiekRow = (didactiek, didactiekSpan, stromSpan) => {
+  return new TableRow({
+    children: [
+      multiParagraphCell(buildBeweegaanwijzingenParagraphs(didactiek), didactiekSpan),
+      multiParagraphCell(buildStromParagraphs(didactiek.makkelijker, 'Maak de activiteit makkelijker'), stromSpan),
+      multiParagraphCell(buildStromParagraphs(didactiek.moeilijker, 'Maak de activiteit moeilijker'), stromSpan),
+    ],
+  });
+};
+
+/**
+ * Bouw activiteit & methodiek rijen (Leertaak, Aandachtspunten, Spelregels)
+ */
+const buildActiviteitRows = (activiteit, totalCols) => {
+  return [
+    new TableRow({
+      children: [subHeaderCell('Activiteit en methodiek; Wat doet de leerling?', totalCols)],
+    }),
+    new TableRow({
+      children: [multiParagraphCell(labelValueParagraph('Leertaak:', activiteit.leertaak), totalCols)],
+    }),
+    new TableRow({
+      children: [multiParagraphCell(labelValueParagraph('Aandachtspunten:', activiteit.aandachtspunten), totalCols)],
+    }),
+    new TableRow({
+      children: [multiParagraphCell(labelValueParagraph('(Spel)regels:', activiteit.spelregels), totalCols)],
+    }),
+  ];
+};
+
+/**
+ * TABEL — Fase (Inleiding of Afsluiting)
+ * 4 kolommen: [2978, 599, 3401, 3654]
  */
 const buildPhaseTable = async (lvf, lesson, phaseKey, phaseLabel, venue, venueDimensions, config) => {
   const phase = lvf[phaseKey];
-  const accentText = config.accentTextRgb?.[0] === 255 ? 'FFFFFF' : '000000';
+  const totalCols = 4;
   const rows = [];
 
-  rows.push(new TableRow({
-    children: [sectionHeaderCell(`${phaseLabel}:`, config.accentColor, accentText)],
-  }));
+  // Sectiekop
+  rows.push(
+    new TableRow({
+      children: [sectionHeaderCell(`${phaseLabel}:`, config, totalCols)],
+    })
+  );
 
-  // Organisatie met plattegrond
-  rows.push(...await buildOrganisatieRows(lesson, phaseKey, venue, venueDimensions, config, phaseLabel));
+  // Organisatie: label (span 3) | afbeelding (span 1)
+  rows.push(...await buildOrganisatieRows(lesson, phaseKey, venue, venueDimensions, 3, 1, totalCols));
 
   // Notities
   if (phase.organisatie?.notities) {
-    rows.push(keyValueRow('Notities', phase.organisatie.notities));
+    rows.push(
+      new TableRow({
+        children: [multiParagraphCell(labelValueParagraph('Notities:', phase.organisatie.notities), totalCols)],
+      })
+    );
   }
 
   // Activiteit en methodiek
-  rows.push(...buildActiviteitRows(phase.activiteitMethodiek || {}));
+  rows.push(...buildActiviteitRows(phase.activiteitMethodiek || {}, totalCols));
 
-  // Didactiek
-  rows.push(...buildDidactiekRows(phase.didactiek || {}));
+  // Didactiek: 3 kolommen [span 2, span 1, span 1]
+  rows.push(buildDidactiekRow(phase.didactiek || {}, 2, 1));
 
   return new Table({
     width: { size: CONTENT_WIDTH, type: WidthType.DXA },
-    columnWidths: [3000, 2360, 2360, 2360],
+    columnWidths: COLS_PHASE,
     rows,
   });
 };
 
 /**
- * Bouw de kern-sectie
+ * TABEL — Kern
+ * 5 kolommen: [738, 2240, 566, 3544, 3544]
  */
 const buildKernTable = async (lvf, lesson, venue, venueDimensions, config) => {
   const kern = lvf.kern;
-  const accentText = config.accentTextRgb?.[0] === 255 ? 'FFFFFF' : '000000';
+  const totalCols = 5;
   const rows = [];
 
-  rows.push(new TableRow({
-    children: [sectionHeaderCell('Kern:', config.accentColor, accentText)],
-  }));
+  // Sectiekop
+  rows.push(
+    new TableRow({
+      children: [sectionHeaderCell('Kern:', config, totalCols)],
+    })
+  );
 
-  // Organisatie met plattegrond
-  rows.push(...await buildOrganisatieRows(lesson, 'kern', venue, venueDimensions, config, 'Kern'));
+  // Organisatie: label (span 2) | afbeelding (span 3)
+  rows.push(...await buildOrganisatieRows(lesson, 'kern', venue, venueDimensions, 2, 3, totalCols));
 
   const arrangementen = getKernArrangementen(kern);
 
   if (config.kernType === 'simple') {
-    // N1: eenvoudige kern met 3 arrangementen
-    rows.push(new TableRow({
-      children: [subHeaderCell('Activiteit en methodiek; Wat doet de leerling?')],
-    }));
+    // N1: eenvoudige kern
+    rows.push(
+      new TableRow({
+        children: [subHeaderCell('Activiteit en methodiek; Wat doet de leerling?', totalCols)],
+      })
+    );
     for (const arr of arrangementen) {
-      rows.push(new TableRow({
-        children: [
-          new TableCell({
-            columnSpan: 4,
-            borders: BORDER_NONE,
-            shading: { type: ShadingType.CLEAR, fill: 'FAFAFA', color: 'auto' },
-            margins: { top: 40, bottom: 40, left: 120, right: 120 },
-            children: [
-              new Paragraph({
-                children: [new TextRun({ text: arr.label, bold: true, size: 20, color: '333333' })],
-              }),
-            ],
-          }),
-        ],
-      }));
-      rows.push(keyValueRow('Leertaak', arr.leertaak));
-      rows.push(keyValueRow('Aandachtspunten', arr.aandachtspunten));
-      rows.push(keyValueRow('(Spel)regels', arr.spelregels));
+      rows.push(
+        new TableRow({
+          children: [
+            new TableCell({
+              columnSpan: totalCols,
+              borders: BORDER_NONE,
+              shading: { type: ShadingType.CLEAR, fill: 'FAFAFA', color: 'auto' },
+              margins: CELL_MARGINS,
+              children: [
+                new Paragraph({
+                  children: [new TextRun({ text: arr.label, bold: true, size: 20, color: '333333' })],
+                }),
+              ],
+            }),
+          ],
+        })
+      );
+      rows.push(
+        new TableRow({
+          children: [multiParagraphCell(labelValueParagraph('Leertaak:', arr.leertaak), totalCols)],
+        })
+      );
+      rows.push(
+        new TableRow({
+          children: [multiParagraphCell(labelValueParagraph('Aandachtspunten:', arr.aandachtspunten), totalCols)],
+        })
+      );
+      rows.push(
+        new TableRow({
+          children: [multiParagraphCell(labelValueParagraph('(Spel)regels:', arr.spelregels), totalCols)],
+        })
+      );
     }
-    rows.push(...buildDidactiekRows(kern.didactiek || {}));
+    // Didactiek: [span 3, span 1, span 1]
+    rows.push(buildDidactiekRow(kern.didactiek || {}, 3, 1));
   } else {
     // N2/N3/N4: split kern (instructiekern + belevingskernen)
-    rows.push(new TableRow({
-      children: [subHeaderCell('Instructiekern — Activiteit en methodiek')],
-    }));
+    rows.push(
+      new TableRow({
+        children: [subHeaderCell('Instructiekern — Activiteit en methodiek', totalCols)],
+      })
+    );
     for (const arr of arrangementen) {
-      rows.push(new TableRow({
-        children: [
-          new TableCell({
-            columnSpan: 4,
-            borders: BORDER_NONE,
-            shading: { type: ShadingType.CLEAR, fill: 'FAFAFA', color: 'auto' },
-            margins: { top: 40, bottom: 40, left: 120, right: 120 },
-            children: [
-              new Paragraph({
-                children: [new TextRun({ text: arr.label, bold: true, size: 20, color: '333333' })],
-              }),
-            ],
-          }),
-        ],
-      }));
-      rows.push(keyValueRow('Leertaak', arr.leertaak));
-      rows.push(keyValueRow('Aandachtspunten', arr.aandachtspunten));
-      rows.push(keyValueRow('(Spel)regels', arr.spelregels));
+      rows.push(
+        new TableRow({
+          children: [
+            new TableCell({
+              columnSpan: totalCols,
+              borders: BORDER_NONE,
+              shading: { type: ShadingType.CLEAR, fill: 'FAFAFA', color: 'auto' },
+              margins: CELL_MARGINS,
+              children: [
+                new Paragraph({
+                  children: [new TextRun({ text: arr.label, bold: true, size: 20, color: '333333' })],
+                }),
+              ],
+            }),
+          ],
+        })
+      );
+      rows.push(
+        new TableRow({
+          children: [multiParagraphCell(labelValueParagraph('Leertaak:', arr.leertaak), totalCols)],
+        })
+      );
+      rows.push(
+        new TableRow({
+          children: [multiParagraphCell(labelValueParagraph('Aandachtspunten:', arr.aandachtspunten), totalCols)],
+        })
+      );
+      rows.push(
+        new TableRow({
+          children: [multiParagraphCell(labelValueParagraph('(Spel)regels:', arr.spelregels), totalCols)],
+        })
+      );
     }
-    rows.push(...buildDidactiekRows(kern.instructiekern?.didactiek || {}));
+    // Didactiek instructiekern: [span 3, span 1, span 1]
+    rows.push(buildDidactiekRow(kern.instructiekern?.didactiek || {}, 3, 1));
 
     // Belevingskernen
     for (const bev of (kern.belevingskernen || [])) {
-      rows.push(new TableRow({
-        children: [subHeaderCell(`${bev.label} — Activiteit en methodiek`)],
-      }));
-      rows.push(keyValueRow('Leertaak', bev.activiteitMethodiek?.leertaak));
-      rows.push(keyValueRow('Aandachtspunten', bev.activiteitMethodiek?.aandachtspunten));
-      rows.push(keyValueRow('(Spel)regels', bev.activiteitMethodiek?.spelregels));
-      rows.push(...buildDidactiekRows(bev.didactiek || {}));
+      rows.push(
+        new TableRow({
+          children: [subHeaderCell(`${bev.label} — Activiteit en methodiek`, totalCols)],
+        })
+      );
+      rows.push(
+        new TableRow({
+          children: [multiParagraphCell(labelValueParagraph('Leertaak:', bev.activiteitMethodiek?.leertaak), totalCols)],
+        })
+      );
+      rows.push(
+        new TableRow({
+          children: [multiParagraphCell(labelValueParagraph('Aandachtspunten:', bev.activiteitMethodiek?.aandachtspunten), totalCols)],
+        })
+      );
+      rows.push(
+        new TableRow({
+          children: [multiParagraphCell(labelValueParagraph('(Spel)regels:', bev.activiteitMethodiek?.spelregels), totalCols)],
+        })
+      );
+      rows.push(buildDidactiekRow(bev.didactiek || {}, 3, 1));
     }
   }
 
   return new Table({
     width: { size: CONTENT_WIDTH, type: WidthType.DXA },
-    columnWidths: [3000, 2360, 2360, 2360],
+    columnWidths: COLS_KERN,
     rows,
   });
 };
 
 /**
- * Bouw persoonlijk doel sectie
+ * TABEL — Persoonlijk doel + Feedback (1 kolom, volle breedte)
  */
-const buildPersoonlijkDoelTable = (lvf, config) => {
+const buildPersoonlijkFeedbackTable = (lvf, config) => {
   const svsCriteria = getSvsCriteria(lvf.format);
-  const accentText = config.accentTextRgb?.[0] === 255 ? 'FFFFFF' : '000000';
   const rows = [];
 
-  rows.push(new TableRow({
-    children: [sectionHeaderCell('Persoonlijk doel', config.accentColor, accentText)],
-  }));
+  // Persoonlijk doel header
+  rows.push(
+    new TableRow({
+      children: [sectionHeaderCell('Persoonlijk doel', config, 1)],
+    })
+  );
 
   const beroepsbekwaamheid = svsCriteria.find(
     (b) => b.id === lvf.persoonlijkDoel.beroepsbekwaamheidId
   );
+  const pkParas = [];
   if (beroepsbekwaamheid) {
-    rows.push(keyValueRow('Beroepsbekwaamheid', beroepsbekwaamheid.naam));
-    rows.push(keyValueRow('Dimensie', beroepsbekwaamheid.dimensie));
+    pkParas.push(...labelValueParagraph('Beroepsbekwaamheid:', beroepsbekwaamheid.naam));
+    pkParas.push(...labelValueParagraph('Dimensie:', beroepsbekwaamheid.dimensie));
   }
-  rows.push(keyValueRow('Criterium', lvf.persoonlijkDoel.criterium));
-  rows.push(keyValueRow('Beschrijving', lvf.persoonlijkDoel.beschrijving));
+  pkParas.push(...labelValueParagraph('Criterium:', lvf.persoonlijkDoel.criterium));
+  pkParas.push(...labelValueParagraph('Beschrijving:', lvf.persoonlijkDoel.beschrijving));
+  rows.push(
+    new TableRow({
+      children: [multiParagraphCell(pkParas, 1)],
+    })
+  );
 
-  return new Table({
-    width: { size: CONTENT_WIDTH, type: WidthType.DXA },
-    columnWidths: [3000, 2360, 2360, 2360],
-    rows,
-  });
-};
+  // Feedback en reflectie header
+  rows.push(
+    new TableRow({
+      children: [sectionHeaderCell('Feedback en reflectie', config, 1)],
+    })
+  );
 
-/**
- * Bouw feedback & reflectie sectie
- */
-const buildFeedbackTable = (lvf, config) => {
-  const accentText = config.accentTextRgb?.[0] === 255 ? 'FFFFFF' : '000000';
-  const rows = [];
-
-  rows.push(new TableRow({
-    children: [sectionHeaderCell('Feedback en reflectie', config.accentColor, accentText)],
-  }));
-
-  rows.push(keyValueRow('Feedback werkplekbegeleider', lvf.feedback.feedbackText));
-  rows.push(keyValueRow('Reflectiemodel', lvf.weekreflectie.reflectiemodel));
-  rows.push(keyValueRow('Weekreflectie', lvf.weekreflectie.reflectieText));
+  const fbParas = [
+    ...labelValueParagraph('Feedback werkplekbegeleider:', lvf.feedback.feedbackText),
+    ...labelValueParagraph('Reflectiemodel:', lvf.weekreflectie.reflectiemodel),
+    ...labelValueParagraph('Weekreflectie:', lvf.weekreflectie.reflectieText),
+  ];
 
   const bronnen = (lvf.bronnenlijst.bronnen || []).filter((b) => cleanText(b));
   if (bronnen.length > 0) {
-    rows.push(new TableRow({
-      children: [
-        labelCell('Bronnen:'),
-        new TableCell({
-          columnSpan: 3,
-          borders: BORDER_NONE,
-          margins: { top: 40, bottom: 40, left: 80, right: 120 },
-          children: bronnen.map((b) =>
-            new Paragraph({ children: [new TextRun({ text: `• ${b}`, size: 20, color: '222222' })] })
-          ),
-        }),
-      ],
-    }));
+    fbParas.push(
+      new Paragraph({
+        children: [new TextRun({ text: 'Bronnen:', bold: true, size: 20, color: '444444' })],
+        spacing: { before: 80, after: 40 },
+      })
+    );
+    bronnen.forEach((b) => {
+      fbParas.push(
+        new Paragraph({
+          children: [new TextRun({ text: `• ${b}`, size: 18, color: '222222' })],
+          spacing: { after: 20 },
+        })
+      );
+    });
   }
+
+  rows.push(
+    new TableRow({
+      children: [multiParagraphCell(fbParas, 1)],
+    })
+  );
 
   return new Table({
     width: { size: CONTENT_WIDTH, type: WidthType.DXA },
-    columnWidths: [3000, 2360, 2360, 2360],
+    columnWidths: COLS_FULL,
     rows,
   });
 };
 
 /**
- * Bouw verantwoording sectie (alleen N4)
+ * TABEL — Verantwoording (alleen N4)
  */
 const buildVerantwoordingTable = (lvf, config) => {
   if (!lvf.verantwoording) return null;
-  const accentText = config.accentTextRgb?.[0] === 255 ? 'FFFFFF' : '000000';
   const rows = [];
 
-  rows.push(new TableRow({
-    children: [sectionHeaderCell('Verantwoording keuzes', config.accentColor, accentText)],
-  }));
-  rows.push(keyValueRow('Verantwoording doelen', lvf.verantwoording.doelen));
-  rows.push(keyValueRow('Verantwoording verschijningsvorm', lvf.verantwoording.verschijningsvorm));
-  rows.push(keyValueRow('Verantwoording handelen tijdens de les', lvf.verantwoording.handelen));
-  rows.push(keyValueRow('Verantwoording opbouw/samenhang', lvf.verantwoording.opbouw));
+  rows.push(
+    new TableRow({
+      children: [sectionHeaderCell('Verantwoording keuzes', config, 1)],
+    })
+  );
+
+  const paras = [
+    ...labelValueParagraph('Verantwoording doelen:', lvf.verantwoording.doelen),
+    ...labelValueParagraph('Verantwoording verschijningsvorm:', lvf.verantwoording.verschijningsvorm),
+    ...labelValueParagraph('Verantwoording handelen tijdens de les:', lvf.verantwoording.handelen),
+    ...labelValueParagraph('Verantwoording opbouw/samenhang:', lvf.verantwoording.opbouw),
+  ];
+
+  rows.push(
+    new TableRow({
+      children: [multiParagraphCell(paras, 1)],
+    })
+  );
 
   return new Table({
     width: { size: CONTENT_WIDTH, type: WidthType.DXA },
-    columnWidths: [3000, 2360, 2360, 2360],
+    columnWidths: COLS_FULL,
     rows,
   });
 };
@@ -756,10 +863,11 @@ const buildVerantwoordingTable = (lvf, config) => {
 // Spacer tussen tabellen
 // ---------------------------------------------------------------------------
 
-const spacer = () => new Paragraph({
-  children: [new TextRun({ text: '', size: 8 })],
-  spacing: { after: 120 },
-});
+const spacer = () =>
+  new Paragraph({
+    children: [new TextRun({ text: '', size: 8 })],
+    spacing: { after: 120 },
+  });
 
 // ---------------------------------------------------------------------------
 // Main export function
@@ -770,15 +878,10 @@ export const exportLvfAsDocx = async ({ lesson, lvf }) => {
   const venue = venueLookup[lesson.venueTemplateId] || VENUE_TEMPLATES[0];
   const venueDimensions = lesson.venueDimensions || venue.defaultDimensions;
 
-  // Bouw alle secties
   const children = [];
 
-  // Header
+  // Header + Algemene gegevens + Leerlijn + Beweegdoel (1 tabel)
   children.push(buildHeaderTable(lvf, config));
-  children.push(spacer());
-
-  // Leerlijn en beweegdoel
-  children.push(buildLeerlijnTable(lvf, config));
   children.push(spacer());
 
   // Verantwoording (alleen N4)
@@ -802,12 +905,8 @@ export const exportLvfAsDocx = async ({ lesson, lvf }) => {
   children.push(await buildPhaseTable(lvf, lesson, 'afsluiting', 'Afsluiting', venue, venueDimensions, config));
   children.push(spacer());
 
-  // Persoonlijk doel
-  children.push(buildPersoonlijkDoelTable(lvf, config));
-  children.push(spacer());
-
-  // Feedback en reflectie
-  children.push(buildFeedbackTable(lvf, config));
+  // Persoonlijk doel + Feedback (1 tabel)
+  children.push(buildPersoonlijkFeedbackTable(lvf, config));
 
   // Bouw document
   const doc = new Document({
@@ -819,7 +918,7 @@ export const exportLvfAsDocx = async ({ lesson, lvf }) => {
         document: {
           run: {
             font: 'Calibri',
-            size: 20, // 10pt
+            size: 20,
           },
         },
       },
@@ -841,7 +940,6 @@ export const exportLvfAsDocx = async ({ lesson, lvf }) => {
     ],
   });
 
-  // Genereer blob en download
   const blob = await Packer.toBlob(doc);
   const safeName = cleanText(lesson.title).replace(/[^a-z0-9]/gi, '-').toLowerCase() || 'les';
   const date = lvf.meta.lessonDate || 'concept';

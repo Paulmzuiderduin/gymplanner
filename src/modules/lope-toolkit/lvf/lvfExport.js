@@ -11,8 +11,9 @@ import { venueLookup, VENUE_TEMPLATES } from '../plattegrond/venueLines';
 import { inventoryLookup } from '../inventory';
 
 /**
- * LVF PDF export — supports all 4 HAN ALO format variants.
- * Renders conditionally based on format config.
+ * LVF PDF export — volgt de structuur van de originele HAN LVF-documenten.
+ * Key-values staan waar mogelijk naast elkaar (niet gestapeld).
+ * Beweegdoelen in één blok. Didactiek als 3 kolommen.
  */
 
 const PAGE_WIDTH = 210;
@@ -20,12 +21,12 @@ const PAGE_HEIGHT = 297;
 const MARGIN = 15;
 const CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
 
-const FONT_SIZE_TITLE = 18;
-const FONT_SIZE_H2 = 13;
-const FONT_SIZE_H3 = 11;
-const FONT_SIZE_BODY = 10;
-const FONT_SIZE_SMALL = 8;
-const LINE_HEIGHT = 1.4;
+const FONT_SIZE_TITLE = 16;
+const FONT_SIZE_H2 = 12;
+const FONT_SIZE_H3 = 10;
+const FONT_SIZE_BODY = 9;
+const FONT_SIZE_SMALL = 7.5;
+const LINE_HEIGHT = 1.35;
 
 const cleanText = (v) => (v === null || v === undefined ? '' : String(v).trim());
 
@@ -51,7 +52,7 @@ class PdfLayout {
     this.pdf.setFont('helvetica', 'bold');
     this.pdf.setTextColor(30, 41, 59);
     this.pdf.text(text, MARGIN, this.y);
-    this.y += 8;
+    this.y += 7;
   }
 
   addSubtitle(text) {
@@ -59,27 +60,7 @@ class PdfLayout {
     this.pdf.setFont('helvetica', 'normal');
     this.pdf.setTextColor(100, 116, 139);
     this.pdf.text(text, MARGIN, this.y);
-    this.y += 6;
-  }
-
-  addHeading(text, level = 2) {
-    const size = level === 2 ? FONT_SIZE_H2 : FONT_SIZE_H3;
-    const space = level === 2 ? 10 : 7;
-    this.ensureSpace(space);
-    this.y += level === 2 ? 4 : 2;
-
-    this.pdf.setFontSize(size);
-    this.pdf.setFont('helvetica', 'bold');
-    this.pdf.setTextColor(30, 41, 59);
-    this.pdf.text(text, MARGIN, this.y);
-
-    if (level === 2) {
-      this.pdf.setDrawColor(226, 232, 240);
-      this.pdf.setLineWidth(0.5);
-      this.pdf.line(MARGIN, this.y + 1.5, PAGE_WIDTH - MARGIN, this.y + 1.5);
-      this.y += 3;
-    }
-    this.y += size * 0.4;
+    this.y += 5;
   }
 
   // Sectiekop met gekleurde achtergrondbalk (huisstijlkleur van het LVF-formaat)
@@ -89,20 +70,27 @@ class PdfLayout {
 
     const accent = this.config?.accentColorRgb || [30, 41, 59];
     const textColor = this.config?.accentTextRgb || [255, 255, 255];
-    const barHeight = 8;
-    const barWidth = CONTENT_WIDTH;
+    const barHeight = 7;
 
-    // Gekleurde achtergrondbalk
     this.pdf.setFillColor(accent[0], accent[1], accent[2]);
-    this.pdf.rect(MARGIN, this.y - 5.5, barWidth, barHeight, 'F');
+    this.pdf.rect(MARGIN, this.y - 5, CONTENT_WIDTH, barHeight, 'F');
 
-    // Tekst op de balk
     this.pdf.setFont('helvetica', 'bold');
     this.pdf.setFontSize(FONT_SIZE_H3);
     this.pdf.setTextColor(textColor[0], textColor[1], textColor[2]);
     this.pdf.text(text, MARGIN + 3, this.y);
 
-    this.y += barHeight - 3;
+    this.y += barHeight - 2;
+  }
+
+  addSubHeader(text) {
+    this.ensureSpace(8);
+    this.y += 2;
+    this.pdf.setFontSize(FONT_SIZE_BODY);
+    this.pdf.setFont('helvetica', 'bold');
+    this.pdf.setTextColor(71, 85, 105);
+    this.pdf.text(text, MARGIN, this.y);
+    this.y += 4.5;
   }
 
   addText(text, options = {}) {
@@ -116,7 +104,7 @@ class PdfLayout {
 
     const clean = cleanText(text);
     if (!clean) {
-      this.y += size * 0.35;
+      this.y += size * 0.3;
       return;
     }
 
@@ -125,7 +113,7 @@ class PdfLayout {
     this.pdf.setTextColor(...color);
 
     const lines = this.pdf.splitTextToSize(clean, maxWidth);
-    const lineHeightMm = size * 0.35 * LINE_HEIGHT;
+    const lineHeightMm = size * 0.32 * LINE_HEIGHT;
 
     this.ensureSpace(lines.length * lineHeightMm + 2);
 
@@ -135,26 +123,79 @@ class PdfLayout {
     });
   }
 
+  /**
+   * Key-value paar: label bold, waarde ernaast, wrapt onder label inspringend.
+   */
   addKeyValue(key, value, options = {}) {
     const clean = cleanText(value);
-    this.ensureSpace(6);
-    this.pdf.setFontSize(FONT_SIZE_BODY);
+    const indent = options.indent || 0;
+    const size = options.size || FONT_SIZE_BODY;
+    const maxW = (options.maxWidth || CONTENT_WIDTH) - indent;
+    const lineH = size * 0.32 * LINE_HEIGHT;
+
+    this.ensureSpace(lineH + 2);
+    this.pdf.setFontSize(size);
     this.pdf.setFont('helvetica', 'bold');
     this.pdf.setTextColor(100, 116, 139);
-    this.pdf.text(`${key}:`, MARGIN + (options.indent || 0), this.y);
+    const label = `${key}:`;
+    this.pdf.text(label, MARGIN + indent, this.y);
 
     this.pdf.setFont('helvetica', 'normal');
     this.pdf.setTextColor(51, 65, 85);
-    const keyWidth = this.pdf.getTextWidth(`${key}: `);
-    const valueLines = this.pdf.splitTextToSize(clean || '—', CONTENT_WIDTH - keyWidth - (options.indent || 0));
-    this.pdf.text(valueLines[0], MARGIN + keyWidth + (options.indent || 0), this.y);
-    this.y += FONT_SIZE_BODY * 0.35 * LINE_HEIGHT;
+    const keyWidth = this.pdf.getTextWidth(`${label} `);
+    const valueLines = this.pdf.splitTextToSize(clean || '—', maxW - keyWidth);
+    this.pdf.text(valueLines[0], MARGIN + indent + keyWidth, this.y);
+    this.y += lineH;
 
     for (let i = 1; i < valueLines.length; i++) {
-      this.ensureSpace(5);
-      this.pdf.text(valueLines[i], MARGIN + keyWidth + (options.indent || 0), this.y);
-      this.y += FONT_SIZE_BODY * 0.35 * LINE_HEIGHT;
+      this.ensureSpace(lineH + 1);
+      this.pdf.text(valueLines[i], MARGIN + indent + keyWidth, this.y);
+      this.y += lineH;
     }
+  }
+
+  /**
+   * Meerdere key-value paren naast elkaar in kolommen (zoals in het HAN-document).
+   * items: [{ key, value }, ...]
+   */
+  addKeyValueRow(items, options = {}) {
+    const size = options.size || FONT_SIZE_BODY;
+    const lineH = size * 0.32 * LINE_HEIGHT;
+    const colCount = items.length;
+    const colWidth = CONTENT_WIDTH / colCount;
+    const gap = 4;
+
+    // Bereken hoogte per kolom
+    const colData = items.map((item) => {
+      const clean = cleanText(item.value);
+      this.pdf.setFontSize(size);
+      this.pdf.setFont('helvetica', 'bold');
+      const label = `${item.key}:`;
+      const keyWidth = this.pdf.getTextWidth(`${label} `);
+      this.pdf.setFont('helvetica', 'normal');
+      const valueLines = this.pdf.splitTextToSize(clean || '—', colWidth - gap - keyWidth);
+      return { label, keyWidth, valueLines, lineCount: valueLines.length };
+    });
+
+    const maxLines = Math.max(...colData.map((d) => d.lineCount));
+    this.ensureSpace(maxLines * lineH + 3);
+
+    const startY = this.y;
+    colData.forEach((data, i) => {
+      const x = MARGIN + i * colWidth;
+      this.pdf.setFontSize(size);
+      this.pdf.setFont('helvetica', 'bold');
+      this.pdf.setTextColor(100, 116, 139);
+      this.pdf.text(data.label, x, startY);
+
+      this.pdf.setFont('helvetica', 'normal');
+      this.pdf.setTextColor(51, 65, 85);
+      data.valueLines.forEach((line, j) => {
+        this.pdf.text(line, x + data.keyWidth, startY + j * lineH);
+      });
+    });
+
+    this.y = startY + maxLines * lineH + 1;
   }
 
   addBullet(text) {
@@ -169,17 +210,17 @@ class PdfLayout {
     lines.forEach((line, i) => {
       if (i > 0) this.ensureSpace(5);
       this.pdf.text(line, MARGIN + 6, this.y);
-      this.y += FONT_SIZE_BODY * 0.35 * LINE_HEIGHT;
+      this.y += FONT_SIZE_BODY * 0.32 * LINE_HEIGHT;
     });
   }
 
-  addImage(dataUrl, widthMm, heightMm) {
+  addImage(dataUrl, widthMm, heightMm, x = MARGIN) {
     this.ensureSpace(heightMm + 4);
-    this.pdf.addImage(dataUrl, 'PNG', MARGIN, this.y, widthMm, heightMm);
+    this.pdf.addImage(dataUrl, 'PNG', x, this.y, widthMm, heightMm);
     this.y += heightMm + 3;
   }
 
-  addSpacer(mm = 4) {
+  addSpacer(mm = 3) {
     this.y += mm;
   }
 
@@ -193,43 +234,75 @@ class PdfLayout {
 }
 
 // ---------------------------------------------------------------------------
-// Section builders
+// Section builders — volgen de HAN-documentstructuur
 // ---------------------------------------------------------------------------
 
+/**
+ * Header: Naam/Klas/Datum naast elkaar, VV/Rol naast elkaar
+ */
 const buildMetaSection = (layout, lvf) => {
   layout.addSectionHeader('Algemene gegevens');
-  layout.addKeyValue('Naam student', lvf.meta.studentName);
-  layout.addKeyValue('Klas', lvf.meta.classLabel);
-  layout.addKeyValue('Datum les', lvf.meta.lessonDate);
-  layout.addKeyValue('Verschijningsvorm', lvf.meta.verschijningsvorm);
-  layout.addKeyValue('Didactische rol', lvf.meta.didactischeRol);
-  layout.addSpacer(4);
+  layout.addKeyValueRow([
+    { key: 'Naam student', value: lvf.meta.studentName },
+    { key: 'LVF voor klas', value: lvf.meta.classLabel },
+    { key: 'Datum les', value: lvf.meta.lessonDate },
+  ]);
+  layout.addKeyValueRow([
+    { key: 'Verschijningsvorm', value: lvf.meta.verschijningsvorm },
+    { key: 'Didactische rol', value: lvf.meta.didactischeRol },
+  ]);
+  layout.addSpacer(2);
 };
 
+/**
+ * Leerlijn + beweegdoel: leerlijnen naast elkaar, beweegdoelen in één compact blok
+ */
 const buildLeerlijnSection = (layout, lvf, config) => {
   const l = lvf.leerlijnEnBeweegdoel;
   layout.addSectionHeader('Leerlijn en beweegdoel');
-  layout.addKeyValue('Onderwijstype', l.onderwijsType);
-  layout.addKeyValue('Leerlijn', l.leerlijnVO || l.leerlijnPO);
 
-  if (config.hasDoeldomein) {
-    layout.addKeyValue('Doeldomein', l.doelstellingDoeldomein);
+  // Kenmerken (indien aanwezig)
+  if (lvf.meta.kenmerken) {
+    layout.addSubHeader('Kenmerken verschijningsvormen');
+    layout.addText(lvf.meta.kenmerken, { size: FONT_SIZE_SMALL });
+    layout.addSpacer(1);
   }
-  layout.addSpacer(2);
+
+  // Leerlijnen naast elkaar
+  layout.addKeyValueRow([
+    { key: config.leerlijnPOLabel || 'Leerlijn PO/SO', value: l.leerlijnPO },
+    { key: config.leerlijnVOLabel || 'Leerlijn VO/MBO', value: l.leerlijnVO },
+  ]);
+
+  // Beweegdoel — alle niveaus in één compact blok
+  layout.addSpacer(1);
+  layout.pdf.setFontSize(FONT_SIZE_BODY);
+  layout.pdf.setFont('helvetica', 'bold');
+  layout.pdf.setTextColor(100, 116, 139);
+  layout.ensureSpace(5);
+  layout.pdf.text('Beweegdoel:', MARGIN, layout.y);
+  layout.y += 4;
 
   if (config.beweegdoelDifferentiated) {
-    layout.addText('Beweegdoel (gedifferentieerd):', { bold: true, size: FONT_SIZE_BODY });
-    layout.addSpacer(1);
-    layout.addText('Onder gemiddelde beweger:', { bold: true, size: FONT_SIZE_SMALL, color: [100, 116, 139], indent: 4 });
-    layout.addText(l.beweegdoel?.onderGemiddelde || '—', { size: FONT_SIZE_SMALL, indent: 8 });
-    layout.addText('Gemiddelde beweger:', { bold: true, size: FONT_SIZE_SMALL, color: [100, 116, 139], indent: 4 });
-    layout.addText(l.beweegdoel?.gemiddelde || '—', { size: FONT_SIZE_SMALL, indent: 8 });
-    layout.addText('Boven gemiddelde beweger:', { bold: true, size: FONT_SIZE_SMALL, color: [100, 116, 139], indent: 4 });
-    layout.addText(l.beweegdoel?.bovenGemiddelde || '—', { size: FONT_SIZE_SMALL, indent: 8 });
+    const niveaus = [
+      { label: 'Onder gemiddelde:', value: l.beweegdoel?.onderGemiddelde },
+      { label: 'Gemiddelde:', value: l.beweegdoel?.gemiddelde },
+      { label: 'Boven gemiddelde:', value: l.beweegdoel?.bovenGemiddelde },
+    ];
+    niveaus.forEach(({ label, value }) => {
+      layout.addKeyValue(label, value, { size: FONT_SIZE_SMALL, indent: 3 });
+    });
   } else {
-    layout.addKeyValue('Beweegdoel', l.beweegdoel);
+    const val = typeof l.beweegdoel === 'string' ? l.beweegdoel : l.beweegdoel?.gemiddelde;
+    layout.addText(val || '—', { size: FONT_SIZE_SMALL, indent: 3 });
   }
-  layout.addSpacer(4);
+
+  // Doeldomein
+  if (config.hasDoeldomein) {
+    layout.addSpacer(1);
+    layout.addKeyValue('Doelstelling doeldomein', l.doelstellingDoeldomein);
+  }
+  layout.addSpacer(3);
 };
 
 const buildVerantwoordingSection = (layout, lvf) => {
@@ -237,36 +310,118 @@ const buildVerantwoordingSection = (layout, lvf) => {
   layout.addSectionHeader('Verantwoording keuzes');
   layout.addKeyValue('Verantwoording doelen', lvf.verantwoording.doelen);
   layout.addKeyValue('Verantwoording verschijningsvorm', lvf.verantwoording.verschijningsvorm);
-  layout.addKeyValue('Verantwoording handeln tijdens de les', lvf.verantwoording.handelen);
+  layout.addKeyValue('Verantwoording handelen tijdens de les', lvf.verantwoording.handelen);
   layout.addKeyValue('Verantwoording opbouw/samenhang', lvf.verantwoording.opbouw);
-  layout.addSpacer(4);
+  layout.addSpacer(3);
 };
 
-const buildStromText = (strom) => {
-  return STROM_LETTERS
-    .filter(({ key }) => cleanText(strom?.[key]))
-    .map(({ key, letter, label }) => `${letter} (${label}): ${cleanText(strom[key])}`)
-    .join('  ·  ');
+/**
+ * STROM-letters als verticale lijst (S:, T:, R:, O:, O:, M:) — zoals in het HAN-document
+ */
+const buildStromColumn = (layout, strom, title, x, colWidth) => {
+  const pdf = layout.pdf;
+  const size = FONT_SIZE_SMALL;
+  const lineH = size * 0.32 * LINE_HEIGHT;
+
+  pdf.setFontSize(size);
+  pdf.setFont('helvetica', 'bold');
+  pdf.setTextColor(100, 116, 139);
+
+  const startY = layout.y;
+  pdf.text(title, x, startY);
+
+  let cy = startY + lineH + 1;
+  STROM_LETTERS.forEach(({ key, letter }) => {
+    const val = cleanText(strom?.[key]);
+    if (!val) return;
+
+    pdf.setFont('helvetica', 'bold');
+    pdf.setTextColor(100, 116, 139);
+    pdf.text(`${letter}:`, x, cy);
+
+    pdf.setFont('helvetica', 'normal');
+    pdf.setTextColor(51, 65, 85);
+    const labelWidth = pdf.getTextWidth(`${letter}: `);
+    const lines = pdf.splitTextToSize(val, colWidth - labelWidth - 2);
+    lines.forEach((line, i) => {
+      pdf.text(line, x + labelWidth, cy + i * lineH);
+    });
+    cy += lines.length * lineH;
+  });
+
+  return cy;
 };
 
-const buildDidactiekSection = (layout, didactiek) => {
+/**
+ * Didactiek als 3 kolommen naast elkaar:
+ * [Didactiek + Beweegaanwijzingen] [Maak makkelijker] [Maak moeilijker]
+ */
+const buildDidactiekRow = (layout, didactiek) => {
+  const pdf = layout.pdf;
+  const colWidth = (CONTENT_WIDTH - 8) / 3;
+  const size = FONT_SIZE_SMALL;
+  const lineH = size * 0.32 * LINE_HEIGHT;
+
+  // Kolom 1: Beweegaanwijzingen
   const aanwijzingen = (didactiek.beweegaanwijzingen || []).filter((a) => cleanText(a));
+  const col1Lines = [];
+  pdf.setFontSize(size);
+  pdf.setFont('helvetica', 'normal');
+  aanwijzingen.forEach((a) => {
+    const lines = pdf.splitTextToSize(`• ${cleanText(a)}`, colWidth - 4);
+    col1Lines.push(...lines);
+  });
+  if (col1Lines.length === 0) col1Lines.push('—');
 
-  layout.addText('Beweegaanwijzingen:', { bold: true, size: FONT_SIZE_SMALL, color: [100, 116, 139] });
-  if (aanwijzingen.length > 0) {
-    aanwijzingen.forEach((a) => layout.addBullet(a));
-  } else {
-    layout.addText('—', { size: FONT_SIZE_SMALL, indent: 4, color: [148, 163, 184] });
-  }
+  // Bereken totale hoogte
+  const col1Height = (1 + col1Lines.length) * lineH + 2; // +1 voor header
 
-  const makkelijker = buildStromText(didactiek.makkelijker);
-  const moeilijker = buildStromText(didactiek.moeilijker);
-  if (makkelijker) {
-    layout.addText(`Makkelijker: ${makkelijker}`, { size: FONT_SIZE_SMALL, indent: 4, color: [100, 116, 139] });
-  }
-  if (moeilijker) {
-    layout.addText(`Moeilijker: ${moeilijker}`, { size: FONT_SIZE_SMALL, indent: 4, color: [100, 116, 139] });
-  }
+  // STROM kolommen hoogte berekenen
+  const stromHeight = (strom) => {
+    let h = lineH + 1; // header
+    STROM_LETTERS.forEach(({ key, letter }) => {
+      const val = cleanText(strom?.[key]);
+      if (!val) return;
+      pdf.setFontSize(size);
+      pdf.setFont('helvetica', 'normal');
+      const labelWidth = pdf.getTextWidth(`${letter}: `);
+      const lines = pdf.splitTextToSize(val, colWidth - labelWidth - 2);
+      h += lines.length * lineH;
+    });
+    return h;
+  };
+
+  const col2Height = stromHeight(didactiek.makkelijker);
+  const col3Height = stromHeight(didactiek.moeilijker);
+  const maxHeight = Math.max(col1Height, col2Height, col3Height);
+
+  layout.ensureSpace(maxHeight + 4);
+  const startY = layout.y;
+
+  // Kolom 1: Beweegaanwijzingen
+  const col1X = MARGIN;
+  pdf.setFontSize(size);
+  pdf.setFont('helvetica', 'bold');
+  pdf.setTextColor(100, 116, 139);
+  pdf.text('Beweegaanwijzingen:', col1X, startY);
+
+  pdf.setFont('helvetica', 'normal');
+  pdf.setTextColor(51, 65, 85);
+  col1Lines.forEach((line, i) => {
+    pdf.text(line, col1X, startY + lineH + 1 + i * lineH);
+  });
+
+  // Kolom 2: Maak makkelijker (STROM)
+  const col2X = MARGIN + colWidth + 4;
+  layout.y = startY;
+  const endY2 = buildStromColumn(layout, didactiek.makkelijker, 'Maak makkelijker:', col2X, colWidth);
+
+  // Kolom 3: Maak moeilijker (STROM)
+  const col3X = MARGIN + 2 * (colWidth + 4);
+  layout.y = startY;
+  const endY3 = buildStromColumn(layout, didactiek.moeilijker, 'Maak moeilijker:', col3X, colWidth);
+
+  layout.y = Math.max(startY + col1Height, endY2, endY3) + 2;
 };
 
 const buildActiviteitSection = (layout, activiteit) => {
@@ -275,6 +430,9 @@ const buildActiviteitSection = (layout, activiteit) => {
   layout.addKeyValue('(Spel)regels', activiteit.spelregels);
 };
 
+/**
+ * Overzichtstekening: plattegrond afbeelding + legenda/materialen naast elkaar
+ */
 const buildOverzichtstekening = async (layout, { lesson, sectionKey, venue, venueDimensions }) => {
   const placements = getSectionPlacements(lesson, sectionKey);
 
@@ -286,8 +444,10 @@ const buildOverzichtstekening = async (layout, { lesson, sectionKey, venue, venu
     return;
   }
 
+  // Render plattegrond
+  let pngDataUrl = null;
   try {
-    const pngDataUrl = await renderPlattegrondToPng({
+    pngDataUrl = await renderPlattegrondToPng({
       venue,
       venueDimensions,
       placements,
@@ -295,24 +455,13 @@ const buildOverzichtstekening = async (layout, { lesson, sectionKey, venue, venu
       width: 800,
       activeLineModes: lesson.activeLineModes,
     });
-
-    const aspectRatio = venueDimensions.height / venueDimensions.width;
-    const imgWidth = Math.min(CONTENT_WIDTH, 140);
-    const imgHeight = imgWidth * aspectRatio;
-
-    layout.addImage(pngDataUrl, imgWidth, imgHeight);
   } catch (error) {
     console.error('Failed to render plattegrond:', error);
-    layout.addText('[Plattegrond kon niet worden gegenereerd]', {
-      size: FONT_SIZE_SMALL,
-      color: [239, 68, 68],
-    });
   }
 
-  // Legenda + Materialen
+  // Legenda + materialen data
   const usedItems = new Map();
   const aggregated = new Map();
-
   placements.forEach((p) => {
     const item = inventoryLookup[p.inventoryItemId];
     if (!item) return;
@@ -325,78 +474,113 @@ const buildOverzichtstekening = async (layout, { lesson, sectionKey, venue, venu
     }
   });
 
-  const halfWidth = (CONTENT_WIDTH - 6) / 2;
+  // Layout: afbeelding links (60%), legenda+materialen rechts (40%)
+  const imgMaxWidth = CONTENT_WIDTH * 0.55;
+  const aspectRatio = venueDimensions.height / venueDimensions.width;
+  const imgWidth = Math.min(imgMaxWidth, 120);
+  const imgHeight = imgWidth * aspectRatio;
+  const rightX = MARGIN + imgWidth + 6;
+  const rightWidth = CONTENT_WIDTH - imgWidth - 6;
+
   const startY = layout.y;
+  layout.ensureSpace(Math.max(imgHeight, 30) + 4);
 
-  layout.pdf.setFontSize(FONT_SIZE_SMALL);
-  layout.pdf.setFont('helvetica', 'bold');
-  layout.pdf.setTextColor(100, 116, 139);
-  layout.pdf.text('Legenda:', MARGIN, startY);
+  // Afbeelding links
+  if (pngDataUrl) {
+    layout.pdf.addImage(pngDataUrl, 'PNG', MARGIN, startY, imgWidth, imgHeight);
+  } else {
+    layout.pdf.setFontSize(FONT_SIZE_SMALL);
+    layout.pdf.setTextColor(239, 68, 68);
+    layout.pdf.text('[Plattegrond kon niet worden gegenereerd]', MARGIN, startY + 5);
+  }
 
-  let legendaY = startY + 4;
+  // Rechts: Legenda + Materialen onder elkaar
+  const pdf = layout.pdf;
+  let ry = startY;
+
+  // Legenda
+  pdf.setFontSize(FONT_SIZE_SMALL);
+  pdf.setFont('helvetica', 'bold');
+  pdf.setTextColor(100, 116, 139);
+  pdf.text('Legenda:', rightX, ry);
+  ry += 3.5;
+
+  pdf.setFont('helvetica', 'normal');
+  pdf.setTextColor(51, 65, 85);
   [...usedItems.values()].forEach((item) => {
-    layout.pdf.setFont('helvetica', 'normal');
-    layout.pdf.setTextColor(51, 65, 85);
-    layout.pdf.text(`• ${item.nameNl}`, MARGIN + 2, legendaY);
-    legendaY += 3.5;
+    const lines = pdf.splitTextToSize(`• ${item.nameNl}`, rightWidth - 2);
+    lines.forEach((line) => {
+      pdf.text(line, rightX, ry);
+      ry += 3;
+    });
   });
 
-  const rightX = MARGIN + halfWidth + 6;
-  layout.pdf.setFont('helvetica', 'bold');
-  layout.pdf.setTextColor(100, 116, 139);
-  layout.pdf.text('Materialen:', rightX, startY);
+  ry += 2;
 
-  let matY = startY + 4;
+  // Materialen
+  pdf.setFont('helvetica', 'bold');
+  pdf.setTextColor(100, 116, 139);
+  pdf.text('Materialen:', rightX, ry);
+  ry += 3.5;
+
   [...aggregated.values()]
     .sort((a, b) => a.item.nameNl.localeCompare(b.item.nameNl, 'nl'))
     .forEach(({ item, quantity }) => {
-      layout.pdf.setFont('helvetica', 'normal');
-      layout.pdf.setTextColor(51, 65, 85);
-      layout.pdf.text(`${item.nameNl}`, rightX, matY);
-      layout.pdf.setFont('helvetica', 'bold');
-      layout.pdf.text(`${quantity}×`, rightX + halfWidth - 12, matY, { align: 'right' });
-      matY += 3.5;
+      pdf.setFont('helvetica', 'normal');
+      pdf.setTextColor(51, 65, 85);
+      const lines = pdf.splitTextToSize(item.nameNl, rightWidth - 12);
+      lines.forEach((line, i) => {
+        pdf.text(line, rightX, ry);
+        if (i === 0) {
+          pdf.setFont('helvetica', 'bold');
+          pdf.text(`${quantity}×`, rightX + rightWidth - 2, ry, { align: 'right' });
+          pdf.setFont('helvetica', 'normal');
+        }
+        ry += 3;
+      });
     });
 
-  layout.y = Math.max(legendaY, matY) + 2;
+  // Schaal info onder de afbeelding
+  const scaleY = startY + imgHeight + 3;
+  pdf.setFontSize(FONT_SIZE_SMALL);
+  pdf.setFont('helvetica', 'normal');
+  pdf.setTextColor(148, 163, 184);
+  pdf.text(`Schaal: ${venueDimensions.width} × ${venueDimensions.height} m`, MARGIN, scaleY);
 
-  layout.addText(
-    `Schaal: ${venueDimensions.width} × ${venueDimensions.height} meter`,
-    { size: FONT_SIZE_SMALL, color: [148, 163, 184] }
-  );
+  layout.y = Math.max(scaleY + 3, ry + 2);
 };
 
 const buildPhaseSection = async (layout, { title, phase, lesson, sectionKey, venue, venueDimensions }) => {
   layout.addSectionHeader(title);
 
-  layout.addHeading('Organisatie', 3);
+  layout.addSubHeader('Organisatie');
   await buildOverzichtstekening(layout, { lesson, sectionKey, venue, venueDimensions });
   if (phase.organisatie?.notities) {
     layout.addKeyValue('Notities', phase.organisatie.notities);
   }
-  layout.addSpacer(3);
+  layout.addSpacer(2);
 
-  layout.addHeading('Activiteit en methodiek — Wat doet de leerling?', 3);
+  layout.addSubHeader('Activiteit en methodiek — Wat doet de leerling?');
   buildActiviteitSection(layout, phase.activiteitMethodiek || {});
-  layout.addSpacer(3);
+  layout.addSpacer(2);
 
-  layout.addHeading('Didactiek — Wat doet de docent?', 3);
-  buildDidactiekSection(layout, phase.didactiek || {});
-  layout.addSpacer(4);
+  layout.addSubHeader('Didactiek — Wat doet de docent?');
+  buildDidactiekRow(layout, phase.didactiek || {});
+  layout.addSpacer(3);
 };
 
 const buildKernSection = async (layout, { kern, lesson, venue, venueDimensions, config }) => {
   layout.addSectionHeader('Kern');
 
-  layout.addHeading('Organisatie', 3);
+  layout.addSubHeader('Organisatie');
   await buildOverzichtstekening(layout, { lesson, sectionKey: 'kern', venue, venueDimensions });
-  layout.addSpacer(3);
+  layout.addSpacer(2);
 
   const arrangementen = getKernArrangementen(kern);
 
   if (config.kernType === 'simple') {
-    // N1: simple kern
-    layout.addHeading('Activiteit en methodiek', 3);
+    // N1: eenvoudige kern
+    layout.addSubHeader('Activiteit en methodiek');
     arrangementen.forEach((arr) => {
       layout.ensureSpace(20);
       layout.addText(arr.label, { bold: true, size: FONT_SIZE_BODY, color: [30, 41, 59] });
@@ -404,11 +588,11 @@ const buildKernSection = async (layout, { kern, lesson, venue, venueDimensions, 
       buildActiviteitSection(layout, arr);
       layout.addSpacer(2);
     });
-    layout.addText('Didactiek:', { bold: true, size: FONT_SIZE_SMALL, color: [100, 116, 139] });
-    buildDidactiekSection(layout, kern.didactiek || {});
+    layout.addSubHeader('Didactiek');
+    buildDidactiekRow(layout, kern.didactiek || {});
   } else {
     // N2/N3/N4: split kern
-    layout.addHeading('Instructiekern', 3);
+    layout.addSubHeader('Instructiekern — Activiteit en methodiek');
     arrangementen.forEach((arr) => {
       layout.ensureSpace(20);
       layout.addText(arr.label, { bold: true, size: FONT_SIZE_BODY, color: [30, 41, 59] });
@@ -417,17 +601,17 @@ const buildKernSection = async (layout, { kern, lesson, venue, venueDimensions, 
       layout.addSpacer(2);
     });
 
-    layout.addText('Didactiek instructiekern:', { bold: true, size: FONT_SIZE_SMALL, color: [100, 116, 139] });
-    buildDidactiekSection(layout, kern.instructiekern?.didactiek || {});
-    layout.addSpacer(4);
+    layout.addSubHeader('Didactiek instructiekern');
+    buildDidactiekRow(layout, kern.instructiekern?.didactiek || {});
+    layout.addSpacer(3);
 
     (kern.belevingskernen || []).forEach((bev) => {
-      layout.addHeading(bev.label, 3);
+      layout.addSubHeader(`${bev.label} — Activiteit en methodiek`);
       buildActiviteitSection(layout, bev.activiteitMethodiek || {});
       layout.addSpacer(2);
-      layout.addText('Didactiek:', { bold: true, size: FONT_SIZE_SMALL, color: [100, 116, 139] });
-      buildDidactiekSection(layout, bev.didactiek || {});
-      layout.addSpacer(4);
+      layout.addSubHeader('Didactiek');
+      buildDidactiekRow(layout, bev.didactiek || {});
+      layout.addSpacer(3);
     });
   }
 };
@@ -497,7 +681,7 @@ export const exportLvfAsPdf = async ({ lesson, lvf }) => {
   }
   layout.addKeyValue('Criterium', lvf.persoonlijkDoel.criterium);
   layout.addKeyValue('Beschrijving', lvf.persoonlijkDoel.beschrijving);
-  layout.addSpacer(4);
+  layout.addSpacer(3);
 
   // --- Feedback en reflectie ---
   layout.addSectionHeader('Feedback en reflectie');
