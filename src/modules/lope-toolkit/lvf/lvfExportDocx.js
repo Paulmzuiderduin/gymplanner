@@ -18,6 +18,9 @@ import {
   Packer,
   Paragraph,
   TextRun,
+  CarriageReturn,
+  Footer,
+  PageNumber,
   Table,
   TableRow,
   TableCell,
@@ -28,7 +31,7 @@ import {
   ShadingType,
   VerticalAlign,
 } from 'docx';
-import { renderPlattegrondToPng } from '../plattegrond/svgExport';
+import { renderPlattegrondToPng } from '../plattegrond/svgExport.js';
 import {
   getSectionPlacements,
   getFormatConfig,
@@ -36,9 +39,9 @@ import {
   getKernArrangementen,
   normalizeLvf,
   STROM_LETTERS,
-} from './lvfDataModel';
-import { venueLookup, VENUE_TEMPLATES } from '../plattegrond/venueLines';
-import { inventoryLookup } from '../inventory';
+} from './lvfDataModel.js';
+import { venueLookup, VENUE_TEMPLATES } from '../plattegrond/venueLines.js';
+import { inventoryLookup } from '../inventory.js';
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -46,6 +49,19 @@ import { inventoryLookup } from '../inventory';
 
 const cleanText = (v) => (v === null || v === undefined ? '' : String(v).trim());
 const hex = (h) => (h || '').replace('#', '').toUpperCase();
+
+/** Create a TextRun with real Word line breaks instead of literal newlines. */
+const textRun = (value, options = {}) => {
+  const clean = cleanText(value);
+  if (!clean.includes('\n')) return new TextRun({ ...options, text: clean });
+  const { text: ignoredText, ...runOptions } = options;
+  return new TextRun({
+    ...runOptions,
+    children: clean.split('\n').flatMap((part, index) => (
+      index === 0 ? [part] : [new CarriageReturn(), part]
+    )),
+  });
+};
 
 /** Converteer RGB-array [r,g,b] naar 6-cijfer hex zonder # (voor docx TextRun.color) */
 const rgbToHex = (rgb) => {
@@ -76,7 +92,12 @@ const base64ToUint8Array = (base64) => {
 // ---------------------------------------------------------------------------
 
 const PAGE_MARGIN = 720;
-const CONTENT_WIDTH = 10632;
+const PAGE_WIDTH_DXA = 11906;
+const PAGE_HEIGHT_DXA = 16838;
+const ORIGINAL_CONTENT_WIDTH = 10632;
+const CONTENT_WIDTH = PAGE_WIDTH_DXA - PAGE_MARGIN * 2;
+const fitColumns = (columns) => columns.map((value) =>
+  Math.round(value * CONTENT_WIDTH / ORIGINAL_CONTENT_WIDTH));
 
 // Kolombreedtes per tabeltype (uit originele docx tblGrid)
 const COLS_HEADER = [4140, 1138, 1272, 4082];       // Tabel 1: Algemene gegevens
@@ -154,7 +175,7 @@ const valueCell = (text, columnSpan = 1) =>
     children: [
       new Paragraph({
         children: [
-          new TextRun({ text: cleanText(text) || '—', size: 20, color: '222222' }),
+          textRun(cleanText(text) || '—', { size: 20, color: '222222' }),
         ],
       }),
     ],
@@ -174,11 +195,11 @@ const multiParagraphCell = (paragraphs, columnSpan = 1, options = {}) =>
 /** Bouw een label+waarde paragrafenpaar binnen één cel */
 const labelValueParagraph = (label, value) => [
   new Paragraph({
-    children: [new TextRun({ text: label, bold: true, size: 20, color: '444444' })],
+    children: [textRun(label, { bold: true, size: 20, color: '444444' })],
     spacing: { after: 40 },
   }),
   new Paragraph({
-    children: [new TextRun({ text: cleanText(value) || '—', size: 20, color: '222222' })],
+    children: [textRun(cleanText(value) || '—', { size: 20, color: '222222' })],
     spacing: { after: 120 },
   }),
 ];
@@ -187,7 +208,7 @@ const labelValueParagraph = (label, value) => [
 const buildStromParagraphs = (strom, title) => {
   const paras = [
     new Paragraph({
-      children: [new TextRun({ text: title, bold: true, size: 20, color: '333333' })],
+      children: [textRun(title, { bold: true, size: 20, color: '333333' })],
       spacing: { after: 80 },
     }),
   ];
@@ -197,7 +218,7 @@ const buildStromParagraphs = (strom, title) => {
       new Paragraph({
         children: [
           new TextRun({ text: `${letter}: `, bold: true, size: 18, color: '444444' }),
-          new TextRun({ text: value || '—', size: 18, color: value ? '222222' : '999999' }),
+          textRun(value || '—', { size: 18, color: value ? '222222' : '999999' }),
         ],
         spacing: { after: 40 },
       })
@@ -231,7 +252,7 @@ const buildBeweegaanwijzingenParagraphs = (didactiek) => {
     aanwijzingen.forEach((a) => {
       paras.push(
         new Paragraph({
-          children: [new TextRun({ text: `• ${a}`, size: 18, color: '222222' })],
+          children: [textRun(`• ${a}`, { size: 18, color: '222222' })],
           spacing: { after: 40 },
         })
       );
@@ -290,6 +311,15 @@ const buildHeaderTable = (lvf, config) => {
       children: [sectionHeaderCell('Kenmerken Verschijningsvormen', config, 4)],
     })
   );
+
+  const kenmerken = lvf.meta?.kennis || lvf.meta?.kenmerken;
+  if (cleanText(kenmerken)) {
+    rows.push(
+      new TableRow({
+        children: [valueCell(kenmerken, 4)],
+      })
+    );
+  }
 
   // Rij 4: Leerlijn en beweegdoel (header, span 4)
   rows.push(
@@ -353,7 +383,7 @@ const buildHeaderTable = (lvf, config) => {
 
   return new Table({
     width: { size: CONTENT_WIDTH, type: WidthType.DXA },
-    columnWidths: COLS_HEADER,
+    columnWidths: fitColumns(COLS_HEADER),
     rows,
   });
 };
@@ -362,7 +392,7 @@ const buildHeaderTable = (lvf, config) => {
  * Bouw organisatie-rijen: plattegrond afbeelding + legenda + materialen
  * Structuur: Organisatie label (span) | afbeelding, dan Legenda | Materialen naast elkaar
  */
-const buildOrganisatieRows = async (lesson, sectionKey, venue, venueDimensions, labelSpan, imageSpan, totalCols) => {
+const buildOrganisatieRows = async (lesson, sectionKey, venue, venueDimensions, labelSpan, imageSpan, totalCols, renderPlattegrond = renderPlattegrondToPng, columns = null) => {
   const rows = [];
   const placements = getSectionPlacements(lesson, sectionKey);
 
@@ -391,7 +421,7 @@ const buildOrganisatieRows = async (lesson, sectionKey, venue, venueDimensions, 
   // Render plattegrond als PNG
   let imageCell;
   try {
-    const pngDataUrl = await renderPlattegrondToPng({
+    const pngDataUrl = await renderPlattegrond({
       venue,
       venueDimensions,
       placements,
@@ -404,8 +434,21 @@ const buildOrganisatieRows = async (lesson, sectionKey, venue, venueDimensions, 
     if (base64) {
       const imageBytes = base64ToUint8Array(base64);
       const aspectRatio = venueDimensions.height / venueDimensions.width;
-      const imgWidth = 400;
-      const imgHeight = Math.round(imgWidth * aspectRatio);
+      const scaledColumns = columns
+        ? fitColumns(columns)
+        : Array.from({ length: totalCols }, () => CONTENT_WIDTH / totalCols);
+      const imageCellDxA = scaledColumns
+        .slice(labelSpan, labelSpan + imageSpan)
+        .reduce((total, value) => total + value, 0);
+      const availableImageWidth = Math.max(1, imageCellDxA - 240);
+      const maxImageWidthPx = Math.max(1, Math.floor(availableImageWidth / 1440 * 96));
+      let imgWidth = Math.min(400, maxImageWidthPx);
+      let imgHeight = Math.round(imgWidth * aspectRatio);
+      const maxImageHeightPx = 900;
+      if (imgHeight > maxImageHeightPx) {
+        imgHeight = maxImageHeightPx;
+        imgWidth = Math.max(1, Math.round(imgHeight / aspectRatio));
+      }
 
       imageCell = new TableCell({
         columnSpan: imageSpan,
@@ -507,7 +550,7 @@ const buildOrganisatieRows = async (lesson, sectionKey, venue, venueDimensions, 
     ...[...usedItems.values()].map(
       (item) =>
         new Paragraph({
-          children: [new TextRun({ text: `• ${item.nameNl}`, size: 16, color: '222222' })],
+          children: [textRun(`• ${item.nameNl}`, { size: 16, color: '222222' })],
           spacing: { after: 20 },
         })
     ),
@@ -524,7 +567,7 @@ const buildOrganisatieRows = async (lesson, sectionKey, venue, venueDimensions, 
       .map(
         ({ item, quantity }) =>
           new Paragraph({
-            children: [new TextRun({ text: `${item.nameNl} — ${quantity}×`, size: 16, color: '222222' })],
+            children: [textRun(`${item.nameNl} — ${quantity}×`, { size: 16, color: '222222' })],
             spacing: { after: 20 },
           })
       ),
@@ -583,7 +626,7 @@ const buildActiviteitRows = (activiteit, totalCols) => {
  * TABEL — Fase (Inleiding of Afsluiting)
  * 4 kolommen: [2978, 599, 3401, 3654]
  */
-const buildPhaseTable = async (lvf, lesson, phaseKey, phaseLabel, venue, venueDimensions, config) => {
+const buildPhaseTable = async (lvf, lesson, phaseKey, phaseLabel, venue, venueDimensions, config, renderPlattegrond) => {
   const phase = lvf[phaseKey];
   const totalCols = 4;
   const rows = [];
@@ -596,7 +639,7 @@ const buildPhaseTable = async (lvf, lesson, phaseKey, phaseLabel, venue, venueDi
   );
 
   // Organisatie: label (span 3) | afbeelding (span 1)
-  rows.push(...await buildOrganisatieRows(lesson, phaseKey, venue, venueDimensions, 3, 1, totalCols));
+  rows.push(...await buildOrganisatieRows(lesson, phaseKey, venue, venueDimensions, 3, 1, totalCols, renderPlattegrond, COLS_PHASE));
 
   // Notities
   if (phase.organisatie?.notities) {
@@ -615,7 +658,7 @@ const buildPhaseTable = async (lvf, lesson, phaseKey, phaseLabel, venue, venueDi
 
   return new Table({
     width: { size: CONTENT_WIDTH, type: WidthType.DXA },
-    columnWidths: COLS_PHASE,
+    columnWidths: fitColumns(COLS_PHASE),
     rows,
   });
 };
@@ -624,7 +667,7 @@ const buildPhaseTable = async (lvf, lesson, phaseKey, phaseLabel, venue, venueDi
  * TABEL — Kern
  * 5 kolommen: [738, 2240, 566, 3544, 3544]
  */
-const buildKernTable = async (lvf, lesson, venue, venueDimensions, config) => {
+const buildKernTable = async (lvf, lesson, venue, venueDimensions, config, renderPlattegrond) => {
   const kern = lvf.kern;
   const totalCols = 5;
   const rows = [];
@@ -637,7 +680,15 @@ const buildKernTable = async (lvf, lesson, venue, venueDimensions, config) => {
   );
 
   // Organisatie: label (span 2) | afbeelding (span 3)
-  rows.push(...await buildOrganisatieRows(lesson, 'kern', venue, venueDimensions, 2, 3, totalCols));
+  rows.push(...await buildOrganisatieRows(lesson, 'kern', venue, venueDimensions, 2, 3, totalCols, renderPlattegrond, COLS_KERN));
+
+  if (cleanText(kern.organisatie?.notities)) {
+    rows.push(
+      new TableRow({
+        children: [multiParagraphCell(labelValueParagraph('Notities:', kern.organisatie.notities), totalCols)],
+      })
+    );
+  }
 
   const arrangementen = getKernArrangementen(kern);
 
@@ -659,7 +710,7 @@ const buildKernTable = async (lvf, lesson, venue, venueDimensions, config) => {
               margins: CELL_MARGINS,
               children: [
                 new Paragraph({
-                  children: [new TextRun({ text: arr.label, bold: true, size: 20, color: '333333' })],
+                  children: [textRun(arr.label, { bold: true, size: 20, color: '333333' })],
                 }),
               ],
             }),
@@ -702,7 +753,7 @@ const buildKernTable = async (lvf, lesson, venue, venueDimensions, config) => {
               margins: CELL_MARGINS,
               children: [
                 new Paragraph({
-                  children: [new TextRun({ text: arr.label, bold: true, size: 20, color: '333333' })],
+                  children: [textRun(arr.label, { bold: true, size: 20, color: '333333' })],
                 }),
               ],
             }),
@@ -756,7 +807,7 @@ const buildKernTable = async (lvf, lesson, venue, venueDimensions, config) => {
 
   return new Table({
     width: { size: CONTENT_WIDTH, type: WidthType.DXA },
-    columnWidths: COLS_KERN,
+    columnWidths: fitColumns(COLS_KERN),
     rows,
   });
 };
@@ -815,7 +866,7 @@ const buildPersoonlijkFeedbackTable = (lvf, config) => {
     bronnen.forEach((b) => {
       fbParas.push(
         new Paragraph({
-          children: [new TextRun({ text: `• ${b}`, size: 18, color: '222222' })],
+          children: [textRun(`• ${b}`, { size: 18, color: '222222' })],
           spacing: { after: 20 },
         })
       );
@@ -830,7 +881,7 @@ const buildPersoonlijkFeedbackTable = (lvf, config) => {
 
   return new Table({
     width: { size: CONTENT_WIDTH, type: WidthType.DXA },
-    columnWidths: COLS_FULL,
+    columnWidths: fitColumns(COLS_FULL),
     rows,
   });
 };
@@ -863,7 +914,7 @@ const buildVerantwoordingTable = (lvf, config) => {
 
   return new Table({
     width: { size: CONTENT_WIDTH, type: WidthType.DXA },
-    columnWidths: COLS_FULL,
+    columnWidths: fitColumns(COLS_FULL),
     rows,
   });
 };
@@ -882,13 +933,26 @@ const spacer = () =>
 // Main export function
 // ---------------------------------------------------------------------------
 
-export const exportLvfAsDocx = async ({ lesson, lvf: rawLvf }) => {
+export const buildLvfDocx = async ({ lesson, lvf: rawLvf, renderPlattegrond = renderPlattegrondToPng }) => {
   const lvf = normalizeLvf(rawLvf);
   const config = getFormatConfig(lvf.format);
   const venue = venueLookup[lesson.venueTemplateId] || VENUE_TEMPLATES[0];
   const venueDimensions = lesson.venueDimensions || venue.defaultDimensions;
 
-  const children = [];
+  const children = [
+    new Paragraph({
+      children: [new TextRun({ text: 'Lesvoorbereidingsformulier', bold: true, size: 32, color: '1E293B' })],
+      spacing: { after: 80 },
+    }),
+    new Paragraph({
+      children: [textRun(cleanText(lvf.formatLabel || config.label), { size: 20, color: '64748B' })],
+      spacing: { after: 80 },
+    }),
+    new Paragraph({
+      children: [textRun(cleanText(lesson.title), { bold: true, size: 20, color: '1E293B' })],
+      spacing: { after: 160 },
+    }),
+  ];
 
   // Header + Algemene gegevens + Leerlijn + Beweegdoel (1 tabel)
   children.push(buildHeaderTable(lvf, config));
@@ -904,15 +968,15 @@ export const exportLvfAsDocx = async ({ lesson, lvf: rawLvf }) => {
   }
 
   // Inleiding
-  children.push(await buildPhaseTable(lvf, lesson, 'inleiding', 'Inleiding', venue, venueDimensions, config));
+  children.push(await buildPhaseTable(lvf, lesson, 'inleiding', 'Inleiding', venue, venueDimensions, config, renderPlattegrond));
   children.push(spacer());
 
   // Kern
-  children.push(await buildKernTable(lvf, lesson, venue, venueDimensions, config));
+  children.push(await buildKernTable(lvf, lesson, venue, venueDimensions, config, renderPlattegrond));
   children.push(spacer());
 
   // Afsluiting
-  children.push(await buildPhaseTable(lvf, lesson, 'afsluiting', 'Afsluiting', venue, venueDimensions, config));
+  children.push(await buildPhaseTable(lvf, lesson, 'afsluiting', 'Afsluiting', venue, venueDimensions, config, renderPlattegrond));
   children.push(spacer());
 
   // Persoonlijk doel + Feedback (1 tabel)
@@ -937,6 +1001,10 @@ export const exportLvfAsDocx = async ({ lesson, lvf: rawLvf }) => {
       {
         properties: {
           page: {
+            size: {
+              width: PAGE_WIDTH_DXA,
+              height: PAGE_HEIGHT_DXA,
+            },
             margin: {
               top: PAGE_MARGIN,
               right: PAGE_MARGIN,
@@ -945,14 +1013,38 @@ export const exportLvfAsDocx = async ({ lesson, lvf: rawLvf }) => {
             },
           },
         },
+        footers: {
+          default: new Footer({
+            children: [
+              new Paragraph({
+                alignment: AlignmentType.CENTER,
+                children: [
+                  new TextRun({
+                    text: `${cleanText(lvf.meta.studentName) || 'LVF'} — ${cleanText(lesson.title)} — pagina `,
+                    size: 15,
+                    color: '94A3B8',
+                  }),
+                  new TextRun({ children: [PageNumber.CURRENT], size: 15, color: '94A3B8' }),
+                  new TextRun({ text: ' van ', size: 15, color: '94A3B8' }),
+                  new TextRun({ children: [PageNumber.TOTAL_PAGES], size: 15, color: '94A3B8' }),
+                ],
+              }),
+            ],
+          }),
+        },
         children,
       },
     ],
   });
 
+  return doc;
+};
+
+export const exportLvfAsDocx = async (options) => {
+  const lvf = normalizeLvf(options.lvf);
+  const doc = await buildLvfDocx({ ...options, lvf });
   const blob = await Packer.toBlob(doc);
-  // Unicode-safe: behoud alle letters (incl. accenttekens) en cijfers
-  const safeName = cleanText(lesson.title)
+  const safeName = cleanText(options.lesson.title)
     .replace(/[^\p{L}\p{N}]+/gu, '-')
     .replace(/^-+|-+$/g, '')
     .toLowerCase() || 'les';
@@ -965,6 +1057,5 @@ export const exportLvfAsDocx = async ({ lesson, lvf: rawLvf }) => {
   document.body.appendChild(link);
   link.click();
   link.remove();
-  // Trek URL pas na een kleine delay in (browsers consumeren asynchroon)
   setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
 };

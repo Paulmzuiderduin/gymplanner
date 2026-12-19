@@ -1,4 +1,5 @@
 import React from 'react';
+import { getGlyphTransform, getGlyphViewBox, getGlyphViewBoxString } from './glyphMetadata.js';
 
 /**
  * SVG glyph system for plattegrond materials — TOP-DOWN view (bovenaanzicht).
@@ -31,15 +32,16 @@ const DETAIL_LIGHT = 'rgba(255,255,255,0.5)';
 // ---------------------------------------------------------------------------
 
 const FootprintGlyphs = {
-  // Gymbank van boven: lang zitvlak, poten niet zichtbaar (onder het zitvlak)
+  // Gymbank van boven: zitvlak vult de volledige hoogte (diepte van de bank)
   bench: (color) => (
     <g>
-      <rect x="4" y="36" width="92" height="28" rx="4" fill={color} {...OUTLINE_PROPS} />
-      {/* Poten aan de uiteinden, iets uitsteekkend */}
-      <rect x="0" y="40" width="6" height="20" rx="2" fill={color} {...OUTLINE_PROPS} />
-      <rect x="94" y="40" width="6" height="20" rx="2" fill={color} {...OUTLINE_PROPS} />
+      {/* Zitvlak: volledige viewBox-hoogte = echte bankdiepte */}
+      <rect x="2" y="2" width="96" height="96" rx="3" fill={color} {...OUTLINE_PROPS} />
+      {/* Poten aan de uiteinden (zichtbaar als kleine rechthoeken) */}
+      <rect x="0" y="8" width="4" height="84" rx="1" fill={color} {...OUTLINE_PROPS} />
+      <rect x="96" y="8" width="4" height="84" rx="1" fill={color} {...OUTLINE_PROPS} />
       {/* Middenpoot */}
-      <rect x="46" y="38" width="8" height="24" rx="2" fill={color} {...OUTLINE_PROPS} />
+      <rect x="48" y="4" width="4" height="92" rx="1" fill={color} {...OUTLINE_PROPS} />
     </g>
   ),
   // Gymmat van boven: rechthoek met afgeronde hoeken en binnenlijn (naad)
@@ -103,19 +105,17 @@ const FootprintGlyphs = {
       <rect x="68" y="5" width="14" height="16" rx="4" fill={color} {...OUTLINE_PROPS} />
     </g>
   ),
-  // Touwtrekto uw van boven: horizontale lijn met middenmarkering
+  // Touw van boven: een lange, effen rondafgesloten lijn. Complexe details
+  // vervormen bij een lengte-dikteverhouding van bijvoorbeeld 10 : 0,05.
   'tug-rope': (color) => (
     <g>
-      <rect x="4" y="46" width="92" height="8" rx="4" fill={color} {...OUTLINE_PROPS} />
-      <rect x="42" y="38" width="16" height="24" rx="3" fill={color} {...OUTLINE_PROPS} />
-      <line x1="50" y1="38" x2="50" y2="62" stroke={DETAIL_LIGHT} strokeWidth="2" />
+      <rect x="0" y="0" width="100" height="100" rx="50" fill={color} {...OUTLINE_PROPS} />
     </g>
   ),
-  // Elastiek van boven: ovale ring
+  // Elastische band van boven: dezelfde eenvoudige, schaalbare silhouet
   'elastic-band': (color) => (
     <g>
-      <ellipse cx="50" cy="50" rx="40" ry="24" fill="none" stroke={color} strokeWidth="8" />
-      <ellipse cx="50" cy="50" rx="40" ry="24" fill="none" stroke={OUTLINE} strokeWidth="1.5" />
+      <rect x="0" y="0" width="100" height="100" rx="50" fill={color} opacity="0.85" {...OUTLINE_PROPS} />
     </g>
   ),
   // Ringen van boven: twee cirkels naast elkaar (de ringen zelf)
@@ -130,16 +130,16 @@ const FootprintGlyphs = {
       <line x1="72" y1="32" x2="50" y2="10" stroke={DETAIL} strokeWidth="2" />
     </g>
   ),
-  // Wandrek van boven: bovenregel met beugels (loodrecht op de muur)
+  // Wandrek van boven: twee lange rails met dwarsliggers. De vertikale
+  // orientatie past bij de bewerkbare breedte x diepte van dit item.
   ladder: (color) => (
     <g>
-      <rect x="4" y="44" width="92" height="12" rx="3" fill={color} {...OUTLINE_PROPS} />
-      {/* Sproeiten zichtbaar als dwarslijnen */}
-      <line x1="20" y1="44" x2="20" y2="56" stroke={DETAIL} strokeWidth="2" />
-      <line x1="35" y1="44" x2="35" y2="56" stroke={DETAIL} strokeWidth="2" />
-      <line x1="50" y1="44" x2="50" y2="56" stroke={DETAIL} strokeWidth="2" />
-      <line x1="65" y1="44" x2="65" y2="56" stroke={DETAIL} strokeWidth="2" />
-      <line x1="80" y1="44" x2="80" y2="56" stroke={DETAIL} strokeWidth="2" />
+      <rect x="0" y="0" width="12" height="100" rx="3" fill={color} {...OUTLINE_PROPS} />
+      <rect x="88" y="0" width="12" height="100" rx="3" fill={color} {...OUTLINE_PROPS} />
+      <rect x="12" y="18" width="76" height="4" fill={color} {...OUTLINE_PROPS} />
+      <rect x="12" y="38" width="76" height="4" fill={color} {...OUTLINE_PROPS} />
+      <rect x="12" y="58" width="76" height="4" fill={color} {...OUTLINE_PROPS} />
+      <rect x="12" y="78" width="76" height="4" fill={color} {...OUTLINE_PROPS} />
     </g>
   ),
   // Rekstok van boven: horizontale balk met twee staanders
@@ -163,17 +163,18 @@ const FootprintGlyphs = {
       <line x1="80" y1="80" x2="80" y2="20" stroke={DETAIL} strokeWidth="1" strokeDasharray="3 3" />
     </g>
   ),
-  // Net van boven: lijn (bovenkant net) met twee palen
+  // Net van boven: een dunne netbaan met smalle eindstanden. De standen
+  // bepalen de buitenbounds, zodat de bewerkbare diepte niet verloren gaat.
   net: (color) => (
     <g>
-      <circle cx="10" cy="50" r="6" fill={color} {...OUTLINE_PROPS} />
-      <circle cx="90" cy="50" r="6" fill={color} {...OUTLINE_PROPS} />
-      <rect x="10" y="46" width="80" height="8" fill={color} {...OUTLINE_PROPS} />
-      {/* Netmazen */}
-      <line x1="25" y1="46" x2="25" y2="54" stroke={DETAIL_LIGHT} strokeWidth="1" />
-      <line x1="40" y1="46" x2="40" y2="54" stroke={DETAIL_LIGHT} strokeWidth="1" />
-      <line x1="55" y1="46" x2="55" y2="54" stroke={DETAIL_LIGHT} strokeWidth="1" />
-      <line x1="70" y1="46" x2="70" y2="54" stroke={DETAIL_LIGHT} strokeWidth="1" />
+      <rect x="2" y="44" width="96" height="12" rx="2" fill={color} {...OUTLINE_PROPS} />
+      <rect x="0" y="0" width="2" height="100" rx="1" fill={color} {...OUTLINE_PROPS} />
+      <rect x="98" y="0" width="2" height="100" rx="1" fill={color} {...OUTLINE_PROPS} />
+      {/* Netmazen binnen de netbaan */}
+      <line x1="25" y1="44" x2="25" y2="56" stroke={DETAIL_LIGHT} strokeWidth="1" />
+      <line x1="40" y1="44" x2="40" y2="56" stroke={DETAIL_LIGHT} strokeWidth="1" />
+      <line x1="55" y1="44" x2="55" y2="56" stroke={DETAIL_LIGHT} strokeWidth="1" />
+      <line x1="70" y1="44" x2="70" y2="56" stroke={DETAIL_LIGHT} strokeWidth="1" />
     </g>
   ),
   // Zaalhockeystick van boven: L-vorm (liggende stick op de vloer)
@@ -209,22 +210,22 @@ const FootprintGlyphs = {
       <line x1="22" y1="60" x2="30" y2="58" stroke={DETAIL} strokeWidth="3" />
     </g>
   ),
-  // Meetlat van boven: lange dunne rechthoek met maatstrepen
+  // Meetlat van boven: vult volledige hoogte (echte dikte)
   'measuring-stick': (color) => (
     <g>
-      <rect x="4" y="42" width="92" height="16" rx="2" fill={color} {...OUTLINE_PROPS} />
-      <line x1="20" y1="42" x2="20" y2="50" stroke={DETAIL} strokeWidth="1.5" />
-      <line x1="36" y1="42" x2="36" y2="54" stroke={DETAIL} strokeWidth="1.5" />
-      <line x1="52" y1="42" x2="52" y2="50" stroke={DETAIL} strokeWidth="1.5" />
-      <line x1="68" y1="42" x2="68" y2="54" stroke={DETAIL} strokeWidth="1.5" />
-      <line x1="84" y1="42" x2="84" y2="50" stroke={DETAIL} strokeWidth="1.5" />
+      <rect x="2" y="2" width="96" height="96" rx="2" fill={color} {...OUTLINE_PROPS} />
+      <line x1="20" y1="2" x2="20" y2="30" stroke={DETAIL} strokeWidth="1.5" />
+      <line x1="36" y1="2" x2="36" y2="40" stroke={DETAIL} strokeWidth="1.5" />
+      <line x1="52" y1="2" x2="52" y2="30" stroke={DETAIL} strokeWidth="1.5" />
+      <line x1="68" y1="2" x2="68" y2="40" stroke={DETAIL} strokeWidth="1.5" />
+      <line x1="84" y1="2" x2="84" y2="30" stroke={DETAIL} strokeWidth="1.5" />
     </g>
   ),
-  // Tape/lijn op de vloer van boven: gestippelde lijn
+  // Tape/lijn op de vloer van boven: vult volledige hoogte
   tape: (color) => (
     <g>
-      <rect x="4" y="45" width="92" height="10" rx="5" fill={color} opacity="0.85" />
-      <rect x="4" y="45" width="92" height="10" rx="5" fill="none" stroke={OUTLINE} strokeWidth="1" strokeDasharray="8 6" />
+      <rect x="2" y="2" width="96" height="96" rx="3" fill={color} opacity="0.85" />
+      <rect x="2" y="2" width="96" height="96" rx="3" fill="none" stroke={OUTLINE} strokeWidth="1" strokeDasharray="8 6" />
     </g>
   ),
   // Kar van boven: rechthoek met 4 wielen op de hoeken
@@ -880,24 +881,30 @@ const SymbolGlyphs = {
 // Public API
 // ---------------------------------------------------------------------------
 
+// A glyph's artwork location is not the same as its placement mode. For
+// example, a jump rope is an icon while a balance board is a footprint. Use
+// one explicit registry instead of silently trying the other registry.
+const AllGlyphs = { ...FootprintGlyphs, ...SymbolGlyphs };
+
+const MissingGlyph = () => (
+  <g data-glyph-error="true">
+    <rect x="0" y="0" width="100" height="100" fill="#fee2e2" stroke="#b91c1c" strokeWidth="4" />
+    <text x="50" y="68" textAnchor="middle" fontSize="64" fontFamily="Arial, sans-serif" fill="#b91c1c">?</text>
+  </g>
+);
+
+const resolveGlyph = (key) => AllGlyphs[key] || MissingGlyph;
+
 export const ItemGlyphSVG = ({ item, x = 0, y = 0, width = 1, height = 1, rotation = 0 }) => {
   if (!item) return null;
 
   const color = item.color || '#64748b';
   const key = item.imageKey || 'ball';
-  const isFootprint = item.renderMode === 'footprint';
-
-  // Probeer eerst de verwachte map, dan de andere map, dan fallback naar ball
-  const renderGlyph =
-    (isFootprint ? FootprintGlyphs[key] : SymbolGlyphs[key]) ||
-    (isFootprint ? SymbolGlyphs[key] : FootprintGlyphs[key]) ||
-    SymbolGlyphs.ball;
-
-  const scaleX = width / 100;
-  const scaleY = height / 100;
+  const renderGlyph = resolveGlyph(key);
+  const viewBox = getGlyphViewBox(item, key);
 
   return (
-    <g transform={`translate(${x} ${y}) rotate(${rotation} ${width / 2} ${height / 2}) scale(${scaleX} ${scaleY})`}>
+    <g transform={getGlyphTransform({ x, y, width, height, rotation }, viewBox)}>
       {renderGlyph(color)}
     </g>
   );
@@ -908,15 +915,10 @@ export const ItemLegendIcon = ({ item, size = 32 }) => {
 
   const color = item.color || '#64748b';
   const key = item.imageKey || 'ball';
-  const isFootprint = item.renderMode === 'footprint';
-
-  const renderGlyph =
-    (isFootprint ? FootprintGlyphs[key] : SymbolGlyphs[key]) ||
-    (isFootprint ? SymbolGlyphs[key] : FootprintGlyphs[key]) ||
-    SymbolGlyphs.ball;
+  const renderGlyph = resolveGlyph(key);
 
   return (
-    <svg width={size} height={size} viewBox="0 0 100 100" aria-hidden="true">
+    <svg width={size} height={size} viewBox={getGlyphViewBoxString(item, key)} aria-hidden="true">
       {renderGlyph(color)}
     </svg>
   );

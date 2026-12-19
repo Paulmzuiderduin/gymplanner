@@ -301,66 +301,205 @@ export const createLvf = (formatId = 'hoofdfase-2-n3', overrides = {}) => {
   return { ...lvf, ...overrides };
 };
 
+const asRecord = (value) => (
+  value && typeof value === 'object' && !Array.isArray(value) ? value : {}
+);
+const asArray = (value) => (Array.isArray(value) ? value : []);
+const textValue = (value) => (value === null || value === undefined ? '' : String(value));
+
+const normalizeStrom = (raw) => {
+  const input = asRecord(raw);
+  const base = createStromDifferentiation();
+  return Object.fromEntries(Object.keys(base).map((key) => [key, textValue(input[key])]));
+};
+
+const normalizeDidactiek = (raw) => {
+  const input = asRecord(raw);
+  return {
+    ...createDidactiek(),
+    ...input,
+    beweegaanwijzingen: Array.isArray(input.beweegaanwijzingen)
+      ? input.beweegaanwijzingen.map(textValue)
+      : createDidactiek().beweegaanwijzingen,
+    makkelijker: normalizeStrom(input.makkelijker),
+    moeilijker: normalizeStrom(input.moeilijker),
+  };
+};
+
+const normalizeActiviteit = (raw) => {
+  const input = asRecord(raw);
+  return {
+    leertaak: textValue(input.leertaak),
+    aandachtspunten: textValue(input.aandachtspunten),
+    spelregels: textValue(input.spelregels),
+  };
+};
+
+const normalizeOrganisatie = (raw) => {
+  const input = asRecord(raw);
+  return {
+    ...createOrganisatie(),
+    ...input,
+    notities: textValue(input.notities),
+    placements: asArray(input.placements).filter((placement) => placement && typeof placement === 'object'),
+  };
+};
+
+const normalizeArrangement = (raw) => {
+  const input = asRecord(raw);
+  return {
+    ...createArrangement(textValue(input.label)),
+    ...input,
+    label: textValue(input.label),
+    leertaak: textValue(input.leertaak),
+    aandachtspunten: textValue(input.aandachtspunten),
+    spelregels: textValue(input.spelregels),
+  };
+};
+
+const normalizeBelevingskern = (raw) => {
+  const input = asRecord(raw);
+  return {
+    ...createBelevingsKern(textValue(input.label)),
+    ...input,
+    label: textValue(input.label),
+    activiteitMethodiek: normalizeActiviteit(input.activiteitMethodiek),
+    didactiek: normalizeDidactiek(input.didactiek),
+  };
+};
+
+const normalizeOnderwijsType = (value, config) => {
+  const current = textValue(value);
+  const options = config.onderwijsOpties || [];
+  if (!current) return options[0]?.label || '';
+  const exact = options.find((option) => option.id === current || option.label === current);
+  if (exact) return exact.label;
+  const wantsPO = /PO|primair/i.test(current);
+  const match = options.find((option) => option.id === (wantsPO ? 'PO' : 'VO'));
+  return match?.label || options[0]?.label || current;
+};
+
 /**
  * Deep-merge geladen LVF-data met de defaults van het format.
  * Zorgt dat alle geneste velden bestaan, ook bij legacy/partial data.
  */
 export const normalizeLvf = (raw) => {
-  if (!raw || typeof raw !== 'object') return createLvf();
-  const formatId = raw.format || 'hoofdfase-2-n3';
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return createLvf();
+  const input = asRecord(raw);
+  const formatId = input.format || 'hoofdfase-2-n3';
+  const config = getFormatConfig(formatId);
   const base = createLvf(formatId);
+  const rawLeerlijn = asRecord(input.leerlijnEnBeweegdoel);
+  const rawBeweegdoel = rawLeerlijn.beweegdoel;
+  const differentiatedGoal = asRecord(rawBeweegdoel);
+  const singleGoal = typeof rawBeweegdoel === 'string'
+    ? rawBeweegdoel
+    : textValue(differentiatedGoal.gemiddelde);
+  const beweegdoel = config.beweegdoelDifferentiated
+    ? {
+        onderGemiddelde: textValue(differentiatedGoal.onderGemiddelde),
+        gemiddelde: singleGoal,
+        bovenGemiddelde: textValue(differentiatedGoal.bovenGemiddelde),
+      }
+    : singleGoal;
 
-  // Deep merge: base als foundation, raw als overrides
+  const rawPersonal = asRecord(input.persoonlijkDoel);
+  const personalCriterium = rawPersonal.criterium !== undefined
+    ? rawPersonal.criterium
+    : rawPersonal.criterion;
+  const rawKern = asRecord(input.kern);
+
   const merged = {
     ...base,
-    ...raw,
-    meta: { ...base.meta, ...(raw.meta || {}) },
-    leerlijnEnBeweegdoel: { ...base.leerlijnEnBeweegdoel, ...(raw.leerlijnEnBeweegdoel || {}) },
+    ...input,
+    meta: { ...base.meta, ...asRecord(input.meta) },
+    leerlijnEnBeweegdoel: {
+      ...base.leerlijnEnBeweegdoel,
+      ...rawLeerlijn,
+      onderwijsType: normalizeOnderwijsType(rawLeerlijn.onderwijsType, config),
+      leerlijnPO: textValue(rawLeerlijn.leerlijnPO),
+      leerlijnVO: textValue(rawLeerlijn.leerlijnVO),
+      doelstellingDoeldomein: textValue(rawLeerlijn.doelstellingDoeldomein),
+      beweegdoel,
+    },
     inleiding: {
       ...base.inleiding,
-      ...(raw.inleiding || {}),
-      organisatie: { ...base.inleiding.organisatie, ...(raw.inleiding?.organisatie || {}) },
-      activiteitMethodiek: { ...base.inleiding.activiteitMethodiek, ...(raw.inleiding?.activiteitMethodiek || {}) },
-      didactiek: { ...base.inleiding.didactiek, ...(raw.inleiding?.didactiek || {}) },
+      ...asRecord(input.inleiding),
+      organisatie: normalizeOrganisatie(asRecord(input.inleiding).organisatie),
+      activiteitMethodiek: normalizeActiviteit(asRecord(input.inleiding).activiteitMethodiek),
+      didactiek: normalizeDidactiek(asRecord(input.inleiding).didactiek),
     },
     kern: {
       ...base.kern,
-      ...(raw.kern || {}),
-      organisatie: { ...base.kern.organisatie, ...(raw.kern?.organisatie || {}) },
+      ...rawKern,
+      organisatie: normalizeOrganisatie(rawKern.organisatie),
     },
     afsluiting: {
       ...base.afsluiting,
-      ...(raw.afsluiting || {}),
-      organisatie: { ...base.afsluiting.organisatie, ...(raw.afsluiting?.organisatie || {}) },
-      activiteitMethodiek: { ...base.afsluiting.activiteitMethodiek, ...(raw.afsluiting?.activiteitMethodiek || {}) },
-      didactiek: { ...base.afsluiting.didactiek, ...(raw.afsluiting?.didactiek || {}) },
+      ...asRecord(input.afsluiting),
+      organisatie: normalizeOrganisatie(asRecord(input.afsluiting).organisatie),
+      activiteitMethodiek: normalizeActiviteit(asRecord(input.afsluiting).activiteitMethodiek),
+      didactiek: normalizeDidactiek(asRecord(input.afsluiting).didactiek),
     },
-    persoonlijkDoel: { ...base.persoonlijkDoel, ...(raw.persoonlijkDoel || {}) },
-    feedback: { ...base.feedback, ...(raw.feedback || {}) },
-    weekreflectie: { ...base.weekreflectie, ...(raw.weekreflectie || {}) },
-    bronnenlijst: { ...base.bronnenlijst, ...(raw.bronnenlijst || {}) },
+    persoonlijkDoel: {
+      ...base.persoonlijkDoel,
+      ...rawPersonal,
+      beroepsbekwaamheidId: rawPersonal.beroepsbekwaamheidId !== undefined
+        ? textValue(rawPersonal.beroepsbekwaamheidId)
+        : base.persoonlijkDoel.beroepsbekwaamheidId,
+      criterium: textValue(personalCriterium),
+      beschrijving: textValue(rawPersonal.beschrijving),
+    },
+    feedback: {
+      ...base.feedback,
+      ...asRecord(input.feedback),
+      feedbackText: textValue(asRecord(input.feedback).feedbackText),
+    },
+    weekreflectie: {
+      ...base.weekreflectie,
+      ...asRecord(input.weekreflectie),
+      reflectiemodel: textValue(asRecord(input.weekreflectie).reflectiemodel),
+      reflectieText: textValue(asRecord(input.weekreflectie).reflectieText),
+    },
+    bronnenlijst: {
+      ...base.bronnenlijst,
+      ...asRecord(input.bronnenlijst),
+      bronnen: Array.isArray(asRecord(input.bronnenlijst).bronnen)
+        ? asRecord(input.bronnenlijst).bronnen.map(textValue)
+        : base.bronnenlijst.bronnen,
+    },
   };
 
-  // Kern-specifieke nesting afhankelijk van kernType
-  const config = getFormatConfig(formatId);
   if (config.kernType === 'split') {
+    const rawInstructie = asRecord(rawKern.instructiekern);
     merged.kern.instructiekern = {
-      ...(base.kern.instructiekern || {}),
-      ...(raw.kern?.instructiekern || {}),
+      ...base.kern.instructiekern,
+      ...rawInstructie,
+      arrangementen: Array.isArray(rawInstructie.arrangementen)
+        ? rawInstructie.arrangementen.map(normalizeArrangement)
+        : (base.kern.instructiekern.arrangementen || []).map(normalizeArrangement),
+      didactiek: normalizeDidactiek(rawInstructie.didactiek),
     };
-    merged.kern.belevingskernen = Array.isArray(raw.kern?.belevingskernen)
-      ? raw.kern.belevingskernen
-      : (base.kern.belevingskernen || []);
+    merged.kern.belevingskernen = Array.isArray(rawKern.belevingskernen)
+      ? rawKern.belevingskernen.map(normalizeBelevingskern)
+      : (base.kern.belevingskernen || []).map(normalizeBelevingskern);
   } else {
-    merged.kern.arrangementen = Array.isArray(raw.kern?.arrangementen)
-      ? raw.kern.arrangementen
-      : (base.kern.arrangementen || []);
-    merged.kern.didactiek = { ...(base.kern.didactiek || {}), ...(raw.kern?.didactiek || {}) };
+    merged.kern.arrangementen = Array.isArray(rawKern.arrangementen)
+      ? rawKern.arrangementen.map(normalizeArrangement)
+      : (base.kern.arrangementen || []).map(normalizeArrangement);
+    merged.kern.didactiek = normalizeDidactiek(rawKern.didactiek);
   }
 
-  // Verantwoording (N4)
   if (config.hasVerantwoording) {
-    merged.verantwoording = { ...(base.verantwoording || {}), ...(raw.verantwoording || {}) };
+    const rawVerantwoording = asRecord(input.verantwoording);
+    merged.verantwoording = {
+      ...(base.verantwoording || {}),
+      ...rawVerantwoording,
+      doelen: textValue(rawVerantwoording.doelen),
+      verschijningsvorm: textValue(rawVerantwoording.verschijningsvorm),
+      handelen: textValue(rawVerantwoording.handelen),
+      opbouw: textValue(rawVerantwoording.opbouw),
+    };
   }
 
   return merged;

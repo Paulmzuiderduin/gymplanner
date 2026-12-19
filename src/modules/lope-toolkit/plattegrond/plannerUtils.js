@@ -70,6 +70,13 @@ export const createTextPlacement = ({ text, fontSize, xM, yM, widthM, heightM, z
   zIndex,
 });
 
+/** Kopieer plaatsingen voor een andere LVF-fase, met unieke id's. */
+export const copyPlacements = (placements, idGenerator = generateId) =>
+  (Array.isArray(placements) ? placements : []).map((placement) => ({
+    ...placement,
+    id: `placement_${idGenerator()}`,
+  }));
+
 /** Dupliceer een placement met nieuwe id en offset */
 export const duplicatePlacement = (placement, venueDimensions, zIndex) => ({
   ...placement,

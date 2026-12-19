@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Grid3X3, Magnet, Settings2, RotateCcw, X, Type } from 'lucide-react';
+import { Copy, Grid3X3, Magnet, Settings2, RotateCcw, X, Type } from 'lucide-react';
 import PlattegrondCanvas from './PlattegrondCanvas';
 import { PropertiesPanel } from './PropertiesPanel';
 import { InventoryPanel } from './InventoryPanel';
@@ -16,6 +16,7 @@ import {
   clampY,
   createMaterialPlacement,
   createTextPlacement,
+  copyPlacements,
   duplicatePlacement as dupPlacement,
   isTextPlacement,
   estimateTextWidth,
@@ -26,8 +27,9 @@ import {
  * PlannerTab — phase-based material placement editor.
  *
  * Key design: tabs for Inleiding / Kern / Afsluiting at the top.
- * Placements are edited DIRECTLY in the LVF phase data — no copying needed.
- * Each phase has its own independent plattegrond.
+ * Placements are edited DIRECTLY in the LVF phase data.
+ * Each phase has its own independent plattegrond; materials and text labels
+ * can optionally be copied to another phase.
  *
  * Line modes: HAN gymplanner style — each sport is an independent toggle.
  * Multiple sports can be active simultaneously (activeLineModes array).
@@ -344,6 +346,37 @@ const PlannerTab = ({
     setSelectedPlacementId('');
   };
 
+  const handleCopyPhase = (targetPhase) => {
+    const targetTab = PHASE_TABS.find((tab) => tab.id === targetPhase);
+    if (!lvf || !activePhaseTab || !targetTab || targetPhase === activePhase) return;
+
+    const sourcePlacements = getSectionPlacements(lesson, activePhase);
+    if (sourcePlacements.length === 0) {
+      showToast?.('Geen plattegrond om te kopiëren');
+      return;
+    }
+
+    const targetPlacements = getSectionPlacements(lesson, targetPhase);
+    if (
+      targetPlacements.length > 0 &&
+      !window.confirm(
+        `De plattegrond van ${targetTab.label} bevat al materiaal. De bestaande plattegrond wordt vervangen. Doorgaan?`,
+      )
+    ) {
+      return;
+    }
+
+    // Maak de kopieën buiten de state-updater, met nieuwe id's zodat de
+    // bronsfase en doelfase volledig onafhankelijk blijven.
+    const copies = copyPlacements(sourcePlacements);
+    onUpdateLesson((l) => {
+      if (!l.lvf) return;
+      setSectionPlacements(l.lvf, targetPhase, copies);
+    });
+    setSelectedPlacementId('');
+    showToast?.(`Materiaal en tekstlabels gekopieerd van ${activePhaseTab.label} naar ${targetTab.label}`);
+  };
+
   // -------------------------------------------------------------------------
   // Render
   // -------------------------------------------------------------------------
@@ -379,6 +412,28 @@ const PlannerTab = ({
           );
         })}
       </div>
+
+      {lvf && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3">
+          <Copy size={14} className="text-slate-500" aria-hidden="true" />
+          <span className="text-xs font-semibold text-slate-700">Kopieer plattegrond naar:</span>
+          {PHASE_TABS.filter((tab) => tab.id !== activePhase).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => handleCopyPhase(tab.id)}
+              disabled={placements.length === 0}
+              aria-label={`Kopieer plattegrond van ${activePhaseTab?.label} naar ${tab.label}`}
+              title={placements.length === 0 ? 'Plaats eerst materiaal in deze fase' : `Kopieer materiaal en tekstlabels naar ${tab.label}`}
+              className="flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              <span className="h-2 w-2 rounded-full" style={{ backgroundColor: tab.color }} />
+              {tab.label}
+            </button>
+          ))}
+          <span className="ml-auto text-xs text-slate-500">Materiaal en tekstlabels</span>
+        </div>
+      )}
 
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white/80 px-4 py-3">

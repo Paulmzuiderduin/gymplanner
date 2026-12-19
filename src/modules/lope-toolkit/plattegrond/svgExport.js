@@ -1,5 +1,5 @@
-import { itemGlyphToSvgString } from './svgGlyphStrings';
-import { getVenueBackground, getDefaultActiveLineModes } from './venueLines';
+import { itemGlyphToSvgString } from './svgGlyphStrings.js';
+import { getVenueBackground, getDefaultActiveLineModes } from './venueLines.js';
 
 /**
  * SVG-to-PNG utility for PDF export.

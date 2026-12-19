@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
+  ArrowLeft,
   Calendar,
   FileText,
   FolderPlus,
@@ -27,12 +28,12 @@ const clone = (value) => {
   return JSON.parse(JSON.stringify(value));
 };
 
-const App = () => {
+const App = ({ initialStandalone = false, onHome }) => {
   const [data, setData] = useState(createEmptyData());
   const [loading, setLoading] = useState(true);
   const [activeLessonId, setActiveLessonId] = useState('');
   const [activeTab, setActiveTab] = useState('planner');
-  const [showStandalone, setShowStandalone] = useState(false);
+  const [showStandalone, setShowStandalone] = useState(initialStandalone);
   const [toast, setToast] = useState('');
   const [exporting, setExporting] = useState(null); // null | 'pdf' | 'docx'
   const [plannerPhase, setPlannerPhase] = useState('inleiding');
@@ -227,6 +228,16 @@ const App = () => {
             </h1>
           </div>
           <div className="flex flex-wrap gap-2">
+            {onHome && (
+              <button
+                type="button"
+                onClick={onHome}
+                className="flex items-center gap-2 rounded-full px-3 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-100"
+              >
+                <ArrowLeft size={15} />
+                Landingspagina
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowStandalone((v) => !v)}

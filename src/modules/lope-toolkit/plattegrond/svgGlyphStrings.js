@@ -1,3 +1,5 @@
+import { getGlyphTransform, getGlyphViewBox } from './glyphMetadata.js';
+
 /**
  * String-based SVG glyph generators for PDF/PNG export.
  *
@@ -22,10 +24,10 @@ const DL = 'rgba(255,255,255,0.5)';
 
 const FootprintStrings = {
   bench: (c) => `
-    <rect x="4" y="36" width="92" height="28" rx="4" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
-    <rect x="0" y="40" width="6" height="20" rx="2" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
-    <rect x="94" y="40" width="6" height="20" rx="2" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
-    <rect x="46" y="38" width="8" height="24" rx="2" fill="${c}" stroke="${OL}" stroke-width="1.5"/>`,
+    <rect x="2" y="2" width="96" height="96" rx="3" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
+    <rect x="0" y="8" width="4" height="84" rx="1" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
+    <rect x="96" y="8" width="4" height="84" rx="1" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
+    <rect x="48" y="4" width="4" height="92" rx="1" fill="${c}" stroke="${OL}" stroke-width="1.5"/>`,
   mat: (c) => `
     <rect x="4" y="4" width="92" height="92" rx="6" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
     <rect x="12" y="12" width="76" height="76" rx="4" fill="none" stroke="${DT}" stroke-width="1.5"/>`,
@@ -57,12 +59,9 @@ const FootprintStrings = {
     <rect x="18" y="5" width="14" height="16" rx="4" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
     <rect x="68" y="5" width="14" height="16" rx="4" fill="${c}" stroke="${OL}" stroke-width="1.5"/>`,
   'tug-rope': (c) => `
-    <rect x="4" y="46" width="92" height="8" rx="4" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
-    <rect x="42" y="38" width="16" height="24" rx="3" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
-    <line x1="50" y1="38" x2="50" y2="62" stroke="${DL}" stroke-width="2"/>`,
+    <rect x="0" y="0" width="100" height="100" rx="50" fill="${c}" stroke="${OL}" stroke-width="1.5"/>`,
   'elastic-band': (c) => `
-    <ellipse cx="50" cy="50" rx="40" ry="24" fill="none" stroke="${c}" stroke-width="8"/>
-    <ellipse cx="50" cy="50" rx="40" ry="24" fill="none" stroke="${OL}" stroke-width="1.5"/>`,
+    <rect x="0" y="0" width="100" height="100" rx="50" fill="${c}" opacity="0.85" stroke="${OL}" stroke-width="1.5"/>`,
   rings: (c) => `
     <circle cx="28" cy="50" r="18" fill="none" stroke="${c}" stroke-width="7"/>
     <circle cx="28" cy="50" r="18" fill="none" stroke="${OL}" stroke-width="1.5"/>
@@ -71,12 +70,12 @@ const FootprintStrings = {
     <line x1="28" y1="32" x2="50" y2="10" stroke="${DT}" stroke-width="2"/>
     <line x1="72" y1="32" x2="50" y2="10" stroke="${DT}" stroke-width="2"/>`,
   ladder: (c) => `
-    <rect x="4" y="44" width="92" height="12" rx="3" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
-    <line x1="20" y1="44" x2="20" y2="56" stroke="${DT}" stroke-width="2"/>
-    <line x1="35" y1="44" x2="35" y2="56" stroke="${DT}" stroke-width="2"/>
-    <line x1="50" y1="44" x2="50" y2="56" stroke="${DT}" stroke-width="2"/>
-    <line x1="65" y1="44" x2="65" y2="56" stroke="${DT}" stroke-width="2"/>
-    <line x1="80" y1="44" x2="80" y2="56" stroke="${DT}" stroke-width="2"/>`,
+    <rect x="0" y="0" width="12" height="100" rx="3" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
+    <rect x="88" y="0" width="12" height="100" rx="3" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
+    <rect x="12" y="18" width="76" height="4" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
+    <rect x="12" y="38" width="76" height="4" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
+    <rect x="12" y="58" width="76" height="4" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
+    <rect x="12" y="78" width="76" height="4" fill="${c}" stroke="${OL}" stroke-width="1.5"/>`,
   bar: (c) => `
     <rect x="4" y="44" width="92" height="12" rx="6" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
     <rect x="10" y="30" width="10" height="40" rx="3" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
@@ -90,13 +89,13 @@ const FootprintStrings = {
     <line x1="65" y1="80" x2="65" y2="20" stroke="${DT}" stroke-width="1" stroke-dasharray="3 3"/>
     <line x1="80" y1="80" x2="80" y2="20" stroke="${DT}" stroke-width="1" stroke-dasharray="3 3"/>`,
   net: (c) => `
-    <circle cx="10" cy="50" r="6" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
-    <circle cx="90" cy="50" r="6" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
-    <rect x="10" y="46" width="80" height="8" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
-    <line x1="25" y1="46" x2="25" y2="54" stroke="${DL}" stroke-width="1"/>
-    <line x1="40" y1="46" x2="40" y2="54" stroke="${DL}" stroke-width="1"/>
-    <line x1="55" y1="46" x2="55" y2="54" stroke="${DL}" stroke-width="1"/>
-    <line x1="70" y1="46" x2="70" y2="54" stroke="${DL}" stroke-width="1"/>`,
+    <rect x="2" y="44" width="96" height="12" rx="2" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
+    <rect x="0" y="0" width="2" height="100" rx="1" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
+    <rect x="98" y="0" width="2" height="100" rx="1" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
+    <line x1="25" y1="44" x2="25" y2="56" stroke="${DL}" stroke-width="1"/>
+    <line x1="40" y1="44" x2="40" y2="56" stroke="${DL}" stroke-width="1"/>
+    <line x1="55" y1="44" x2="55" y2="56" stroke="${DL}" stroke-width="1"/>
+    <line x1="70" y1="44" x2="70" y2="56" stroke="${DL}" stroke-width="1"/>`,
   stick: (c) => `
     <path d="M15 15 L15 70 Q15 85 30 85 L85 85" stroke="${c}" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
     <path d="M15 15 L15 70 Q15 85 30 85 L85 85" stroke="${OL}" stroke-width="1.5" fill="none"/>`,
@@ -114,15 +113,15 @@ const FootprintStrings = {
     <line x1="18" y1="52" x2="26" y2="50" stroke="${DT}" stroke-width="3"/>
     <line x1="22" y1="60" x2="30" y2="58" stroke="${DT}" stroke-width="3"/>`,
   'measuring-stick': (c) => `
-    <rect x="4" y="42" width="92" height="16" rx="2" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
-    <line x1="20" y1="42" x2="20" y2="50" stroke="${DT}" stroke-width="1.5"/>
-    <line x1="36" y1="42" x2="36" y2="54" stroke="${DT}" stroke-width="1.5"/>
-    <line x1="52" y1="42" x2="52" y2="50" stroke="${DT}" stroke-width="1.5"/>
-    <line x1="68" y1="42" x2="68" y2="54" stroke="${DT}" stroke-width="1.5"/>
-    <line x1="84" y1="42" x2="84" y2="50" stroke="${DT}" stroke-width="1.5"/>`,
+    <rect x="2" y="2" width="96" height="96" rx="2" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
+    <line x1="20" y1="2" x2="20" y2="30" stroke="${DT}" stroke-width="1.5"/>
+    <line x1="36" y1="2" x2="36" y2="40" stroke="${DT}" stroke-width="1.5"/>
+    <line x1="52" y1="2" x2="52" y2="30" stroke="${DT}" stroke-width="1.5"/>
+    <line x1="68" y1="2" x2="68" y2="40" stroke="${DT}" stroke-width="1.5"/>
+    <line x1="84" y1="2" x2="84" y2="30" stroke="${DT}" stroke-width="1.5"/>`,
   tape: (c) => `
-    <rect x="4" y="45" width="92" height="10" rx="5" fill="${c}" opacity="0.85"/>
-    <rect x="4" y="45" width="92" height="10" rx="5" fill="none" stroke="${OL}" stroke-width="1" stroke-dasharray="8 6"/>`,
+    <rect x="2" y="2" width="96" height="96" rx="3" fill="${c}" opacity="0.85"/>
+    <rect x="2" y="2" width="96" height="96" rx="3" fill="none" stroke="${OL}" stroke-width="1" stroke-dasharray="8 6"/>`,
   cart: (c) => `
     <rect x="12" y="16" width="76" height="68" rx="4" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
     <circle cx="12" cy="16" r="7" fill="${c}" stroke="${OL}" stroke-width="1.5"/>
@@ -488,18 +487,24 @@ const SymbolStrings = {
 // Public API
 // ---------------------------------------------------------------------------
 
+// Keep lookup identical to the React renderer. renderMode controls scaling,
+// not which artwork registry may be used.
+const AllGlyphs = { ...FootprintStrings, ...SymbolStrings };
+
+const MissingGlyph = () => `
+  <g data-glyph-error="true">
+    <rect x="0" y="0" width="100" height="100" fill="#fee2e2" stroke="#b91c1c" stroke-width="4"/>
+    <text x="50" y="68" text-anchor="middle" font-size="64" font-family="Arial, sans-serif" fill="#b91c1c">?</text>
+  </g>`;
+
+const resolveGlyph = (key) => AllGlyphs[key] || MissingGlyph;
+
 export const itemGlyphToSvgString = (item, options = {}) => {
   if (!item) return '';
 
   const color = item.color || '#64748b';
   const key = item.imageKey || 'ball';
-  const isFootprint = item.renderMode === 'footprint';
-
-  // Probeer eerst de verwachte map, dan de andere map, dan fallback naar ball
-  const renderGlyph =
-    (isFootprint ? FootprintStrings[key] : SymbolStrings[key]) ||
-    (isFootprint ? SymbolStrings[key] : FootprintStrings[key]) ||
-    SymbolStrings.ball;
+  const renderGlyph = resolveGlyph(key);
   const inner = renderGlyph(color);
 
   const { x = 0, y = 0, width = 100, height = 100, rotation = 0 } = options;
@@ -509,8 +514,6 @@ export const itemGlyphToSvgString = (item, options = {}) => {
     return inner;
   }
 
-  // Met positioneering: wrap in transform group (spiegelt ItemGlyphSVG in svgGlyphs.jsx)
-  const scaleX = width / 100;
-  const scaleY = height / 100;
-  return `<g transform="translate(${x} ${y}) rotate(${rotation} ${width / 2} ${height / 2}) scale(${scaleX} ${scaleY})">${inner}</g>`;
+  const viewBox = getGlyphViewBox(item, key);
+  return `<g transform="${getGlyphTransform({ x, y, width, height, rotation }, viewBox)}">${inner}</g>`;
 };
