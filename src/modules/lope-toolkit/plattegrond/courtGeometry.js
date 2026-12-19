@@ -748,59 +748,46 @@ export const computeCourtPlacements = (variant, hall) => {
   const copies = Math.min(fit.copies, requestedCopies);
   const gap = variant.sharedGapM ?? 2 * variant.runoffMin.side;
 
-  // Gebruik cols/rows uit de fit-berekening voor een correcte grid-layout
-  const cols = Math.max(1, fit.cols || copies);
-  const rows = Math.max(1, fit.rows || Math.ceil(copies / cols));
-  const actualCols = Math.min(cols, copies);
-  const actualRows = Math.min(rows, Math.ceil(copies / actualCols));
+  // computeMaxCopies retourneert:
+  //   cols = aantal velden langs de LENGTE-as
+  //   rows = aantal velden langs de BREEDTE-as
+  // Bij lengthwise: lengte=X, breedte=Y  → cols=X, rows=Y
+  // Bij crosswise:  breedte=X, lengte=Y  → rows=X, cols=Y
+  const fitCols = Math.max(1, fit.cols || copies);
+  const fitRows = Math.max(1, fit.rows || Math.ceil(copies / fitCols));
 
-  // Totale afmetingen van het grid
-  let gridAlong, gridAcross, fieldAlong, fieldAcross;
+  let colsX, rowsY; // aantal velden langs X-as en Y-as
   if (fit.orientation === 'lengthwise') {
-    // Veldlengte langs X-as (zaal.width), veldbreedte langs Y-as (zaal.height)
-    fieldAlong = variant.lengthM;
-    fieldAcross = variant.widthM;
-    gridAlong = actualCols * fieldAlong + (actualCols - 1) * gap;
-    gridAcross = actualRows * fieldAcross + (actualRows - 1) * gap;
+    colsX = Math.min(fitCols, copies);
+    rowsY = Math.min(fitRows, Math.ceil(copies / colsX));
   } else {
-    // crosswise: veldlengte langs Y-as, veldbreedte langs X-as
-    fieldAlong = variant.lengthM;
-    fieldAcross = variant.widthM;
-    gridAcross = actualCols * fieldAcross + (actualCols - 1) * gap;
-    gridAlong = actualRows * fieldAlong + (actualRows - 1) * gap;
+    colsX = Math.min(fitRows, copies);
+    rowsY = Math.min(fitCols, Math.ceil(copies / colsX));
   }
 
+  // Veld-afmetingen per as afhankelijk van orientatie
+  const sizeX = fit.orientation === 'lengthwise' ? variant.lengthM : variant.widthM;
+  const sizeY = fit.orientation === 'lengthwise' ? variant.widthM : variant.lengthM;
+
+  // Totale grid-afmetingen
+  const gridX = colsX * sizeX + (colsX - 1) * gap;
+  const gridY = rowsY * sizeY + (rowsY - 1) * gap;
+
   // Centreer het grid in de zaal
-  const startAlong = fit.orientation === 'lengthwise'
-    ? (hall.width - gridAlong) / 2
-    : (hall.height - gridAlong) / 2;
-  const startAcross = fit.orientation === 'lengthwise'
-    ? (hall.height - gridAcross) / 2
-    : (hall.width - gridAcross) / 2;
+  const startX = (hall.width - gridX) / 2;
+  const startY = (hall.height - gridY) / 2;
 
   const placements = [];
   let placed = 0;
-  for (let row = 0; row < actualRows && placed < copies; row++) {
-    for (let col = 0; col < actualCols && placed < copies; col++) {
-      const alongOffset = startAlong + col * (fieldAlong + gap);
-      const acrossOffset = startAcross + row * (fieldAcross + gap);
-
-      if (fit.orientation === 'lengthwise') {
-        placements.push({
-          x0: alongOffset,
-          y0: acrossOffset,
-          lengthM: fieldAlong,
-          widthM: fieldAcross,
-        });
-      } else {
-        placements.push({
-          x0: acrossOffset,
-          y0: alongOffset,
-          lengthM: fieldAlong,
-          widthM: fieldAcross,
-          rotated: true,
-        });
-      }
+  for (let row = 0; row < rowsY && placed < copies; row++) {
+    for (let col = 0; col < colsX && placed < copies; col++) {
+      placements.push({
+        x0: startX + col * (sizeX + gap),
+        y0: startY + row * (sizeY + gap),
+        lengthM: variant.lengthM,
+        widthM: variant.widthM,
+        rotated: fit.orientation === 'crosswise',
+      });
       placed++;
     }
   }
