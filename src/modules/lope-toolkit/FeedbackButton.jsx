@@ -159,6 +159,7 @@ export const FeedbackButton = ({ feature = false }) => {
               <input type="hidden" name="_subject" value={subject} />
               <input type="hidden" name="_template" value="table" />
               <input type="hidden" name="_url" value={pageUrl} />
+              <input type="hidden" name="_captcha" value="false" />
               <input type="hidden" name="type" value={isFeature ? 'feature' : 'feedback'} />
               <input type="hidden" name="bron" value="Gymplanner webapp" />
               <input

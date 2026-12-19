@@ -46,6 +46,12 @@ describe('feedback form configuration', () => {
     assert.match(html, /<meta name="referrer" content="origin" \/>/);
   });
 
+  it('disables reCAPTCHA while retaining the honeypot', () => {
+    const source = readSource('../../src/modules/lope-toolkit/FeedbackButton.jsx');
+    assert.ok(source.includes('name="_captcha" value="false"'));
+    assert.ok(source.includes('name="_honey"'));
+  });
+
   it('supports separate feedback and feature request variants', () => {
     const source = readSource('../../src/modules/lope-toolkit/FeedbackButton.jsx');
     assert.ok(source.includes('feature = false'));
