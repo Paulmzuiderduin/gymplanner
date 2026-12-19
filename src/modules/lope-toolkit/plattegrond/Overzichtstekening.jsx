@@ -23,8 +23,11 @@ const Legenda = ({ placements, inventoryLookup, title = 'Legenda' }) => {
   const usedItems = new Map();
   placements.forEach((placement) => {
     const item = inventoryLookup[placement.inventoryItemId];
-    if (item && !usedItems.has(item.id)) {
-      usedItems.set(item.id, item);
+    if (!item) return;
+    const color = placement.colorOverride || item.color || '#64748b';
+    const key = `${item.id}::${color}`;
+    if (!usedItems.has(key)) {
+      usedItems.set(key, { ...item, color });
     }
   });
 
@@ -44,7 +47,7 @@ const Legenda = ({ placements, inventoryLookup, title = 'Legenda' }) => {
       <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">{title}</h4>
       <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
         {items.map((item) => (
-          <div key={item.id} className="flex min-w-0 items-center gap-2">
+          <div key={`${item.id}-${item.color}`} className="flex min-w-0 items-center gap-2">
             <div className="flex h-6 w-6 shrink-0 items-center justify-center">
               <ItemLegendIcon item={item} size={22} />
             </div>

@@ -7,7 +7,7 @@ import BoundedNumberInput from './BoundedNumberInput';
 import { INVENTORY_CATEGORIES, INVENTORY_ITEMS, inventoryLookup } from '../inventory';
 import { VENUE_TEMPLATES, venueLookup, getDefaultActiveLineModes, getLineModesForVenue, hallHint } from './venueLines';
 import { getSectionPlacements, setSectionPlacements } from '../lvf/lvfDataModel';
-import { linePreferences, DASH_PATTERNS } from '../linePreferences';
+import { linePreferences, DASH_PATTERNS, getDashPatternId } from '../linePreferences';
 import {
   generateId,
   clampPlacementToVenue,
@@ -538,9 +538,10 @@ const PlannerTab = ({
                 const currentColor = current?.color || mode.color;
                 const currentWidth = current?.strokeWidth ?? 0.05;
                 const currentDash = current?.dash ?? null;
+                const currentDashId = getDashPatternId(currentDash);
 
                 return (
-                  <div className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-3">
+                  <div key={mode.id} data-line-settings={mode.id} className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-slate-700">
                         Belijning aanpassen: {mode.label}
@@ -561,7 +562,7 @@ const PlannerTab = ({
                         <input
                           type="color"
                           defaultValue={currentColor}
-                          id={`line-color-${mode.id}`}
+                          data-line-color="true"
                           className="h-8 w-12 cursor-pointer rounded border border-slate-300"
                         />
                       </label>
@@ -570,8 +571,8 @@ const PlannerTab = ({
                       <label className="flex flex-col gap-1">
                         <span className="text-[10px] font-medium text-slate-500">Dikte (cm)</span>
                         <select
-                          defaultValue={currentWidth}
-                          id={`line-width-${mode.id}`}
+                          defaultValue={String(currentWidth)}
+                          data-line-width="true"
                           className="rounded-lg border-slate-300 text-xs py-1"
                         >
                           <option value="0.03">3 cm</option>
@@ -586,8 +587,8 @@ const PlannerTab = ({
                       <label className="flex flex-col gap-1">
                         <span className="text-[10px] font-medium text-slate-500">Patroon</span>
                         <select
-                          defaultValue={currentDash ?? 'solid'}
-                          id={`line-dash-${mode.id}`}
+                          defaultValue={currentDashId}
+                          data-line-dash="true"
                           className="rounded-lg border-slate-300 text-xs py-1"
                         >
                           {DASH_PATTERNS.map((p) => (
@@ -600,10 +601,11 @@ const PlannerTab = ({
                       <div className="flex gap-1.5 ml-auto">
                         <button
                           type="button"
-                          onClick={() => {
-                            const color = document.getElementById(`line-color-${mode.id}`)?.value;
-                            const width = parseFloat(document.getElementById(`line-width-${mode.id}`)?.value);
-                            const dashId = document.getElementById(`line-dash-${mode.id}`)?.value;
+                          onClick={(event) => {
+                            const panel = event.currentTarget.closest('[data-line-settings]');
+                            const color = panel?.querySelector('[data-line-color]')?.value;
+                            const width = parseFloat(panel?.querySelector('[data-line-width]')?.value);
+                            const dashId = panel?.querySelector('[data-line-dash]')?.value;
                             const dash = DASH_PATTERNS.find((p) => p.id === dashId)?.value ?? null;
                             handleSaveLineOverride(mode.id, { color, strokeWidth: width, dash });
                             setLineSettingsModeId(null);

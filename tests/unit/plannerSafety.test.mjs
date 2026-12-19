@@ -22,8 +22,9 @@ import {
 } from '../../src/modules/lope-toolkit/plattegrond/venueLines.js';
 import { buildPlattegrondSvgString } from '../../src/modules/lope-toolkit/plattegrond/svgExport.js';
 import { itemGlyphToSvgString } from '../../src/modules/lope-toolkit/plattegrond/svgGlyphStrings.js';
+import { getPlattegrondOverviewModel } from '../../src/modules/lope-toolkit/plattegrond/plattegrondOverview.js';
 import { INVENTORY_ITEMS } from '../../src/modules/lope-toolkit/inventory.js';
-import { DASH_PATTERNS, normalizeDashPattern } from '../../src/modules/lope-toolkit/linePreferences.js';
+import { DASH_PATTERNS, getDashPatternId, normalizeDashPattern } from '../../src/modules/lope-toolkit/linePreferences.js';
 
 describe('planner safety and geometry regressions', () => {
   it('rejects intermediate and out-of-range dimension keystrokes', () => {
@@ -116,6 +117,21 @@ describe('planner safety and geometry regressions', () => {
     assert.ok(viewBoxHeight(withOverview) > viewBoxHeight(withoutOverview));
   });
 
+  it('keeps color overrides separate in the standalone material overview', () => {
+    const model = getPlattegrondOverviewModel({
+      viewBox: { x: 0, y: 0, width: 10, height: 10 },
+      inventoryLookup: {
+        ball: { id: 'ball', imageKey: 'ball', renderMode: 'symbol', nameNl: 'Bal', color: '#2563EB' },
+      },
+      placements: [
+        { inventoryItemId: 'ball', colorOverride: '#FF0000' },
+        { inventoryItemId: 'ball', colorOverride: '#00FF00' },
+      ],
+    });
+    assert.equal(model.entries.length, 2);
+    assert.deepEqual(model.entries.map((entry) => entry.item.color).sort(), ['#00FF00', '#FF0000']);
+  });
+
   it('includes outdoor goals in the visible viewBox', () => {
     for (const id of ['hockeyveld-standard', 'voetbalveld-standard']) {
       const venue = venueLookup[id];
@@ -200,5 +216,9 @@ describe('planner safety and geometry regressions', () => {
     assert.equal(normalizeDashPattern('2 1'), '0.3 0.2');
     assert.equal(normalizeDashPattern('0.5 0.5'), '0.08 0.12');
     assert.equal(normalizeDashPattern('0.3 0.2'), '0.3 0.2');
+    assert.equal(getDashPatternId(null), 'solid');
+    assert.equal(getDashPatternId('0.3 0.2'), 'dashed');
+    assert.equal(getDashPatternId('2 1'), 'dashed');
+    assert.equal(getDashPatternId('0.08 0.12'), 'dotted');
   });
 });

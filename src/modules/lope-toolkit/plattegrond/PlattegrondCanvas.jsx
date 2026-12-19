@@ -413,7 +413,11 @@ export const PlattegrondCanvas = ({
       startY: point.yM,
     };
     setIsDragging(true);
-    event.target.setPointerCapture(event.pointerId);
+    try {
+      svgRef.current?.setPointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture is optional; dragging still works inside the SVG.
+    }
   }, [readOnly, screenToMeters, onSelectPlacement, onDuplicatePlacement]);
 
   const handleRotatePointerDown = useCallback((event, placement) => {
@@ -435,7 +439,11 @@ export const PlattegrondCanvas = ({
       startRotation: placement.rotation,
     };
     setIsDragging(true);
-    event.target.setPointerCapture(event.pointerId);
+    try {
+      svgRef.current?.setPointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture is optional; dragging still works inside the SVG.
+    }
   }, [readOnly, screenToMeters]);
 
   const handlePointerMove = useCallback((event) => {
@@ -498,7 +506,7 @@ export const PlattegrondCanvas = ({
   const handlePointerUp = useCallback((event) => {
     if (dragRef.current) {
       try {
-        event.target.releasePointerCapture(event.pointerId);
+        svgRef.current?.releasePointerCapture(event.pointerId);
       } catch {
         // Pointer may have been released already
       }

@@ -48,6 +48,12 @@ const LEGACY_DASH_PATTERNS = {
 
 export const normalizeDashPattern = (value) => LEGACY_DASH_PATTERNS[value] || value;
 
+/** Map a stored SVG dash value back to the corresponding select option. */
+export const getDashPatternId = (value) => {
+  const normalized = normalizeDashPattern(value);
+  return DASH_PATTERNS.find((pattern) => (pattern.value ?? null) === normalized)?.id || 'solid';
+};
+
 export const linePreferences = {
   /**
    * Laad alle opgeslagen lijn-overrides.

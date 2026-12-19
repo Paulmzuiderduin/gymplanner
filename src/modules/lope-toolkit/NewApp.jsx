@@ -468,6 +468,7 @@ const App = ({ initialStandalone = false, onHome }) => {
                     role="tab"
                     aria-selected={active}
                     aria-controls={`panel-${tab.id}`}
+                    tabIndex={active ? 0 : -1}
                     id={`tab-${tab.id}`}
                     onClick={() => setActiveTab(tab.id)}
                     onKeyDown={(e) => {
