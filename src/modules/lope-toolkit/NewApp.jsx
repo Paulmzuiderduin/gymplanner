@@ -10,6 +10,7 @@ import PlannerTab from './plattegrond/PlannerTab';
 import StandalonePlanner from './plattegrond/StandalonePlanner';
 import LvfWorkflow from './lvf/LvfWorkflow';
 import { exportLvfAsPdf } from './lvf/lvfExport';
+import { exportLvfAsDocx } from './lvf/lvfExportDocx';
 import { createEmptyData, createLesson, createSampleData } from './dataModel';
 import { storage } from './storage';
 import { venuePreferences } from './venuePreferences';
@@ -163,6 +164,24 @@ const App = () => {
       showToast('PDF gedownload');
     } catch (error) {
       console.error('Export failed:', error);
+      showToast('Export mislukt — probeer opnieuw');
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleExportDocx = async () => {
+    if (!currentLesson?.lvf) return;
+    setExporting(true);
+    showToast('DOCX genereren...');
+    try {
+      await exportLvfAsDocx({
+        lesson: currentLesson,
+        lvf: currentLesson.lvf,
+      });
+      showToast('DOCX gedownload');
+    } catch (error) {
+      console.error('DOCX export failed:', error);
       showToast('Export mislukt — probeer opnieuw');
     } finally {
       setExporting(false);
@@ -349,6 +368,7 @@ const App = () => {
                   lesson={currentLesson}
                   onUpdateLesson={updateCurrentLesson}
                   onExportPdf={handleExportPdf}
+                  onExportDocx={handleExportDocx}
                   onGoToPlanner={(phase) => {
                     setPlannerPhase(phase || 'inleiding');
                     setActiveTab('planner');

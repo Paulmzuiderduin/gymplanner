@@ -276,7 +276,7 @@ const PhasePlattegrondPreview = ({
 // Main LVF Workflow component
 // ---------------------------------------------------------------------------
 
-const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onGoToPlanner }) => {
+const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoToPlanner }) => {
   const [openSections, setOpenSections] = useState({
     meta: true,
     leerlijn: false,
@@ -393,6 +393,15 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onGoToPlanner }) => 
           >
             <Download size={15} />
             Exporteer PDF
+          </button>
+          <button
+            type="button"
+            onClick={onExportDocx}
+            className="flex items-center gap-2 rounded-full border-2 border-slate-900 px-4 py-2 text-sm font-semibold text-slate-900 transition hover:bg-slate-100"
+            title="Exporteer als Word-document in het HAN LVF-format"
+          >
+            <FileText size={15} />
+            Exporteer DOCX
           </button>
         </div>
       </div>
