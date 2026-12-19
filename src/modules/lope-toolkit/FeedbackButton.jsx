@@ -30,6 +30,9 @@ export const FeedbackButton = ({ feature = false }) => {
   const placeholder = isFeature
     ? 'Bijvoorbeeld: een filter om lessons te zoeken ...'
     : 'Bijvoorbeeld: de plattegrond is goed, maar ...';
+  const pageUrl = typeof window === 'undefined'
+    ? ''
+    : `${window.location.origin}${window.location.pathname}`;
 
   const copyEmail = async () => {
     try {
@@ -149,12 +152,11 @@ export const FeedbackButton = ({ feature = false }) => {
             <form
               action={FEEDBACK_FORM_ACTION}
               method="POST"
-              target="_blank"
-              rel="noreferrer"
               className="mt-5 space-y-4"
             >
               <input type="hidden" name="_subject" value={subject} />
               <input type="hidden" name="_template" value="table" />
+              <input type="hidden" name="_url" value={pageUrl} />
               <input type="hidden" name="type" value={isFeature ? 'feature' : 'feedback'} />
               <input type="hidden" name="bron" value="Gymplanner webapp" />
               <input
@@ -226,7 +228,7 @@ export const FeedbackButton = ({ feature = false }) => {
                 {emailCopyStatus === 'error' && ' Kopiëren niet gelukt; selecteer het adres handmatig.'}
               </p>
               <p className="text-xs text-slate-500">
-                Na verzenden opent FormSubmit in een nieuw tabblad voor de bevestiging.
+                Bij de eerste inzending kan FormSubmit een activeringsmail naar {FEEDBACK_EMAIL} sturen.
               </p>
             </form>
           </div>

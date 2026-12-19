@@ -34,6 +34,11 @@ describe('feedback form configuration', () => {
     assert.doesNotMatch(source, /href=\{FEEDBACK_MAILTO\}/);
     assert.match(source, /name="_subject"/);
     assert.match(source, /name="type"/);
+    assert.match(source, /name="_url"/);
+    assert.doesNotMatch(source, /target="_blank"/);
+    assert.doesNotMatch(source, /rel="noreferrer"/);
+    const html = readSource('../../index.html');
+    assert.match(html, /<meta name="referrer" content="origin" \/>/);
   });
 
   it('supports separate feedback and feature request variants', () => {
