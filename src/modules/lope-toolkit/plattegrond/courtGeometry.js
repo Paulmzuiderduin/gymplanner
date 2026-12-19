@@ -642,6 +642,20 @@ export const courtVariantLookup = Object.fromEntries(
 const EPS = 1e-9;
 
 /**
+ * Eenshared gap-model voor fit-validatie en positionering. De lengte-as
+ * gebruikt de required end-runoff tussen twee velden; de breedte-as gebruikt
+ * sharedGapM wanneer die expliciet is opgegeven. Bij crosswise worden de
+ * assen omgewisseld.
+ */
+export const getCourtGaps = (variant, orientation = 'lengthwise') => {
+  const alongGap = 2 * variant.runoffMin.end;
+  const acrossGap = variant.sharedGapM ?? 2 * variant.runoffMin.side;
+  return orientation === 'lengthwise'
+    ? { x: alongGap, y: acrossGap }
+    : { x: acrossGap, y: alongGap };
+};
+
+/**
  * Aantal velden dat past in een zaal-dimensie.
  * hallDim: beschikbare zaalmaat, fieldDim: veldmaat,
  * runoff: vrije ruimte aan beide uiteinden, gap: ruimte tussen velden
@@ -656,8 +670,9 @@ const countFit = (hallDim, fieldDim, runoff, gap) => {
  */
 export const neededHall = (variant, copies = null, orientation = 'lengthwise') => {
   const n = copies ?? variant.copies ?? 1;
-  const gap = variant.sharedGapM ?? 2 * variant.runoffMin.side;
-  const across = n * variant.widthM + (n - 1) * gap + 2 * variant.runoffMin.side;
+  const gaps = getCourtGaps(variant, orientation);
+  const acrossGap = orientation === 'lengthwise' ? gaps.y : gaps.x;
+  const across = n * variant.widthM + (n - 1) * acrossGap + 2 * variant.runoffMin.side;
   const along = variant.lengthM + 2 * variant.runoffMin.end;
   return orientation === 'lengthwise'
     ? { widthM: along, heightM: across }
@@ -670,7 +685,6 @@ export const neededHall = (variant, copies = null, orientation = 'lengthwise') =
  */
 export const computeMaxCopies = (variant, hall) => {
   const requestedCopies = variant.copies || 1;
-  const gap = variant.sharedGapM ?? 2 * variant.runoffMin.side;
   let best = { fits: false, copies: 0, orientation: null, cols: 0, rows: 0 };
 
   for (const orientation of variant.orientations) {
@@ -678,9 +692,12 @@ export const computeMaxCopies = (variant, hall) => {
     const [alongDim, acrossDim] = orientation === 'lengthwise'
       ? [hall.width, hall.height]
       : [hall.height, hall.width];
+    const gaps = getCourtGaps(variant, orientation);
+    const alongGap = orientation === 'lengthwise' ? gaps.x : gaps.y;
+    const acrossGap = orientation === 'lengthwise' ? gaps.y : gaps.x;
 
-    const cols = countFit(alongDim, variant.lengthM, variant.runoffMin.end, 2 * variant.runoffMin.end);
-    const rows = countFit(acrossDim, variant.widthM, variant.runoffMin.side, gap);
+    const cols = countFit(alongDim, variant.lengthM, variant.runoffMin.end, alongGap);
+    const rows = countFit(acrossDim, variant.widthM, variant.runoffMin.side, acrossGap);
     const totalCopies = cols * rows;
 
     if (totalCopies > best.copies) {
@@ -746,7 +763,9 @@ export const computeCourtPlacements = (variant, hall) => {
 
   const requestedCopies = variant.copies || 1;
   const copies = Math.min(fit.copies, requestedCopies);
-  const gap = variant.sharedGapM ?? 2 * variant.runoffMin.side;
+  const gaps = getCourtGaps(variant, fit.orientation);
+  const gapX = gaps.x;
+  const gapY = gaps.y;
 
   // computeMaxCopies retourneert:
   //   cols = aantal velden langs de LENGTE-as
@@ -770,8 +789,8 @@ export const computeCourtPlacements = (variant, hall) => {
   const sizeY = fit.orientation === 'lengthwise' ? variant.widthM : variant.lengthM;
 
   // Totale grid-afmetingen
-  const gridX = colsX * sizeX + (colsX - 1) * gap;
-  const gridY = rowsY * sizeY + (rowsY - 1) * gap;
+  const gridX = colsX * sizeX + (colsX - 1) * gapX;
+  const gridY = rowsY * sizeY + (rowsY - 1) * gapY;
 
   // Centreer het grid in de zaal
   const startX = (hall.width - gridX) / 2;
@@ -782,8 +801,8 @@ export const computeCourtPlacements = (variant, hall) => {
   for (let row = 0; row < rowsY && placed < copies; row++) {
     for (let col = 0; col < colsX && placed < copies; col++) {
       placements.push({
-        x0: startX + col * (sizeX + gap),
-        y0: startY + row * (sizeY + gap),
+        x0: startX + col * (sizeX + gapX),
+        y0: startY + row * (sizeY + gapY),
         lengthM: variant.lengthM,
         widthM: variant.widthM,
         rotated: fit.orientation === 'crosswise',
@@ -810,12 +829,9 @@ export const buildVariantLines = (variant, hall) => {
       // Dit roteert het veld 90° zodat de lengte langs de Y-as loopt.
       const localElements = variant.buildGeometry(0, 0, p.lengthM, p.widthM, variant.color);
       for (const el of localElements) {
-        try {
-          const transformed = transformCrosswise(el, p.x0, p.y0);
-          if (transformed) allElements.push(transformed);
-        } catch (err) {
-          console.warn(`Crosswise transformatie overgeslagen voor ${el.type}:`, err.message);
-        }
+        // Niet langer stilzwijgend overslaan: alle huidige SVG-elementtypes
+        // wordengetransformeerd, en onbekende types geven een expliciete error.
+        allElements.push(transformCrosswise(el, p.x0, p.y0, p.widthM));
       }
     } else {
       allElements.push(...variant.buildGeometry(p.x0, p.y0, p.lengthM, p.widthM, variant.color));
@@ -827,16 +843,19 @@ export const buildVariantLines = (variant, hall) => {
 
 /**
  * Transformeer een element van court-local naar crosswise hall-coordinaten.
- * (x, y) -> (offsetX + y, offsetY + x)
- * Alleen rect/line/circle — paths worden niet ondersteund voor crosswise
- * (badminton en volleybal gebruiken geen paths).
+ * De lokale lengte-as wordt de hall-Y-as en de lokale breedte-as de hall-X-as
+ * met een echte 90°-rotatie. Paths en ellipsen krijgen dezelfde affiene matrix,
+ * zodat ook bogen en ellipsen behouden blijven.
  */
-const transformCrosswise = (el, offsetX, offsetY) => {
+export const transformCrosswise = (el, offsetX, offsetY, courtWidthM) => {
+  const width = Number.isFinite(courtWidthM) && courtWidthM > 0 ? courtWidthM : 0;
+  const translatedX = offsetX + width;
   switch (el.type) {
     case 'rect':
       return {
         ...el,
-        x: r(offsetX + el.y),
+        // Rotate 90° clockwise around the local court origin, then translate.
+        x: r(translatedX - el.y - el.height),
         y: r(offsetY + el.x),
         width: r(el.height),
         height: r(el.width),
@@ -844,21 +863,25 @@ const transformCrosswise = (el, offsetX, offsetY) => {
     case 'line':
       return {
         ...el,
-        x1: r(offsetX + el.y1),
+        x1: r(translatedX - el.y1),
         y1: r(offsetY + el.x1),
-        x2: r(offsetX + el.y2),
+        x2: r(translatedX - el.y2),
         y2: r(offsetY + el.x2),
       };
     case 'circle':
       return {
         ...el,
-        cx: r(offsetX + el.cy),
+        cx: r(translatedX - el.cy),
         cy: r(offsetY + el.cx),
       };
+    case 'path':
+    case 'ellipse':
+      return {
+        ...el,
+        // x' = -y + translatedX, y' = x + offsetY: a true 90° rotation.
+        transform: `matrix(0 1 -1 0 ${r(translatedX)} ${r(offsetY)})`,
+      };
     default:
-      // Paths en ellipsen niet ondersteund voor crosswise — gooi expliciete error
-      // in plaats van stilzwijgend null te retourneren
       throw new Error(`transformCrosswise: unsupported element type "${el.type}"`);
-      return null;
   }
 };

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useId, useState } from 'react';
 import {
   ChevronDown,
   ChevronRight,
@@ -110,18 +110,24 @@ const Section = ({ title, subtitle, isOpen, onToggle, isComplete, children, acce
       </div>
       {isComplete ? (
         <span
+          role="img"
+          aria-label="Sectie voltooid"
           className="flex h-6 w-6 items-center justify-center rounded-full"
           style={{ backgroundColor: `${accentColor}15` }}
         >
-          <Check size={14} style={{ color: accentColor }} />
+          <Check size={14} className="text-slate-700" aria-hidden="true" />
         </span>
       ) : (
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100">
-          <Circle size={10} className="text-slate-300" />
+        <span
+          role="img"
+          aria-label="Sectie niet voltooid"
+          className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100"
+        >
+          <Circle size={10} className="text-slate-600" aria-hidden="true" />
         </span>
       )}
     </button>
-    {isOpen && <div id={contentId} className="border-t border-slate-100 px-5 py-4">{children}</div>}
+    <div id={contentId} hidden={!isOpen} className="border-t border-slate-100 px-5 py-4">{children}</div>
   </div>
   );
 };
@@ -130,12 +136,14 @@ const Section = ({ title, subtitle, isOpen, onToggle, isComplete, children, acce
 // STROM differentiation editor
 // ---------------------------------------------------------------------------
 
-const StromEditor = ({ value, onChange, label }) => (
+const StromEditor = ({ value, onChange, label }) => {
+  const reactId = useId();
+  return (
   <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
     <p className="mb-2 text-xs font-bold text-slate-700">{label}</p>
     <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
       {STROM_LETTERS.map(({ key, letter, label: letterLabel, description }) => {
-        const descId = `strom-${key}-desc`;
+        const descId = `${reactId}-strom-${key}-desc`;
         return (
           <label key={key} className="grid gap-1">
             <span className="text-[10px] font-bold text-slate-500">
@@ -156,7 +164,8 @@ const StromEditor = ({ value, onChange, label }) => (
     </div>
     <p className="mt-1.5 text-[10px] text-slate-600">Omschrijf alleen de gebruikte letters</p>
   </div>
-);
+  );
+};
 
 const DidactiekEditor = ({ value, onChange }) => {
   const updateAanwijzing = (index, text) => {
@@ -292,17 +301,31 @@ const PhasePlattegrondPreview = ({
 // Main LVF Workflow component
 // ---------------------------------------------------------------------------
 
-const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoToPlanner }) => {
-  const [openSections, setOpenSections] = useState({
-    meta: true,
-    leerlijn: false,
-    verantwoording: false,
-    inleiding: false,
-    kern: false,
-    afsluiting: false,
-    persoonlijk: false,
-    reflectie: false,
-  });
+export const DEFAULT_LVF_OPEN_SECTIONS = Object.freeze({
+  meta: true,
+  leerlijn: false,
+  verantwoording: false,
+  inleiding: false,
+  kern: false,
+  afsluiting: false,
+  persoonlijk: false,
+  reflectie: false,
+});
+
+const LvfWorkflow = ({
+  lesson,
+  onUpdateLesson,
+  onExportPdf,
+  onExportDocx,
+  onGoToPlanner,
+  exporting = null,
+  openSections: controlledOpenSections,
+  onOpenSectionsChange,
+}) => {
+  const [internalOpenSections, setInternalOpenSections] = useState(() => ({
+    ...DEFAULT_LVF_OPEN_SECTIONS,
+  }));
+  const openSections = controlledOpenSections ?? internalOpenSections;
 
   const lvf = lesson.lvf;
   if (!lvf) {
@@ -322,7 +345,9 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
   const kernArrangementen = getKernArrangementen(lvf.kern);
 
   const toggleSection = (id) => {
-    setOpenSections((prev) => ({ ...prev, [id]: !prev[id] }));
+    const updater = (prev) => ({ ...prev, [id]: !prev[id] });
+    if (onOpenSectionsChange) onOpenSectionsChange(updater);
+    else setInternalOpenSections(updater);
   };
 
   const updateLvf = (updater) => {
@@ -445,7 +470,9 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
           <button
             type="button"
             onClick={onExportPdf}
-            className="flex items-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-700"
+            disabled={Boolean(exporting)}
+            aria-busy={exporting === 'pdf'}
+            className="flex items-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Download size={15} />
             Exporteer PDF
@@ -453,7 +480,9 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
           <button
             type="button"
             onClick={onExportDocx}
-            className="flex items-center gap-2 rounded-full border-2 border-slate-900 px-4 py-2 text-sm font-semibold text-slate-900 transition hover:bg-slate-100"
+            disabled={Boolean(exporting)}
+            aria-busy={exporting === 'docx'}
+            className="flex items-center gap-2 rounded-full border-2 border-slate-900 px-4 py-2 text-sm font-semibold text-slate-900 transition hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-50"
             title="Exporteer als Word-document in het HAN LVF-format"
           >
             <FileText size={15} />

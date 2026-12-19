@@ -638,10 +638,26 @@ export const getKernArrangementen = (kern) => {
 export const getLvfCompletion = (lvf) => {
   if (!lvf) return { total: 0, completed: 0, percentage: 0, sections: [] };
 
-  // Completion must also be safe for partial/legacy data. Normalization supplies
-  // deep defaults without changing the saved object.
-  const data = normalizeLvf(lvf);
-  const config = getFormatConfig(data.format);
+  // Normal, already-loaded lessons do not need a deep merge on every render.
+  // Partial/legacy data still gets the safe normalization path.
+  const hasBasicShape = Boolean(
+    lvfFormatLookup[lvf.format]
+    && lvf.meta
+    && lvf.leerlijnEnBeweegdoel
+    && lvf.inleiding?.activiteitMethodiek
+    && lvf.inleiding?.didactiek
+    && lvf.kern
+    && lvf.afsluiting?.activiteitMethodiek
+    && lvf.persoonlijkDoel
+    && lvf.feedback
+    && lvf.weekreflectie
+  );
+  let data = hasBasicShape ? lvf : normalizeLvf(lvf);
+  let config = getFormatConfig(data.format);
+  if (!lvfFormatLookup[data.format] || (config.hasVerantwoording && !data.verantwoording)) {
+    data = normalizeLvf(data);
+    config = getFormatConfig(data.format);
+  }
   const sections = [];
 
   sections.push({

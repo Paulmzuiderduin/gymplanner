@@ -1,6 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ItemGlyphSVG } from './svgGlyphs';
-import { getVenueBackground, getDefaultActiveLineModes } from './venueLines';
+import { getVenueBackground, getDefaultActiveLineModes, getVenueViewBox } from './venueLines';
+import {
+  clampPlacementToVenue,
+  getPlacementCenter,
+  getPlacementDimensions,
+  getTextLayout,
+  getTextLinePositions,
+  isTextPlacement,
+} from './plannerUtils';
 
 /**
  * PlattegrondCanvas — pure SVG floor plan editor.
@@ -46,6 +54,7 @@ const VenueLineElements = ({ elements }) => {
       strokeWidth: el.strokeWidth,
       fill: el.fill,
       strokeDasharray: el.dash,
+      transform: el.transform,
     };
 
     switch (el.type) {
@@ -169,23 +178,19 @@ const PlacementElement = ({
 // Text placement renderer
 // ---------------------------------------------------------------------------
 
-const isTextPlacement = (placement) => placement?.type === 'text';
-
 const TextPlacementElement = ({
   placement,
   isSelected,
   onPointerDown,
 }) => {
-  const centerX = placement.xM + placement.widthM / 2;
-  const centerY = placement.yM + placement.heightM / 2;
-  const fontSize = placement.fontSize || 0.8;
+  const layout = getTextLayout(placement.text, placement.fontSize);
+  const { widthM: estimatedWidth, heightM: estimatedHeight } = getPlacementDimensions(placement);
+  const center = getPlacementCenter(placement);
+  const centerX = center.xM;
+  const centerY = center.yM;
   const color = placement.color || '#1E293B';
   const fontWeight = placement.fontWeight || 'bold';
-  const text = placement.text || '';
-
-  // Geschatte tekst-afmetingen voor hit area en selectie
-  const estimatedWidth = Math.max(placement.widthM, text.length * fontSize * 0.55);
-  const estimatedHeight = Math.max(placement.heightM, fontSize * 1.4);
+  const rotation = placement.rotation || 0;
 
   return (
     <g
@@ -204,21 +209,31 @@ const TextPlacementElement = ({
           strokeWidth={0.06}
           strokeDasharray="0.2 0.1"
           rx={0.1}
-          transform={`rotate(${placement.rotation} ${centerX} ${centerY})`}
+          transform={`rotate(${rotation} ${centerX} ${centerY})`}
         />
       )}
       <text
         x={centerX}
         y={centerY}
-        fontSize={fontSize}
+        fontSize={layout.fontSize}
         fill={color}
         fontWeight={fontWeight}
         textAnchor="middle"
         dominantBaseline="middle"
-        transform={`rotate(${placement.rotation} ${centerX} ${centerY})`}
+        transform={`rotate(${rotation} ${centerX} ${centerY})`}
         style={{ pointerEvents: 'none', userSelect: 'none' }}
+        xmlSpace="preserve"
       >
-        {text}
+        {getTextLinePositions(layout, centerX, centerY).map((line, index) => (
+          <tspan
+            key={`${index}-${line.text}`}
+            x={line.x}
+            y={line.y}
+            dominantBaseline="middle"
+          >
+            {line.text || ' '}
+          </tspan>
+        ))}
       </text>
       {/* Invisible hit area */}
       <rect
@@ -227,7 +242,7 @@ const TextPlacementElement = ({
         width={estimatedWidth}
         height={estimatedHeight}
         fill="transparent"
-        transform={`rotate(${placement.rotation} ${centerX} ${centerY})`}
+        transform={`rotate(${rotation} ${centerX} ${centerY})`}
       />
     </g>
   );
@@ -243,16 +258,16 @@ const SelectionOverlay = ({ placement, item, venueDimensions, onRotate, onDelete
   const isText = isTextPlacement(placement);
   if (!isText && !item) return null;
 
-  const centerX = placement.xM + placement.widthM / 2;
-  const centerY = placement.yM + placement.heightM / 2;
+  const center = getPlacementCenter(placement);
+  const centerX = center.xM;
+  const centerY = center.yM;
+  const { widthM, heightM } = getPlacementDimensions(placement);
   const isFootprint = !isText && item?.renderMode === 'footprint';
 
   // Position of the rotate handle (above the item)
-  const handleDistance = isText
-    ? Math.max(placement.widthM, placement.heightM) / 2 + 0.8
-    : isFootprint
-      ? Math.max(placement.widthM, placement.heightM) / 2 + 0.8
-      : Math.max(getMinSymbolSize(venueDimensions), placement.widthM) / 2 + 0.8;
+  const handleDistance = isText || isFootprint
+    ? Math.max(widthM, heightM) / 2 + 0.8
+    : Math.max(getMinSymbolSize(venueDimensions), widthM) / 2 + 0.8;
 
   const rad = ((placement.rotation - 90) * Math.PI) / 180;
   const handleX = centerX + Math.cos(rad) * handleDistance;
@@ -352,6 +367,7 @@ export const PlattegrondCanvas = ({
   const lineElements = venue.buildLineLayers
     ? venue.buildLineLayers(venueDimensions, effectiveLineModes)
     : [];
+  const viewBox = getVenueViewBox(venueDimensions, lineElements);
 
   // Convert screen coordinates to SVG meter coordinates
   const screenToMeters = useCallback((clientX, clientY) => {
@@ -405,8 +421,9 @@ export const PlattegrondCanvas = ({
     const point = screenToMeters(event.clientX, event.clientY);
     if (!point) return;
 
-    const centerX = placement.xM + placement.widthM / 2;
-    const centerY = placement.yM + placement.heightM / 2;
+    const center = getPlacementCenter(placement);
+    const centerX = center.xM;
+    const centerY = center.yM;
 
     dragRef.current = {
       mode: 'rotate',
@@ -452,11 +469,12 @@ export const PlattegrondCanvas = ({
         newY = snap(newY);
       }
 
-      // Clamp to venue bounds
-      newX = clamp(newX, 0, Math.max(0, width - placement.widthM));
-      newY = clamp(newY, 0, Math.max(0, height - placement.heightM));
-
-      onUpdatePlacement(placement.id, { xM: newX, yM: newY });
+      // Clamp de geroteerde bounds, niet alleen de ongeroतेerde rechthoek.
+      const clamped = clampPlacementToVenue(
+        { ...placement, xM: newX, yM: newY },
+        venueDimensions,
+      );
+      onUpdatePlacement(placement.id, { xM: clamped.xM, yM: clamped.yM });
     } else if (drag.mode === 'rotate') {
       const currentAngle = Math.atan2(point.yM - drag.centerY, point.xM - drag.centerX);
       const deltaAngle = currentAngle - drag.startAngle;
@@ -474,7 +492,7 @@ export const PlattegrondCanvas = ({
 
       onUpdatePlacement(placement.id, { rotation: Math.round(newRotation) });
     }
-  }, [readOnly, screenToMeters, placements, width, height, snapToGrid, onUpdatePlacement]);
+  }, [readOnly, screenToMeters, placements, venueDimensions, snapToGrid, onUpdatePlacement]);
 
   const handlePointerUp = useCallback((event) => {
     if (dragRef.current) {
@@ -506,6 +524,14 @@ export const PlattegrondCanvas = ({
     if (!placement) return;
 
     const nudgeAmount = event.shiftKey ? 1.0 : 0.05; // Shift = 1m, default = 5cm
+    const nudge = (deltaX, deltaY) => {
+      const clamped = clampPlacementToVenue({
+        ...placement,
+        xM: placement.xM + deltaX,
+        yM: placement.yM + deltaY,
+      }, venueDimensions);
+      onUpdatePlacement(selectedPlacementId, { xM: clamped.xM, yM: clamped.yM });
+    };
 
     switch (event.key) {
       case 'Delete':
@@ -515,27 +541,19 @@ export const PlattegrondCanvas = ({
         break;
       case 'ArrowLeft':
         event.preventDefault();
-        onUpdatePlacement(selectedPlacementId, {
-          xM: clamp(placement.xM - nudgeAmount, 0, Math.max(0, width - placement.widthM)),
-        });
+        nudge(-nudgeAmount, 0);
         break;
       case 'ArrowRight':
         event.preventDefault();
-        onUpdatePlacement(selectedPlacementId, {
-          xM: clamp(placement.xM + nudgeAmount, 0, Math.max(0, width - placement.widthM)),
-        });
+        nudge(nudgeAmount, 0);
         break;
       case 'ArrowUp':
         event.preventDefault();
-        onUpdatePlacement(selectedPlacementId, {
-          yM: clamp(placement.yM - nudgeAmount, 0, Math.max(0, height - placement.heightM)),
-        });
+        nudge(0, -nudgeAmount);
         break;
       case 'ArrowDown':
         event.preventDefault();
-        onUpdatePlacement(selectedPlacementId, {
-          yM: clamp(placement.yM + nudgeAmount, 0, Math.max(0, height - placement.heightM)),
-        });
+        nudge(0, nudgeAmount);
         break;
       case 'Escape':
         event.preventDefault();
@@ -544,7 +562,7 @@ export const PlattegrondCanvas = ({
       default:
         break;
     }
-  }, [readOnly, selectedPlacementId, placements, width, height, onDeletePlacement, onUpdatePlacement, onSelectPlacement]);
+  }, [readOnly, selectedPlacementId, placements, venueDimensions, onDeletePlacement, onUpdatePlacement, onSelectPlacement]);
 
   // -------------------------------------------------------------------------
   // Render
@@ -559,24 +577,33 @@ export const PlattegrondCanvas = ({
   return (
     <svg
       ref={svgRef}
-      viewBox={`0 0 ${width} ${height}`}
+      viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`}
       tabIndex={readOnly ? -1 : 0}
       className={`select-none touch-none outline-none ${className}`}
       style={{
         width: '100%',
         height: 'auto',
-        aspectRatio: `${width} / ${height}`,
+        aspectRatio: `${viewBox.width} / ${viewBox.height}`,
         display: 'block',
         cursor: isDragging ? 'grabbing' : 'default',
       }}
       onPointerDown={handleCanvasPointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerUp}
+      onLostPointerCapture={handlePointerUp}
       onPointerLeave={handlePointerUp}
       onKeyDown={handleKeyDown}
     >
-      {/* Venue background */}
-      <rect x={0} y={0} width={width} height={height} fill={bg.fill} rx={Math.min(width, height) * 0.02} />
+      {/* Venue background dekt ook de goal-padding buiten de speelveldlijn. */}
+      <rect
+        x={viewBox.x}
+        y={viewBox.y}
+        width={viewBox.width}
+        height={viewBox.height}
+        fill={bg.fill}
+        rx={Math.min(viewBox.width, viewBox.height) * 0.02}
+      />
 
       {/* Grid */}
       {showGrid && <GridOverlay width={width} height={height} gridSize={1} />}

@@ -1,7 +1,7 @@
-import { getVenueDimensions, migrateLegacyPlacement } from './calculations';
-import { inventoryLookup } from './inventory';
-import { venueLookup, getDefaultActiveLineModes, courtVariantLookup, fitsInHall } from './plattegrond/venueLines';
-import { createLvf, normalizeLvf, getFormatConfig } from './lvf/lvfDataModel';
+import { getVenueDimensions, migrateLegacyPlacement } from './calculations.js';
+import { inventoryLookup } from './inventory.js';
+import { venueLookup, getDefaultActiveLineModes, courtVariantLookup, fitsInHall } from './plattegrond/venueLines.js';
+import { createLvf, normalizeLvf, getFormatConfig } from './lvf/lvfDataModel.js';
 
 const generateId = () => {
   if (typeof crypto !== 'undefined' && crypto.randomUUID) {
@@ -12,7 +12,7 @@ const generateId = () => {
 
 export const createLesson = (overrides = {}) => {
   const formatId = overrides.lvfFormat || 'hoofdfase-2-n3';
-  return {
+  const lesson = {
     id: `lesson_${generateId()}`,
     title: 'Nieuwe les',
     date: new Date().toISOString().slice(0, 10),
@@ -30,6 +30,10 @@ export const createLesson = (overrides = {}) => {
     // Remove the helper field before storing
     lvfFormat: undefined,
   };
+  // An explicit undefined id (for example when duplicating) must never replace
+  // the generated id; lookups and React keys depend on a stable unique value.
+  if (!lesson.id) lesson.id = `lesson_${generateId()}`;
+  return lesson;
 };
 
 export const createEmptyData = () => ({

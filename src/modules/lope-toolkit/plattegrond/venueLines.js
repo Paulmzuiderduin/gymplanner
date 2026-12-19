@@ -152,6 +152,87 @@ const path = (d, opts = {}) => ({
   fill: opts.fill || 'none', dash: opts.dash,
 });
 
+/**
+ * Bereken de zichtbare SVG-bounds zonder de officiële speelvelden te wijzigen.
+ * Doelen staan bewust buiten de veldlijn (negatieve x of x + width). Door die
+ * elementen in de viewBox op te nemen blijven ze zichtbaar, terwijl de venue-
+ * dimensies en de veldgeometrie exact gelijk blijven.
+ */
+const getElementBounds = (el) => {
+  const stroke = Number.isFinite(el.strokeWidth) ? el.strokeWidth / 2 : 0;
+  switch (el.type) {
+    case 'rect': {
+      if (![el.x, el.y, el.width, el.height].every((value) => Number.isFinite(value))) return null;
+      const x2 = el.x + el.width;
+      const y2 = el.y + el.height;
+      return {
+        minX: Math.min(el.x, x2) - stroke,
+        minY: Math.min(el.y, y2) - stroke,
+        maxX: Math.max(el.x, x2) + stroke,
+        maxY: Math.max(el.y, y2) + stroke,
+      };
+    }
+    case 'line': {
+      if (![el.x1, el.y1, el.x2, el.y2].every((value) => Number.isFinite(value))) return null;
+      return {
+        minX: Math.min(el.x1, el.x2) - stroke,
+        minY: Math.min(el.y1, el.y2) - stroke,
+        maxX: Math.max(el.x1, el.x2) + stroke,
+        maxY: Math.max(el.y1, el.y2) + stroke,
+      };
+    }
+    case 'circle': {
+      if (![el.cx, el.cy, el.r].every((value) => Number.isFinite(value))) return null;
+      return {
+        minX: el.cx - el.r - stroke,
+        minY: el.cy - el.r - stroke,
+        maxX: el.cx + el.r + stroke,
+        maxY: el.cy + el.r + stroke,
+      };
+    }
+    case 'ellipse': {
+      if (![el.cx, el.cy, el.rx, el.ry].every((value) => Number.isFinite(value))) return null;
+      return {
+        minX: el.cx - el.rx - stroke,
+        minY: el.cy - el.ry - stroke,
+        maxX: el.cx + el.rx + stroke,
+        maxY: el.cy + el.ry + stroke,
+      };
+    }
+    default:
+      // Paths worden door hun eigen SVG-coördinaten begrensd; de doelen zijn
+      // rects en worden hier dus altijd meegerekend.
+      return null;
+  }
+};
+
+export const getVenueViewBox = (dimensions, elements = []) => {
+  const width = Number.isFinite(dimensions?.width) ? dimensions.width : 0;
+  const height = Number.isFinite(dimensions?.height) ? dimensions.height : 0;
+  let minX = 0;
+  let minY = 0;
+  let maxX = width;
+  let maxY = height;
+
+  for (const el of Array.isArray(elements) ? elements : []) {
+    const bounds = getElementBounds(el);
+    if (!bounds) continue;
+    minX = Math.min(minX, bounds.minX);
+    minY = Math.min(minY, bounds.minY);
+    maxX = Math.max(maxX, bounds.maxX);
+    maxY = Math.max(maxY, bounds.maxY);
+  }
+
+  const outside = minX < 0 || minY < 0 || maxX > width || maxY > height;
+  const padding = outside ? Math.max(0.1, LINE_WIDTH) : 0;
+  return {
+    x: round(minX - padding),
+    y: round(minY - padding),
+    width: round(maxX - minX + padding * 2),
+    height: round(maxY - minY + padding * 2),
+  };
+};
+
 const buildHockeyLines = ({ width, height }) => {
   const elements = [];
   const cx = width / 2;

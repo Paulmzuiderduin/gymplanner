@@ -1,5 +1,5 @@
 import { jsPDF } from 'jspdf';
-import { renderPlattegrondToPng } from '../plattegrond/svgExport.js';
+import { getPlattegrondViewBox, renderPlattegrondToPng } from '../plattegrond/svgExport.js';
 import {
   getSectionPlacements,
   getFormatConfig,
@@ -241,6 +241,11 @@ const buildOrganisatieRows = async (
 
   let imageParagraph;
   try {
+    const viewBox = getPlattegrondViewBox({
+      venue,
+      venueDimensions,
+      activeLineModes: lesson.activeLineModes,
+    });
     const pngDataUrl = await renderPlattegrond({
       venue,
       venueDimensions,
@@ -253,9 +258,7 @@ const buildOrganisatieRows = async (
       imageParagraph = {
         type: 'image',
         dataUrl: pngDataUrl,
-        aspectRatio: normalizeImageAspectRatio(
-          Number(venueDimensions?.height) / Number(venueDimensions?.width),
-        ),
+        aspectRatio: normalizeImageAspectRatio(viewBox.height / viewBox.width),
         widthMm: 400 / 96 * 25.4,
         maxHeightMm: 900 / 96 * 25.4,
         align: 'center',

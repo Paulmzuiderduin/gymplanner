@@ -3,11 +3,18 @@ import { Grid3X3, Magnet, Settings2, RotateCcw, X, Download, Pencil, Type } from
 import PlattegrondCanvas from './PlattegrondCanvas';
 import { PropertiesPanel } from './PropertiesPanel';
 import { InventoryPanel } from './InventoryPanel';
+import BoundedNumberInput from './BoundedNumberInput';
 import {
   generateId,
   clampPlacementToVenue as clampPlacement,
-  nextZIndex,
+  createTextPlacement,
+  duplicatePlacement as dupPlacement,
+  getTextLayout,
+  isFiniteNumber,
   isTextPlacement,
+  normalizeStandalonePlacements,
+  parseDimensionValue,
+  withTextLayout,
 } from './plannerUtils';
 import { INVENTORY_CATEGORIES, INVENTORY_ITEMS, inventoryLookup } from '../inventory';
 import { VENUE_TEMPLATES, venueLookup, getDefaultActiveLineModes, getLineModesForVenue, hallHint } from './venueLines';
@@ -30,21 +37,23 @@ const loadState = () => {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
-    // Valideer en normaliseer de geladen state
+    if (!parsed || typeof parsed !== 'object') return null;
+    // Valideer en normaliseer de geladen state voordat de canvas het ziet.
     const defaults = defaultState();
+    const savedDimensions = parsed.venueDimensions;
+    const venueDimensions = savedDimensions &&
+      isFiniteNumber(savedDimensions.width) && savedDimensions.width > 0 &&
+      isFiniteNumber(savedDimensions.height) && savedDimensions.height > 0
+      ? { width: savedDimensions.width, height: savedDimensions.height }
+      : defaults.venueDimensions;
     return {
       title: typeof parsed.title === 'string' ? parsed.title : defaults.title,
       venueTemplateId: venueLookup[parsed.venueTemplateId] ? parsed.venueTemplateId : defaults.venueTemplateId,
-      venueDimensions:
-        parsed.venueDimensions &&
-        typeof parsed.venueDimensions.width === 'number' &&
-        typeof parsed.venueDimensions.height === 'number'
-          ? parsed.venueDimensions
-          : defaults.venueDimensions,
-      activeLineModes: Array.isArray(parsed.activeLineModes) ? parsed.activeLineModes : defaults.activeLineModes,
-      placements: Array.isArray(parsed.placements)
-        ? parsed.placements.filter((p) => p && typeof p === 'object' && typeof p.id === 'string')
-        : [],
+      venueDimensions,
+      activeLineModes: Array.isArray(parsed.activeLineModes)
+        ? parsed.activeLineModes.filter((id) => typeof id === 'string')
+        : defaults.activeLineModes,
+      placements: normalizeStandalonePlacements(parsed.placements, venueDimensions),
     };
   } catch {
     return null;
@@ -78,17 +87,22 @@ const StandalonePlanner = ({ showToast }) => {
     return { toestellen: true, ballen: true };
   });
 
-  // Persist state to localStorage on every change
+  // Debounce local persistence and surface failures instead of silently losing state.
   useEffect(() => {
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } catch {
-      // Storage full or blocked — ignore
-    }
+    const timer = window.setTimeout(() => {
+      try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (error) {
+        console.error('Standalone planner save failed:', error);
+        showToast?.('Lokale opslag mislukt — controleer de opslagruimte');
+      }
+    }, 300);
+    return () => window.clearTimeout(timer);
   }, [state]);
 
   const venue = venueLookup[state.venueTemplateId] || VENUE_TEMPLATES[0];
   const venueDimensions = state.venueDimensions || venue.defaultDimensions;
+  const dimensionMax = venue.id === 'atletiek-standard' ? 500 : 100;
   const placements = state.placements || [];
   const activeLineModes = state.activeLineModes || [];
 
@@ -184,24 +198,15 @@ const StandalonePlanner = ({ showToast }) => {
   const addTextPlacement = () => {
     const defaultText = 'Nieuwe tekst';
     const fontSize = 0.8;
-    const widthM = Math.max(2, defaultText.length * fontSize * 0.55);
-    const heightM = fontSize * 1.4;
     const maxZ = placements.reduce((max, p) => Math.max(max, p.zIndex || 0), 0);
-
-    const placement = {
-      id: `placement_${generateId()}`,
-      type: 'text',
+    const layout = getTextLayout(defaultText, fontSize);
+    const placement = clampPlacement(createTextPlacement({
       text: defaultText,
       fontSize,
-      color: '#1E293B',
-      fontWeight: 'bold',
-      xM: Number(Math.max(0, venueDimensions.width / 2 - widthM / 2).toFixed(2)),
-      yM: Number(Math.max(0, venueDimensions.height / 2 - heightM / 2).toFixed(2)),
-      widthM: Number(widthM.toFixed(2)),
-      heightM: Number(heightM.toFixed(2)),
-      rotation: 0,
+      xM: venueDimensions.width / 2 - layout.width / 2,
+      yM: venueDimensions.height / 2 - layout.height / 2,
       zIndex: maxZ + 1,
-    };
+    }), venueDimensions);
 
     updatePlacements((prev) => [...prev, placement]);
     setSelectedPlacementId(placement.id);
@@ -210,7 +215,7 @@ const StandalonePlanner = ({ showToast }) => {
 
   const updatePlacement = (placementId, updates) => {
     updatePlacements((prev) =>
-      prev.map((p) => (p.id === placementId ? { ...p, ...updates } : p))
+      prev.map((p) => (p.id === placementId ? withTextLayout(p, updates) : p))
     );
   };
 
@@ -224,13 +229,7 @@ const StandalonePlanner = ({ showToast }) => {
   const duplicatePlacement = () => {
     if (!selectedPlacement) return;
     const maxZ = placements.reduce((max, p) => Math.max(max, p.zIndex || 0), 0);
-    const copy = {
-      ...selectedPlacement,
-      id: `placement_${generateId()}`,
-      xM: Math.max(0, Math.min(selectedPlacement.xM + 1, venueDimensions.width - selectedPlacement.widthM)),
-      yM: Math.max(0, Math.min(selectedPlacement.yM + 1, venueDimensions.height - selectedPlacement.heightM)),
-      zIndex: maxZ + 1,
-    };
+    const copy = dupPlacement(selectedPlacement, venueDimensions, maxZ + 1, 1);
     updatePlacements((prev) => [...prev, copy]);
     setSelectedPlacementId(copy.id);
     showToast?.('Plaatsing gedupliceerd');
@@ -238,13 +237,7 @@ const StandalonePlanner = ({ showToast }) => {
 
   const handleDuplicateForCanvas = (placement) => {
     const maxZ = placements.reduce((max, p) => Math.max(max, p.zIndex || 0), 0);
-    const copy = {
-      ...placement,
-      id: `placement_${generateId()}`,
-      xM: Math.max(0, Math.min(placement.xM + 0.5, venueDimensions.width - placement.widthM)),
-      yM: Math.max(0, Math.min(placement.yM + 0.5, venueDimensions.height - placement.heightM)),
-      zIndex: maxZ + 1,
-    };
+    const copy = dupPlacement(placement, venueDimensions, maxZ + 1);
     updatePlacements((prev) => [...prev, copy]);
     return copy;
   };
@@ -292,18 +285,19 @@ const StandalonePlanner = ({ showToast }) => {
   };
 
   const handleDimensionChange = (axis, value) => {
-    const numeric = Number(value);
-    if (!Number.isFinite(numeric) || numeric <= 0) return;
-    const newDims = { ...venueDimensions, [axis]: Number(numeric.toFixed(1)) };
+    const numeric = parseDimensionValue(value, dimensionMax);
+    if (numeric === null) return;
+    const newDims = { ...venueDimensions, [axis]: numeric };
+    const modes = getLineModesForVenue(venue.kind, newDims);
+    const filtered = state.activeLineModes && venue.kind !== 'outdoor'
+      ? state.activeLineModes.filter((id) => {
+          const mode = modes.find((item) => item.id === id);
+          return !mode || mode.fits;
+        })
+      : null;
     updateState((s) => {
       s.venueDimensions = newDims;
-      if (s.activeLineModes && venue.kind !== 'outdoor') {
-        const modes = getLineModesForVenue(venue.kind, newDims);
-        s.activeLineModes = s.activeLineModes.filter((id) => {
-          const m = modes.find((mm) => mm.id === id);
-          return !m || m.fits;
-        });
-      }
+      if (filtered) s.activeLineModes = filtered;
       // Clamp placements naar nieuwe dimensies
       if (Array.isArray(s.placements)) {
         s.placements = s.placements.map((p) => clampPlacement(p, newDims));
@@ -413,23 +407,23 @@ const StandalonePlanner = ({ showToast }) => {
 
         {venue.dimensionEditable && (
           <label className="flex items-center gap-1 text-sm text-slate-600">
-            <input
-              type="number"
-              min="5"
-              max="100"
+            <BoundedNumberInput
+              min={5}
+              max={dimensionMax}
               step="0.5"
               value={venueDimensions.width}
-              onChange={(e) => handleDimensionChange('width', e.target.value)}
+              onCommit={(value) => handleDimensionChange('width', value)}
+              aria-label="Ruimtebreedte in meters"
               className="w-20 rounded-lg border-slate-300 text-sm"
             />
             ×
-            <input
-              type="number"
-              min="5"
-              max="100"
+            <BoundedNumberInput
+              min={5}
+              max={dimensionMax}
               step="0.5"
               value={venueDimensions.height}
-              onChange={(e) => handleDimensionChange('height', e.target.value)}
+              onCommit={(value) => handleDimensionChange('height', value)}
+              aria-label="Ruimtelengte in meters"
               className="w-20 rounded-lg border-slate-300 text-sm"
             />
             m

@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import PlannerTab from './plattegrond/PlannerTab';
 import StandalonePlanner from './plattegrond/StandalonePlanner';
-import LvfWorkflow from './lvf/LvfWorkflow';
+import LvfWorkflow, { DEFAULT_LVF_OPEN_SECTIONS } from './lvf/LvfWorkflow';
 import { exportLvfAsPdf } from './lvf/lvfExport';
 import { exportLvfAsDocx } from './lvf/lvfExportDocx';
 import { createEmptyData, createLesson, createSampleData } from './dataModel';
@@ -35,10 +35,24 @@ const App = ({ initialStandalone = false, onHome }) => {
   const [activeTab, setActiveTab] = useState('planner');
   const [showStandalone, setShowStandalone] = useState(initialStandalone);
   const [toast, setToast] = useState('');
+  const [saveError, setSaveError] = useState('');
   const [exporting, setExporting] = useState(null); // null | 'pdf' | 'docx'
   const [plannerPhase, setPlannerPhase] = useState('inleiding');
+  const [lvfOpenSections, setLvfOpenSections] = useState(() => ({
+    ...DEFAULT_LVF_OPEN_SECTIONS,
+  }));
   const toastTimerRef = useRef(null);
   const saveTimerRef = useRef(null);
+
+  const saveData = async (value) => {
+    try {
+      await storage.save(value);
+      setSaveError('');
+    } catch (error) {
+      console.error('Autosave failed:', error);
+      setSaveError('Wijzigingen konden niet worden opgeslagen. Controleer de opslagruimte en probeer opnieuw.');
+    }
+  };
 
   useEffect(() => {
     let mounted = true;
@@ -60,10 +74,7 @@ const App = ({ initialStandalone = false, onHome }) => {
     // Debounce autosave (500ms) om excessieve localStorage writes te voorkomen
     if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
     saveTimerRef.current = window.setTimeout(() => {
-      storage.save(data).catch((err) => {
-        console.error('Autosave failed:', err);
-        showToast('Opslaan mislukt — controleer opslagruimte');
-      });
+      saveData(data);
     }, 500);
     return () => {
       if (saveTimerRef.current) window.clearTimeout(saveTimerRef.current);
@@ -92,6 +103,24 @@ const App = ({ initialStandalone = false, onHome }) => {
   };
 
   const currentLesson = data.lessons.find((l) => l.id === activeLessonId) || null;
+  const venuePreferencesKey = currentLesson
+    ? JSON.stringify({
+        venueTemplateId: currentLesson.venueTemplateId,
+        venueDimensions: currentLesson.venueDimensions,
+        activeLineModes: currentLesson.activeLineModes,
+      })
+    : '';
+
+  useEffect(() => {
+    if (!currentLesson || !venuePreferencesKey) return;
+    // Save only when the actual venue settings change, never inside a state
+    // updater and not on every title/date/class keystroke.
+    venuePreferences.save({
+      venueTemplateId: currentLesson.venueTemplateId,
+      venueDimensions: currentLesson.venueDimensions,
+      activeLineModes: currentLesson.activeLineModes,
+    });
+  }, [venuePreferencesKey]);
 
   const updateCurrentLesson = (updater) => {
     if (!currentLesson) return;
@@ -100,13 +129,6 @@ const App = ({ initialStandalone = false, onHome }) => {
       if (!lesson) return;
       updater(lesson);
       lesson.updatedAt = new Date().toISOString();
-
-      // Sla zaalinstellingen op als voorkeuren voor nieuwe lessen
-      venuePreferences.save({
-        venueTemplateId: lesson.venueTemplateId,
-        venueDimensions: lesson.venueDimensions,
-        activeLineModes: lesson.activeLineModes,
-      });
     });
   };
 
@@ -128,6 +150,7 @@ const App = ({ initialStandalone = false, onHome }) => {
       }));
       setActiveLessonId(lesson.id);
       setActiveTab('planner');
+      setShowStandalone(false);
       showToast(prefs ? 'Nieuwe les gestart (met jouw zaalvoorkeuren)' : 'Nieuwe les gestart');
     } catch (error) {
       console.error('createNewLesson failed:', error);
@@ -141,6 +164,7 @@ const App = ({ initialStandalone = false, onHome }) => {
     setData(sample);
     setActiveLessonId(sample.lessons[0].id);
     setActiveTab('planner');
+    setShowStandalone(false);
     showToast('Voorbeeldles geladen');
   };
 
@@ -155,9 +179,10 @@ const App = ({ initialStandalone = false, onHome }) => {
 
   const duplicateCurrentLesson = () => {
     if (!currentLesson) return;
+    const duplicateSource = clone(currentLesson);
+    delete duplicateSource.id;
     const duplicate = createLesson({
-      ...clone(currentLesson),
-      id: undefined,
+      ...duplicateSource,
       title: `${currentLesson.title} kopie`,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
@@ -422,6 +447,8 @@ const App = ({ initialStandalone = false, onHome }) => {
                       onUpdateLesson={updateCurrentLesson}
                       showToast={showToast}
                       initialPhase={plannerPhase}
+                      activePhase={plannerPhase}
+                      onPhaseChange={setPlannerPhase}
                     />
                   </div>
                 )}
@@ -433,6 +460,9 @@ const App = ({ initialStandalone = false, onHome }) => {
                       onUpdateLesson={updateCurrentLesson}
                       onExportPdf={handleExportPdf}
                       onExportDocx={handleExportDocx}
+                      exporting={exporting}
+                      openSections={lvfOpenSections}
+                      onOpenSectionsChange={setLvfOpenSections}
                       onGoToPlanner={(phase) => {
                         setPlannerPhase(phase || 'inleiding');
                         setActiveTab('planner');
@@ -444,6 +474,22 @@ const App = ({ initialStandalone = false, onHome }) => {
             )}
           </section>
         </main>
+      )}
+
+      {saveError && (
+        <div
+          role="alert"
+          className="fixed bottom-20 right-5 z-40 flex max-w-md items-center gap-3 rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-rose-700 shadow-lg"
+        >
+          <span>{saveError}</span>
+          <button
+            type="button"
+            onClick={() => saveData(data)}
+            className="shrink-0 rounded-full bg-rose-600 px-3 py-1 text-xs font-semibold text-white"
+          >
+            Opnieuw proberen
+          </button>
+        </div>
       )}
 
       {toast && (
@@ -460,10 +506,11 @@ const App = ({ initialStandalone = false, onHome }) => {
         <div
           role="dialog"
           aria-modal="true"
+          aria-busy="true"
           aria-label={`${exporting === 'pdf' ? 'PDF' : 'DOCX'} genereren`}
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50"
         >
-          <div className="rounded-2xl bg-white px-8 py-6 text-center shadow-2xl">
+          <div tabIndex={-1} autoFocus className="rounded-2xl bg-white px-8 py-6 text-center shadow-2xl">
             <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-slate-900" />
             <p className="mt-3 text-sm font-semibold text-slate-700">
               {exporting === 'pdf' ? 'PDF' : 'DOCX'} genereren...

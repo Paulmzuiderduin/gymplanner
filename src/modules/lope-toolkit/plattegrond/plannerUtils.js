@@ -10,14 +10,155 @@ export const generateId = () => {
   return Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
 };
 
-/** Clamp een placement binnen de venue bounds */
-export const clampPlacementToVenue = (p, dims) => {
-  const maxX = Math.max(0, dims.width - p.widthM);
-  const maxY = Math.max(0, dims.height - p.heightM);
+export const isFiniteNumber = (value) =>
+  typeof value === 'number' && Number.isFinite(value);
+
+/**
+ * Parseer een numerieke invoer zonder lege strings of gedeeltelijke
+ * keystrokes in 0 om te zetten. Retourneert null als de waarde niet finite,
+ * niet numeriek of buiten de grenzen valt.
+ */
+export const parseBoundedNumber = (value, { min = -Infinity, max = Infinity } = {}) => {
+  let numeric;
+  if (isFiniteNumber(value)) {
+    numeric = value;
+  } else if (typeof value === 'string' && value.trim() !== '') {
+    // Ondersteun ook een komma als decimaal scheidingsteken. De regex
+    // voorkomt dat Number('0x10') of andere niet-decimale waarden worden
+    // geaccepteerd.
+    const normalized = value.trim().replace(',', '.');
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(normalized)) return null;
+    numeric = Number(normalized);
+  } else {
+    return null;
+  }
+
+  if (!Number.isFinite(numeric) || numeric < min || numeric > max) return null;
+  return numeric;
+};
+
+/** Venue-dimensies worden op één decimaal vastgelegd, maar alleen na validatie. */
+export const parseDimensionValue = (value, max = 100) => {
+  const numeric = parseBoundedNumber(value, { min: 5, max });
+  if (numeric === null) return null;
+  const rounded = Number(numeric.toFixed(1));
+  return rounded >= 5 && rounded <= max ? rounded : null;
+};
+
+// ---------------------------------------------------------------------------
+// Tekstlayout — één bron voor canvas, properties en SVG-export
+// ---------------------------------------------------------------------------
+
+export const TEXT_LINE_HEIGHT_FACTOR = 1.4;
+export const TEXT_WIDTH_FACTOR = 0.55;
+
+export const getTextLines = (text) =>
+  String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
+
+/**
+ * Bereken de natuurlijke afmetingen van een tekstlabel. Een regel is
+ * fontSize * 1.4 hoog; de breedte wordt bepaald door de langste regel.
+ */
+export const getTextLayout = (text, fontSize = 0.8) => {
+  const size = isFiniteNumber(fontSize) && fontSize > 0 ? fontSize : 0.8;
+  const lines = getTextLines(text);
+  const lineHeight = size * TEXT_LINE_HEIGHT_FACTOR;
+  const width = Math.max(
+    1,
+    ...lines.map((line) => line.length * size * TEXT_WIDTH_FACTOR),
+  );
   return {
-    ...p,
-    xM: Math.max(0, Math.min(p.xM, maxX)),
-    yM: Math.max(0, Math.min(p.yM, maxY)),
+    lines,
+    fontSize: size,
+    lineHeight,
+    width,
+    height: lines.length * lineHeight,
+  };
+};
+
+/** Posities van de regels,shared door de React-canvas en de SVG-export. */
+export const getTextLinePositions = (layout, centerX, centerY) =>
+  layout.lines.map((line, index) => ({
+    text: line,
+    x: centerX,
+    y: centerY + (index - (layout.lines.length - 1) / 2) * layout.lineHeight,
+  }));
+
+/** Tekstlabels hebben altijd naturally berekende bounds, ook bij oude data. */
+export const getPlacementDimensions = (placement) => {
+  if (placement?.type === 'text') {
+    const layout = getTextLayout(placement.text, placement.fontSize);
+    return { widthM: layout.width, heightM: layout.height };
+  }
+  return {
+    widthM: isFiniteNumber(placement?.widthM) && placement.widthM > 0 ? placement.widthM : 0,
+    heightM: isFiniteNumber(placement?.heightM) && placement.heightM > 0 ? placement.heightM : 0,
+  };
+};
+
+export const getPlacementCenter = (placement) => {
+  const { widthM, heightM } = getPlacementDimensions(placement);
+  return {
+    xM: (isFiniteNumber(placement?.xM) ? placement.xM : 0) + widthM / 2,
+    yM: (isFiniteNumber(placement?.yM) ? placement.yM : 0) + heightM / 2,
+  };
+};
+
+/** Herbereken tekstbounds na een tekst- of lettergrootte-wijziging. */
+export const withTextLayout = (placement, updates = {}) => {
+  const next = { ...placement, ...updates };
+  if (next?.type !== 'text') return next;
+  const layout = getTextLayout(next.text, next.fontSize);
+  return {
+    ...next,
+    fontSize: layout.fontSize,
+    widthM: Number(layout.width.toFixed(2)),
+    heightM: Number(layout.height.toFixed(2)),
+  };
+};
+
+// ---------------------------------------------------------------------------
+// Rotatie-bewuste clamping
+// ---------------------------------------------------------------------------
+
+/**)AABB-grootte van een rond het midden geroteerde rechthoek. */
+export const getRotatedPlacementSize = (placement) => {
+  const { widthM, heightM } = getPlacementDimensions(placement);
+  const rotation = isFiniteNumber(placement?.rotation) ? placement.rotation : 0;
+  const radians = (rotation * Math.PI) / 180;
+  const rawCos = Math.abs(Math.cos(radians));
+  const rawSin = Math.abs(Math.sin(radians));
+  // Vermeid floating-point restjes bij exacte kwartdraaiingen.
+  const cos = rawCos < 1e-12 ? 0 : rawCos;
+  const sin = rawSin < 1e-12 ? 0 : rawSin;
+  return {
+    widthM: widthM * cos + heightM * sin,
+    heightM: widthM * sin + heightM * cos,
+  };
+};
+
+const clampCenter = (center, rotatedSize, venueSize) => {
+  if (rotatedSize >= venueSize) return venueSize / 2;
+  return Math.max(rotatedSize / 2, Math.min(center, venueSize - rotatedSize / 2));
+};
+
+/**
+ * Clamp een placement binnen de venue bounds. xM/yM blijven de linker-boven-
+ * hoek van de ongeroتهerde rechthoek; de geroteerde AABB wordt binnen de
+ * venue gehouden. Als de AABB groter is dan de venue, centreert de placement.
+ */
+export const clampPlacementToVenue = (placement, dimensions) => {
+  const venueWidth = isFiniteNumber(dimensions?.width) ? Math.max(0, dimensions.width) : 0;
+  const venueHeight = isFiniteNumber(dimensions?.height) ? Math.max(0, dimensions.height) : 0;
+  const { widthM, heightM } = getPlacementDimensions(placement);
+  const rotated = getRotatedPlacementSize(placement);
+  const center = getPlacementCenter(placement);
+  const centerX = clampCenter(center.xM, rotated.widthM, venueWidth);
+  const centerY = clampCenter(center.yM, rotated.heightM, venueHeight);
+  return {
+    ...placement,
+    xM: centerX - widthM / 2,
+    yM: centerY - heightM / 2,
   };
 };
 
@@ -29,11 +170,11 @@ export const clampPlacements = (placements, dims) =>
 export const nextZIndex = (placements) =>
   placements.reduce((max, p) => Math.max(max, p.zIndex || 0), 0) + 1;
 
-/** Clamp een X-coördinaat met lower- en upper-bound */
+/** Clamp een X-coördinaat met lower- en upper-bound (ongeroteerd). */
 export const clampX = (x, widthM, venueWidth) =>
   Math.max(0, Math.min(x, Math.max(0, venueWidth - widthM)));
 
-/** Clamp een Y-coördinaat met lower- en upper-bound */
+/** Clamp een Y-coördinaat met lower- and upper-bound (ongeroteerd). */
 export const clampY = (y, heightM, venueHeight) =>
   Math.max(0, Math.min(y, Math.max(0, venueHeight - heightM)));
 
@@ -54,21 +195,24 @@ export const createMaterialPlacement = ({ item, xM, yM, zIndex }) => {
   };
 };
 
-/** Maak een nieuwe tekst-placement */
-export const createTextPlacement = ({ text, fontSize, xM, yM, widthM, heightM, zIndex, color, fontWeight }) => ({
-  id: `placement_${generateId()}`,
-  type: 'text',
-  text,
-  fontSize,
-  color: color || '#1E293B',
-  fontWeight: fontWeight || 'bold',
-  xM: Number(xM.toFixed(2)),
-  yM: Number(yM.toFixed(2)),
-  widthM: Number(widthM.toFixed(2)),
-  heightM: Number(heightM.toFixed(2)),
-  rotation: 0,
-  zIndex,
-});
+/** Maak een nieuwe tekst-placement met exacte multiline-bounds. */
+export const createTextPlacement = ({ text, fontSize = 0.8, xM, yM, zIndex, color, fontWeight }) => {
+  const layout = getTextLayout(text, fontSize);
+  return {
+    id: `placement_${generateId()}`,
+    type: 'text',
+    text,
+    fontSize: layout.fontSize,
+    color: color || '#1E293B',
+    fontWeight: fontWeight || 'bold',
+    xM: Number(xM.toFixed(2)),
+    yM: Number(yM.toFixed(2)),
+    widthM: Number(layout.width.toFixed(2)),
+    heightM: Number(layout.height.toFixed(2)),
+    rotation: 0,
+    zIndex,
+  };
+};
 
 /** Kopieer plaatsingen voor een andere LVF-fase, met unieke id's. */
 export const copyPlacements = (placements, idGenerator = generateId) =>
@@ -77,21 +221,93 @@ export const copyPlacements = (placements, idGenerator = generateId) =>
     id: `placement_${idGenerator()}`,
   }));
 
-/** Dupliceer een placement met nieuwe id en offset */
-export const duplicatePlacement = (placement, venueDimensions, zIndex) => ({
-  ...placement,
-  id: `placement_${generateId()}`,
-  xM: Number(clampX(placement.xM + 0.5, placement.widthM, venueDimensions.width).toFixed(2)),
-  yM: Number(clampY(placement.yM + 0.5, placement.heightM, venueDimensions.height).toFixed(2)),
-  zIndex,
-});
+/** Dupliceer een placement met nieuwe id en offset, rotatie-bewust geclamped. */
+export const duplicatePlacement = (placement, venueDimensions, zIndex, offset = 0.5) => {
+  const copy = withTextLayout({
+    ...placement,
+    xM: (isFiniteNumber(placement.xM) ? placement.xM : 0) + offset,
+    yM: (isFiniteNumber(placement.yM) ? placement.yM : 0) + offset,
+  });
+  const clamped = clampPlacementToVenue(copy, venueDimensions);
+  return {
+    ...clamped,
+    id: `placement_${generateId()}`,
+    xM: Number(clamped.xM.toFixed(2)),
+    yM: Number(clamped.yM.toFixed(2)),
+    zIndex,
+  };
+};
 
 /** Is dit een tekst-placement? */
 export const isTextPlacement = (p) => p?.type === 'text';
 
-/** Geschatte breedte van een tekst-label */
+/** Geschatte breedte van een tekst-label (langste regel bij multiline). */
 export const estimateTextWidth = (text, fontSize) =>
-  Math.max(1, (text || '').length * (fontSize || 0.8) * 0.55);
+  getTextLayout(text, fontSize).width;
 
-/** Geschatte hoogte van een tekst-label */
-export const estimateTextHeight = (fontSize) => (fontSize || 0.8) * 1.4;
+/** Geschatte hoogte van een tekst-label; optioneel met meerdelige tekst. */
+export const estimateTextHeight = (fontSize, text = '') =>
+  getTextLayout(text, fontSize).height;
+
+// ---------------------------------------------------------------------------
+// Standalone localStorage — numerieke validatie en normalisatie
+// ---------------------------------------------------------------------------
+
+const PLACEMENT_NUMERIC_FIELDS = [
+  'xM', 'yM', 'widthM', 'heightM', 'rotation', 'zIndex', 'quantity', 'fontSize',
+];
+
+/**
+ * Valideer opgeslagen plaatsingen voordat ze de canvas bereiken. Verplichte
+ * coördinaten en materiële afmetingen moeten echte finite getallen zijn;
+ * numerieke strings worden niet stilzwijgend gecoerceerd. Optionele velden
+ * krijgen een veilige default en tekstbounds worden opnieuw berekend.
+ */
+export const normalizeStandalonePlacements = (placements, venueDimensions) =>
+  (Array.isArray(placements) ? placements : []).map((placement) => {
+    if (
+      !placement ||
+      typeof placement !== 'object' ||
+      typeof placement.id !== 'string' ||
+      placement.id.length === 0
+    ) return null;
+
+    if (PLACEMENT_NUMERIC_FIELDS.some((field) =>
+      placement[field] !== undefined && !isFiniteNumber(placement[field])
+    )) return null;
+
+    if (!isFiniteNumber(placement.xM) || !isFiniteNumber(placement.yM)) return null;
+
+    const isText = placement.type === 'text';
+    if (!isText && typeof placement.inventoryItemId !== 'string') return null;
+    if (isText && typeof placement.text !== 'string') return null;
+
+    if (!isText && (
+      !isFiniteNumber(placement.widthM) || placement.widthM <= 0 ||
+      !isFiniteNumber(placement.heightM) || placement.heightM <= 0
+    )) return null;
+
+    if (isText && (
+      (placement.widthM !== undefined && placement.widthM <= 0) ||
+      (placement.heightM !== undefined && placement.heightM <= 0) ||
+      (placement.fontSize !== undefined && placement.fontSize <= 0) ||
+      (placement.quantity !== undefined && placement.quantity <= 0)
+    )) return null;
+
+    const normalized = {
+      ...placement,
+      rotation: isFiniteNumber(placement.rotation) ? placement.rotation : 0,
+      zIndex: isFiniteNumber(placement.zIndex) ? placement.zIndex : 0,
+    };
+    if (!isText) {
+      normalized.quantity = isFiniteNumber(placement.quantity) && placement.quantity > 0
+        ? placement.quantity
+        : 1;
+    } else {
+      normalized.fontSize = isFiniteNumber(placement.fontSize) && placement.fontSize > 0
+        ? placement.fontSize
+        : 0.8;
+    }
+
+    return clampPlacementToVenue(withTextLayout(normalized), venueDimensions);
+  }).filter(Boolean);

@@ -3,6 +3,7 @@ import { Copy, Grid3X3, Magnet, Settings2, RotateCcw, X, Type } from 'lucide-rea
 import PlattegrondCanvas from './PlattegrondCanvas';
 import { PropertiesPanel } from './PropertiesPanel';
 import { InventoryPanel } from './InventoryPanel';
+import BoundedNumberInput from './BoundedNumberInput';
 import { INVENTORY_CATEGORIES, INVENTORY_ITEMS, inventoryLookup } from '../inventory';
 import { VENUE_TEMPLATES, venueLookup, getDefaultActiveLineModes, getLineModesForVenue, hallHint } from './venueLines';
 import { getSectionPlacements, setSectionPlacements } from '../lvf/lvfDataModel';
@@ -10,17 +11,13 @@ import { linePreferences, DASH_PATTERNS } from '../linePreferences';
 import {
   generateId,
   clampPlacementToVenue,
-  clampPlacements,
-  nextZIndex,
-  clampX,
-  clampY,
-  createMaterialPlacement,
-  createTextPlacement,
   copyPlacements,
+  createTextPlacement,
   duplicatePlacement as dupPlacement,
+  getTextLayout,
   isTextPlacement,
-  estimateTextWidth,
-  estimateTextHeight,
+  parseDimensionValue,
+  withTextLayout,
 } from './plannerUtils';
 
 /**
@@ -46,8 +43,11 @@ const PlannerTab = ({
   onUpdateLesson,
   showToast,
   initialPhase = 'inleiding',
+  activePhase: controlledPhase,
+  onPhaseChange,
 }) => {
-  const [activePhase, setActivePhase] = useState(initialPhase);
+  const [internalPhase, setInternalPhase] = useState(initialPhase);
+  const activePhase = controlledPhase ?? internalPhase;
   const [inventorySearch, setInventorySearch] = useState('');
   const [selectedPlacementId, setSelectedPlacementId] = useState('');
   const [showGrid, setShowGrid] = useState(true);
@@ -61,6 +61,7 @@ const PlannerTab = ({
 
   const venue = venueLookup[lesson.venueTemplateId] || VENUE_TEMPLATES[0];
   const venueDimensions = lesson.venueDimensions || venue.defaultDimensions;
+  const dimensionMax = venue.id === 'atletiek-standard' ? 500 : 100;
   const lvf = lesson.lvf;
 
   // activeLineModes komt DIRECT uit lesson — geen dubbele useState
@@ -163,24 +164,15 @@ const PlannerTab = ({
   const addTextPlacement = () => {
     const defaultText = 'Nieuwe tekst';
     const fontSize = 0.8;
-    const widthM = Math.max(2, defaultText.length * fontSize * 0.55);
-    const heightM = fontSize * 1.4;
     const maxZ = placements.reduce((max, p) => Math.max(max, p.zIndex || 0), 0);
-
-    const placement = {
-      id: `placement_${generateId()}`,
-      type: 'text',
+    const layout = getTextLayout(defaultText, fontSize);
+    const placement = clampPlacementToVenue(createTextPlacement({
       text: defaultText,
       fontSize,
-      color: '#1E293B',
-      fontWeight: 'bold',
-      xM: Number(Math.max(0, venueDimensions.width / 2 - widthM / 2).toFixed(2)),
-      yM: Number(Math.max(0, venueDimensions.height / 2 - heightM / 2).toFixed(2)),
-      widthM: Number(widthM.toFixed(2)),
-      heightM: Number(heightM.toFixed(2)),
-      rotation: 0,
+      xM: venueDimensions.width / 2 - layout.width / 2,
+      yM: venueDimensions.height / 2 - layout.height / 2,
       zIndex: maxZ + 1,
-    };
+    }), venueDimensions);
 
     updatePlacements((prev) => [...prev, placement]);
     setSelectedPlacementId(placement.id);
@@ -189,7 +181,7 @@ const PlannerTab = ({
 
   const updatePlacement = (placementId, updates) => {
     updatePlacements((prev) =>
-      prev.map((p) => (p.id === placementId ? { ...p, ...updates } : p))
+      prev.map((p) => (p.id === placementId ? withTextLayout(p, updates) : p))
     );
   };
 
@@ -203,13 +195,7 @@ const PlannerTab = ({
   const duplicatePlacement = () => {
     if (!selectedPlacement) return;
     const maxZ = placements.reduce((max, p) => Math.max(max, p.zIndex || 0), 0);
-    const copy = {
-      ...selectedPlacement,
-      id: `placement_${generateId()}`,
-      xM: Math.max(0, Math.min(selectedPlacement.xM + 1, venueDimensions.width - selectedPlacement.widthM)),
-      yM: Math.max(0, Math.min(selectedPlacement.yM + 1, venueDimensions.height - selectedPlacement.heightM)),
-      zIndex: maxZ + 1,
-    };
+    const copy = dupPlacement(selectedPlacement, venueDimensions, maxZ + 1, 1);
     updatePlacements((prev) => [...prev, copy]);
     setSelectedPlacementId(copy.id);
     showToast?.('Plaatsing gedupliceerd');
@@ -218,13 +204,7 @@ const PlannerTab = ({
   // Duplicate voor ALT+slepen in de canvas — retourneert de kopie zodat de canvas hem kan slepen
   const handleDuplicateForCanvas = (placement) => {
     const maxZ = placements.reduce((max, p) => Math.max(max, p.zIndex || 0), 0);
-    const copy = {
-      ...placement,
-      id: `placement_${generateId()}`,
-      xM: Math.max(0, Math.min(placement.xM + 0.5, venueDimensions.width - placement.widthM)),
-      yM: Math.max(0, Math.min(placement.yM + 0.5, venueDimensions.height - placement.heightM)),
-      zIndex: maxZ + 1,
-    };
+    const copy = dupPlacement(placement, venueDimensions, maxZ + 1);
     updatePlacements((prev) => [...prev, copy]);
     return copy;
   };
@@ -257,11 +237,11 @@ const PlannerTab = ({
     const newVenue = venueLookup[venueTemplateId];
     if (!newVenue) return;
 
-    const dims = newVenue.dimensionEditable ? newVenue.defaultDimensions : newVenue.defaultDimensions;
+    const dims = { ...newVenue.defaultDimensions };
     const defaultModes = getDefaultActiveLineModes(newVenue, dims);
     onUpdateLesson((l) => {
       l.venueTemplateId = venueTemplateId;
-      l.venueDimensions = newVenue.dimensionEditable ? newVenue.defaultDimensions : null;
+      l.venueDimensions = newVenue.dimensionEditable ? dims : null;
       l.activeLineModes = defaultModes;
       // Clamp alle placements in alle fasen naar nieuwe zaalgrootte
       ['inleiding', 'kern', 'afsluiting'].forEach((phase) => {
@@ -278,11 +258,11 @@ const PlannerTab = ({
   };
 
   const handleDimensionChange = (axis, value) => {
-    const numeric = Number(value);
-    if (!Number.isFinite(numeric) || numeric <= 0) return;
+    const numeric = parseDimensionValue(value, dimensionMax);
+    if (numeric === null) return;
     const newDims = {
       ...venueDimensions,
-      [axis]: Number(numeric.toFixed(1)),
+      [axis]: numeric,
     };
     // Bereken gefilterde modi BUITEN de updater (geen side effects in state-updater)
     let filtered = null;
@@ -342,7 +322,8 @@ const PlannerTab = ({
   };
 
   const handlePhaseChange = (phase) => {
-    setActivePhase(phase);
+    if (onPhaseChange) onPhaseChange(phase);
+    else setInternalPhase(phase);
     setSelectedPlacementId('');
   };
 
@@ -452,23 +433,23 @@ const PlannerTab = ({
 
         {venue.dimensionEditable && (
           <label className="flex items-center gap-1 text-sm text-slate-600">
-            <input
-              type="number"
-              min="5"
-              max="100"
+            <BoundedNumberInput
+              min={5}
+              max={dimensionMax}
               step="0.5"
               value={venueDimensions.width}
-              onChange={(e) => handleDimensionChange('width', e.target.value)}
+              onCommit={(value) => handleDimensionChange('width', value)}
+              aria-label="Zaalbreedte in meters"
               className="w-20 rounded-lg border-slate-300 text-sm"
             />
             ×
-            <input
-              type="number"
-              min="5"
-              max="100"
+            <BoundedNumberInput
+              min={5}
+              max={dimensionMax}
               step="0.5"
               value={venueDimensions.height}
-              onChange={(e) => handleDimensionChange('height', e.target.value)}
+              onCommit={(value) => handleDimensionChange('height', value)}
+              aria-label="Zaallengte in meters"
               className="w-20 rounded-lg border-slate-300 text-sm"
             />
             m

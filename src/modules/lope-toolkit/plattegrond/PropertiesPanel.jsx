@@ -1,7 +1,8 @@
 import React from 'react';
 import { Trash2, Type } from 'lucide-react';
 import { ItemLegendIcon } from './svgGlyphs';
-import { isTextPlacement, estimateTextWidth, estimateTextHeight } from './plannerUtils';
+import BoundedNumberInput from './BoundedNumberInput';
+import { getTextLayout, isTextPlacement } from './plannerUtils';
 
 /**
  * Gedeelde eigenschappen-panel voor PlannerTab en StandalonePlanner.
@@ -128,25 +129,24 @@ const MaterialProperties = ({ placement, item, onUpdate }) => {
 
       <label className="grid gap-1 text-xs font-medium text-slate-600">
         Aantal
-        <input
-          type="number"
-          min="1"
-          max="99"
-          value={placement.quantity || 1}
-          onChange={(e) => onUpdate({ quantity: Number(e.target.value) || 1 })}
+        <BoundedNumberInput
+          min={1}
+          max={99}
+          step={1}
+          value={placement.quantity ?? 1}
+          onCommit={(quantity) => onUpdate({ quantity })}
           className="rounded-lg border-slate-300 text-sm"
         />
       </label>
 
       <label className="grid gap-1 text-xs font-medium text-slate-600">
         Rotatie (°)
-        <input
-          type="number"
-          min="-180"
-          max="180"
-          step="15"
-          value={placement.rotation}
-          onChange={(e) => onUpdate({ rotation: Number(e.target.value) || 0 })}
+        <BoundedNumberInput
+          min={-180}
+          max={180}
+          step={15}
+          value={placement.rotation ?? 0}
+          onCommit={(rotation) => onUpdate({ rotation })}
           className="rounded-lg border-slate-300 text-sm"
         />
       </label>
@@ -202,9 +202,11 @@ const TextProperties = ({ placement, onUpdate }) => {
           value={placement.text || ''}
           onChange={(e) => {
             const newText = e.target.value;
+            const layout = getTextLayout(newText, fontSize);
             onUpdate({
               text: newText,
-              widthM: Number(estimateTextWidth(newText, fontSize).toFixed(2)),
+              widthM: Number(layout.width.toFixed(2)),
+              heightM: Number(layout.height.toFixed(2)),
             });
           }}
           rows={2}
@@ -215,18 +217,17 @@ const TextProperties = ({ placement, onUpdate }) => {
 
       <label className="grid gap-1 text-xs font-medium text-slate-600">
         Lettergrootte (m)
-        <input
-          type="number"
-          min="0.3"
-          max="5"
-          step="0.1"
+        <BoundedNumberInput
+          min={0.3}
+          max={5}
+          step={0.1}
           value={fontSize}
-          onChange={(e) => {
-            const newSize = Number(e.target.value) || 0.8;
+          onCommit={(newSize) => {
+            const layout = getTextLayout(placement.text, newSize);
             onUpdate({
               fontSize: newSize,
-              widthM: Number(estimateTextWidth(placement.text, newSize).toFixed(2)),
-              heightM: Number(estimateTextHeight(newSize).toFixed(2)),
+              widthM: Number(layout.width.toFixed(2)),
+              heightM: Number(layout.height.toFixed(2)),
             });
           }}
           className="rounded-lg border-slate-300 text-sm"
@@ -255,13 +256,12 @@ const TextProperties = ({ placement, onUpdate }) => {
 
       <label className="grid gap-1 text-xs font-medium text-slate-600">
         Rotatie (°)
-        <input
-          type="number"
-          min="-180"
-          max="180"
-          step="15"
-          value={placement.rotation}
-          onChange={(e) => onUpdate({ rotation: Number(e.target.value) || 0 })}
+        <BoundedNumberInput
+          min={-180}
+          max={180}
+          step={15}
+          value={placement.rotation ?? 0}
+          onCommit={(rotation) => onUpdate({ rotation })}
           className="rounded-lg border-slate-300 text-sm"
         />
       </label>
@@ -279,23 +279,21 @@ const PositionFields = ({ placement, onUpdate }) => (
   <div className="grid grid-cols-2 gap-2">
     <label className="grid gap-1 text-xs font-medium text-slate-600">
       X (m)
-      <input
-        type="number"
-        min="0"
-        step="0.25"
+      <BoundedNumberInput
+        min={0}
+        step={0.25}
         value={placement.xM}
-        onChange={(e) => onUpdate({ xM: Number(e.target.value) || 0 })}
+        onCommit={(xM) => onUpdate({ xM })}
         className="rounded-lg border-slate-300 text-sm"
       />
     </label>
     <label className="grid gap-1 text-xs font-medium text-slate-600">
       Y (m)
-      <input
-        type="number"
-        min="0"
-        step="0.25"
+      <BoundedNumberInput
+        min={0}
+        step={0.25}
         value={placement.yM}
-        onChange={(e) => onUpdate({ yM: Number(e.target.value) || 0 })}
+        onCommit={(yM) => onUpdate({ yM })}
         className="rounded-lg border-slate-300 text-sm"
       />
     </label>

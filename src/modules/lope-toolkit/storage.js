@@ -26,7 +26,10 @@ export const storage = {
     try {
       window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch (error) {
-      // Storage might be full or blocked; ignore here and surface via UI.
+      // Let the caller show a persistent save error; swallowing this would make
+      // the UI claim that changes were stored when localStorage rejected them.
+      console.error('Local storage save failed:', error);
+      throw error;
     }
   },
   async clear() {

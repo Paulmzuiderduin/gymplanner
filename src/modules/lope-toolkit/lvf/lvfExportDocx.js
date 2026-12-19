@@ -31,7 +31,7 @@ import {
   ShadingType,
   VerticalAlign,
 } from 'docx';
-import { renderPlattegrondToPng } from '../plattegrond/svgExport.js';
+import { getPlattegrondViewBox, renderPlattegrondToPng } from '../plattegrond/svgExport.js';
 import {
   getSectionPlacements,
   getFormatConfig,
@@ -464,6 +464,11 @@ const buildOrganisatieRows = async (lesson, sectionKey, venue, venueDimensions, 
   // Render plattegrond als PNG
   let imageCell;
   try {
+    const viewBox = getPlattegrondViewBox({
+      venue,
+      venueDimensions,
+      activeLineModes: lesson.activeLineModes,
+    });
     const pngDataUrl = await renderPlattegrond({
       venue,
       venueDimensions,
@@ -476,9 +481,7 @@ const buildOrganisatieRows = async (lesson, sectionKey, venue, venueDimensions, 
     const base64 = dataUrlToBase64(pngDataUrl);
     if (base64) {
       const imageBytes = base64ToUint8Array(base64);
-      const aspectRatio = normalizeImageAspectRatio(
-        Number(venueDimensions?.height) / Number(venueDimensions?.width),
-      );
+      const aspectRatio = normalizeImageAspectRatio(viewBox.height / viewBox.width);
       const scaledColumns = columns
         ? fitColumns(columns)
         : Array.from({ length: totalCols }, () => CONTENT_WIDTH / totalCols);

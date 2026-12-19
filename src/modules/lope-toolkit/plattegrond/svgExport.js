@@ -1,5 +1,6 @@
 import { itemGlyphToSvgString } from './svgGlyphStrings.js';
-import { getVenueBackground, getDefaultActiveLineModes } from './venueLines.js';
+import { getVenueBackground, getDefaultActiveLineModes, getVenueViewBox } from './venueLines.js';
+import { getPlacementCenter, getTextLayout, getTextLinePositions } from './plannerUtils.js';
 
 /**
  * SVG-to-PNG utility for PDF export.
@@ -20,6 +21,11 @@ const getMinSymbolSize = (venueDimensions) => {
   return Math.max(0.6, minDim * 0.045);
 };
 
+const escapeXml = (value) => String(value ?? '')
+  .replace(/&/g, '&amp;')
+  .replace(/</g, '&lt;')
+  .replace(/>/g, '&gt;');
+
 // ---------------------------------------------------------------------------
 // Build a standalone SVG string for a plattegrond
 // ---------------------------------------------------------------------------
@@ -30,6 +36,7 @@ const renderVenueLineElement = (el, index) => {
     'stroke-width': el.strokeWidth,
     fill: el.fill,
     'stroke-dasharray': el.dash,
+    transform: el.transform,
   };
 
   switch (el.type) {
@@ -48,6 +55,19 @@ const renderVenueLineElement = (el, index) => {
   }
 };
 
+/** Shared visible bounds for canvas, PNG and document image aspect ratios. */
+export const getPlattegrondViewBox = ({
+  venue,
+  venueDimensions,
+  activeLineModes = null,
+}) => {
+  const effectiveLineModes = activeLineModes || getDefaultActiveLineModes(venue, venueDimensions);
+  const lineElements = venue.buildLineLayers
+    ? venue.buildLineLayers(venueDimensions, effectiveLineModes)
+    : [];
+  return getVenueViewBox(venueDimensions, lineElements);
+};
+
 /**
  * Generates a standalone SVG string for a plattegrond.
  * Returns a string that can be used as an <img> src or converted to PNG.
@@ -60,13 +80,13 @@ export const buildPlattegrondSvgString = ({
   width = 800,
   activeLineModes = null,
 }) => {
-  const { width: w, height: h } = venueDimensions;
   const effectiveLineModes = activeLineModes || getDefaultActiveLineModes(venue, venueDimensions);
   const bg = getVenueBackground(venue, effectiveLineModes);
   const lineElements = venue.buildLineLayers
     ? venue.buildLineLayers(venueDimensions, effectiveLineModes)
     : [];
-  const height = Math.round((width * h) / w);
+  const viewBox = getVenueViewBox(venueDimensions, lineElements);
+  const height = Math.round((width * viewBox.height) / viewBox.width);
 
   // Render venue lines
   const linesSvg = lineElements.map(renderVenueLineElement).join('\n');
@@ -77,13 +97,17 @@ export const buildPlattegrondSvgString = ({
     .map((placement) => {
       // Text placement — render as SVG <text> element
       if (placement.type === 'text') {
-        const centerX = placement.xM + placement.widthM / 2;
-        const centerY = placement.yM + placement.heightM / 2;
-        const fontSize = placement.fontSize || 0.8;
+        const layout = getTextLayout(placement.text, placement.fontSize);
+        const center = getPlacementCenter(placement);
+        const centerX = center.xM;
+        const centerY = center.yM;
         const color = placement.color || '#1E293B';
         const fontWeight = placement.fontWeight || 'bold';
-        const text = (placement.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-        return `<text x="${centerX}" y="${centerY}" font-size="${fontSize}" fill="${color}" font-weight="${fontWeight}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${placement.rotation} ${centerX} ${centerY})" font-family="Arial, sans-serif">${text}</text>`;
+        const rotation = placement.rotation || 0;
+        const lines = getTextLinePositions(layout, centerX, centerY)
+          .map((line) => `<tspan x="${line.x}" y="${line.y}" dominant-baseline="middle">${escapeXml(line.text || ' ')}</tspan>`)
+          .join('');
+        return `<text x="${centerX}" y="${centerY}" font-size="${layout.fontSize}" fill="${color}" font-weight="${fontWeight}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${rotation} ${centerX} ${centerY})" font-family="Arial, sans-serif" xml:space="preserve">${lines}</text>`;
       }
 
       const item = inventoryLookup[placement.inventoryItemId];
@@ -94,8 +118,9 @@ export const buildPlattegrondSvgString = ({
         ? { ...item, color: placement.colorOverride }
         : item;
       const isFootprint = effectiveItem.renderMode === 'footprint';
-      const centerX = placement.xM + placement.widthM / 2;
-      const centerY = placement.yM + placement.heightM / 2;
+      const center = getPlacementCenter(placement);
+      const centerX = center.xM;
+      const centerY = center.yM;
 
       if (isFootprint) {
         return itemGlyphToSvgString(effectiveItem, {
@@ -120,8 +145,8 @@ export const buildPlattegrondSvgString = ({
     })
     .join('\n');
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${width}" height="${height}">
-  <rect x="0" y="0" width="${w}" height="${h}" fill="${bg.fill}" rx="${Math.min(w, h) * 0.02}" />
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}" width="${width}" height="${height}">
+  <rect x="${viewBox.x}" y="${viewBox.y}" width="${viewBox.width}" height="${viewBox.height}" fill="${bg.fill}" rx="${Math.min(viewBox.width, viewBox.height) * 0.02}" />
   ${linesSvg}
   ${placementsSvg}
 </svg>`;
@@ -135,45 +160,80 @@ export const buildPlattegrondSvgString = ({
  * Converts an SVG string to a PNG data URL using canvas.
  * Returns a Promise that resolves to the data URL.
  */
-export const svgStringToPngDataUrl = (svgString, width = 800, height = 600) => {
+export const SVG_PNG_TIMEOUT_MS = 10000;
+export const SVG_PNG_SCALE = 2;
+
+export const svgStringToPngDataUrl = (svgString, width = 800, height = 600, options = {}) => {
+  const requestedTimeout = typeof options === 'number' ? options : options?.timeoutMs;
+  const timeoutMs = Number.isFinite(requestedTimeout) && requestedTimeout >= 0
+    ? requestedTimeout
+    : SVG_PNG_TIMEOUT_MS;
+
   return new Promise((resolve, reject) => {
-    if (typeof document === 'undefined') {
+    if (typeof document === 'undefined' || typeof Image === 'undefined') {
       reject(new Error('svgStringToPngDataUrl requires a browser environment'));
       return;
     }
 
-    const canvas = document.createElement('canvas');
-    const scale = 2; // render at 2x for crisp output
-    canvas.width = width * scale;
-    canvas.height = height * scale;
-    const ctx = canvas.getContext('2d');
-    ctx.scale(scale, scale);
-
-    const img = new Image();
-    img.onload = () => {
-      try {
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, width, height);
-        ctx.drawImage(img, 0, 0, width, height);
-        resolve(canvas.toDataURL('image/png'));
-      } catch (err) {
-        reject(new Error(`Canvas rendering failed: ${err.message}`));
-      } finally {
+    let img = null;
+    let timer = null;
+    let settled = false;
+    const cleanup = () => {
+      if (timer !== null) clearTimeout(timer);
+      timer = null;
+      if (img) {
         img.onload = null;
         img.onerror = null;
+        img.onabort = null;
       }
     };
-    img.onerror = () => {
-      img.onload = null;
-      img.onerror = null;
-      reject(new Error('Failed to load SVG as image'));
+    const settle = (callback, value) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      callback(value);
     };
 
-    // Encode SVG as data URL
-    const encoded = encodeURIComponent(svgString)
-      .replace(/'/g, '%27')
-      .replace(/"/g, '%22');
-    img.src = `data:image/svg+xml;charset=utf-8,${encoded}`;
+    try {
+      const canvas = document.createElement('canvas');
+      const scale = SVG_PNG_SCALE; // render at 2x for crisp output
+      canvas.width = width * scale;
+      canvas.height = height * scale;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas 2D context is unavailable');
+      ctx.scale(scale, scale);
+
+      img = new Image();
+      timer = setTimeout(() => {
+        settle(reject, new Error(`PNG export timed out after ${timeoutMs} ms`));
+      }, timeoutMs);
+
+      img.onload = () => {
+        try {
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, width, height);
+          ctx.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL('image/png');
+          if (typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/png')) {
+            throw new Error('Canvas did not produce a PNG data URL');
+          }
+          settle(resolve, dataUrl);
+        } catch (err) {
+          settle(reject, new Error(`Canvas rendering failed: ${err.message}`));
+        }
+      };
+      img.onerror = () => settle(reject, new Error('Failed to load SVG as image'));
+      img.onabort = () => settle(reject, new Error('SVG image loading was aborted'));
+
+      // Encode SVG as data URL. De timeout voorkomt een eindeloos pending
+      // export als een browser de image-loading event niet afvuurt.
+      const encoded = encodeURIComponent(svgString)
+        .replace(/'/g, '%27')
+        .replace(/"/g, '%22');
+      img.src = `data:image/svg+xml;charset=utf-8,${encoded}`;
+    } catch (err) {
+      settle(reject, new Error(`PNG export failed: ${err.message}`));
+    }
   });
 };
 
@@ -192,16 +252,18 @@ export const renderPlattegrondToPng = async ({
   inventoryLookup,
   width = 800,
   activeLineModes = null,
+  timeoutMs = SVG_PNG_TIMEOUT_MS,
 }) => {
-  const { width: w, height: h } = venueDimensions;
-  const pixelHeight = Math.round((width * h) / w);
+  const viewBox = getPlattegrondViewBox({ venue, venueDimensions, activeLineModes });
+  const pixelHeight = Math.round((width * viewBox.height) / viewBox.width);
   const svgString = buildPlattegrondSvgString({
     venue,
     venueDimensions,
     placements,
     inventoryLookup,
-    width,
+    // Supply a 2x intrinsic SVG so the canvas does not upscale a 1x raster.
+    width: width * SVG_PNG_SCALE,
     activeLineModes,
   });
-  return svgStringToPngDataUrl(svgString, width, pixelHeight);
+  return svgStringToPngDataUrl(svgString, width, pixelHeight, { timeoutMs });
 };
