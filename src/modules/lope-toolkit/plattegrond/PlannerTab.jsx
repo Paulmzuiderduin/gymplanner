@@ -16,6 +16,7 @@ import {
   duplicatePlacement as dupPlacement,
   getTextLayout,
   isTextPlacement,
+  nextZIndex,
   parseDimensionValue,
   withTextLayout,
 } from './plannerUtils';
@@ -143,7 +144,7 @@ const PlannerTab = ({
       venueDimensions.height - heightM - 0.5
     ));
 
-    const placement = {
+    const placement = clampPlacementToVenue({
       id: `placement_${generateId()}`,
       inventoryItemId: item.id,
       xM: Number(xM.toFixed(2)),
@@ -154,9 +155,9 @@ const PlannerTab = ({
       quantity: 1,
       renderMode: item.renderMode,
       zIndex: maxZ + 1,
-    };
+    }, venueDimensions);
 
-    updatePlacements((prev) => [...prev, placement]);
+    updatePlacements((prev) => [...prev, { ...placement, zIndex: nextZIndex(prev) }]);
     setSelectedPlacementId(placement.id);
     showToast?.(`${item.nameNl} geplaatst in ${activePhaseTab?.label}`);
   };
@@ -174,7 +175,7 @@ const PlannerTab = ({
       zIndex: maxZ + 1,
     }), venueDimensions);
 
-    updatePlacements((prev) => [...prev, placement]);
+    updatePlacements((prev) => [...prev, { ...placement, zIndex: nextZIndex(prev) }]);
     setSelectedPlacementId(placement.id);
     showToast?.(`Tekst toegevoegd in ${activePhaseTab?.label}`);
   };
@@ -196,7 +197,7 @@ const PlannerTab = ({
     if (!selectedPlacement) return;
     const maxZ = placements.reduce((max, p) => Math.max(max, p.zIndex || 0), 0);
     const copy = dupPlacement(selectedPlacement, venueDimensions, maxZ + 1, 1);
-    updatePlacements((prev) => [...prev, copy]);
+    updatePlacements((prev) => [...prev, { ...copy, zIndex: nextZIndex(prev) }]);
     setSelectedPlacementId(copy.id);
     showToast?.('Plaatsing gedupliceerd');
   };
@@ -205,7 +206,7 @@ const PlannerTab = ({
   const handleDuplicateForCanvas = (placement) => {
     const maxZ = placements.reduce((max, p) => Math.max(max, p.zIndex || 0), 0);
     const copy = dupPlacement(placement, venueDimensions, maxZ + 1);
-    updatePlacements((prev) => [...prev, copy]);
+    updatePlacements((prev) => [...prev, { ...copy, zIndex: nextZIndex(prev) }]);
     return copy;
   };
 

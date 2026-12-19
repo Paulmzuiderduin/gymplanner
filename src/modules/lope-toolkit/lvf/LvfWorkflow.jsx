@@ -516,6 +516,19 @@ const LvfWorkflow = ({
           <Field label="Didactische rol">
             <Select value={lvf.meta.didactischeRol} onChange={(v) => updateMeta('didactischeRol', v)} options={DIDACTISCHE_ROLLEN} placeholder="Kies een rol" />
           </Field>
+          <div className="sm:col-span-2">
+            <Field
+              label="Kenmerken verschijningsvorm"
+              hint="Leg vast welke kenmerken bij de gekozen verschijningsvorm horen."
+            >
+              <TextArea
+                value={lvf.meta.kennis || lvf.meta.kenmerk || lvf.meta.kenmerken || ''}
+                onChange={(v) => updateMeta('kennis', v)}
+                placeholder="Bijvoorbeeld: wedstrijd met vaste teams en scheidsrechter"
+                rows={2}
+              />
+            </Field>
+          </div>
         </div>
       </Section>
 
@@ -645,7 +658,7 @@ const LvfWorkflow = ({
                 rows={3}
               />
             </Field>
-            <Field label="Verantwoording handelen tijdens de les (pedagogisch/vakdidactisch/vakinhoudelijk)">
+            <Field label="Verantwoording handelen tijdens de les, pedagogisch/vakdidactisch/vakinhoudelijk">
               <TextArea
                 value={lvf.verantwoording.handelen}
                 onChange={(v) => updateLvf((l) => { l.verantwoording.handelen = v; })}
@@ -919,7 +932,7 @@ const LvfWorkflow = ({
         accentColor={config.accentColor}
       >
         <div className="space-y-4">
-          <Field label="Feedback werkplekbegeleider en/of stagebezoek HAN-docent">
+          <Field label="Verwerking feedback werkplekbegeleider en/of stagebezoek HAN-docent">
             <TextArea
               value={lvf.feedback.feedbackText}
               onChange={(v) => updateLvf((l) => { l.feedback.feedbackText = v; })}

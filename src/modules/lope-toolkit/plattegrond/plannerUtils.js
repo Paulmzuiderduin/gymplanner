@@ -150,13 +150,40 @@ const clampCenter = (center, rotatedSize, venueSize) => {
 export const clampPlacementToVenue = (placement, dimensions) => {
   const venueWidth = isFiniteNumber(dimensions?.width) ? Math.max(0, dimensions.width) : 0;
   const venueHeight = isFiniteNumber(dimensions?.height) ? Math.max(0, dimensions.height) : 0;
-  const { widthM, heightM } = getPlacementDimensions(placement);
-  const rotated = getRotatedPlacementSize(placement);
-  const center = getPlacementCenter(placement);
+  let next = placement;
+
+  // Een item dat groter is dan de zaal kan niet alleen gecentreerd worden:
+  // dan valt het nog steeds buiten de viewBox. Schaal zo'n item proportioneel
+  // (tekst via het lettertype) zodat ook na een zaalverkleining alles zichtbaar
+  // blijft. Normaal grote items blijven exact dezelfde maat houden.
+  const originalRotated = getRotatedPlacementSize(next);
+  if (venueWidth > 0 && venueHeight > 0 && originalRotated.widthM > 0 && originalRotated.heightM > 0) {
+    const scale = Math.min(
+      1,
+      venueWidth / originalRotated.widthM,
+      venueHeight / originalRotated.heightM,
+    );
+    if (scale < 1) {
+      if (next.type === 'text') {
+        const currentFontSize = isFiniteNumber(next.fontSize) && next.fontSize > 0 ? next.fontSize : 0.8;
+        next = withTextLayout(next, { fontSize: currentFontSize * scale });
+      } else {
+        next = {
+          ...next,
+          widthM: next.widthM * scale,
+          heightM: next.heightM * scale,
+        };
+      }
+    }
+  }
+
+  const { widthM, heightM } = getPlacementDimensions(next);
+  const rotated = getRotatedPlacementSize(next);
+  const center = getPlacementCenter(next);
   const centerX = clampCenter(center.xM, rotated.widthM, venueWidth);
   const centerY = clampCenter(center.yM, rotated.heightM, venueHeight);
   return {
-    ...placement,
+    ...next,
     xM: centerX - widthM / 2,
     yM: centerY - heightM / 2,
   };

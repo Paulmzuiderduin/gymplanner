@@ -1,6 +1,6 @@
 import React from 'react';
 import { ItemLegendIcon } from './svgGlyphs';
-import { getVenueBackground, getDefaultActiveLineModes } from './venueLines';
+import { getDefaultActiveLineModes, getVenueViewBox } from './venueLines';
 import PlattegrondCanvas from './PlattegrondCanvas';
 
 /**
@@ -33,7 +33,7 @@ const Legenda = ({ placements, inventoryLookup, title = 'Legenda' }) => {
   if (items.length === 0) {
     return (
       <div className="rounded-lg border border-slate-200 bg-white p-3">
-        <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">{title}</h4>
+        <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">{title}</h4>
         <p className="text-xs text-slate-600">Geen materialen geplaatst</p>
       </div>
     );
@@ -41,14 +41,16 @@ const Legenda = ({ placements, inventoryLookup, title = 'Legenda' }) => {
 
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-3">
-      <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">{title}</h4>
-      <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+      <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">{title}</h4>
+      <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
         {items.map((item) => (
-          <div key={item.id} className="flex items-center gap-2">
+          <div key={item.id} className="flex min-w-0 items-center gap-2">
             <div className="flex h-6 w-6 shrink-0 items-center justify-center">
               <ItemLegendIcon item={item} size={22} />
             </div>
-            <span className="truncate text-xs text-slate-700">{item.nameNl}</span>
+            <span title={item.nameNl} className="min-w-0 break-words text-xs text-slate-700">
+              {item.nameNl}
+            </span>
           </div>
         ))}
       </div>
@@ -84,7 +86,7 @@ const MaterialenLijst = ({ placements, inventoryLookup, title = 'Materialen' }) 
   if (entries.length === 0) {
     return (
       <div className="rounded-lg border border-slate-200 bg-white p-3">
-        <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">{title}</h4>
+        <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">{title}</h4>
         <p className="text-xs text-slate-600">Geen materialen</p>
       </div>
     );
@@ -92,12 +94,19 @@ const MaterialenLijst = ({ placements, inventoryLookup, title = 'Materialen' }) 
 
   return (
     <div className="rounded-lg border border-slate-200 bg-white p-3">
-      <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-500">{title}</h4>
+      <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">{title}</h4>
       <table className="w-full text-xs">
+        <caption className="sr-only">Benodigde materialen en aantallen</caption>
+        <thead>
+          <tr className="border-b border-slate-200 text-left text-slate-600">
+            <th scope="col" className="py-1 pr-2 font-semibold">Materieel</th>
+            <th scope="col" className="py-1 text-right font-semibold">Aantal</th>
+          </tr>
+        </thead>
         <tbody>
           {entries.map(({ item, quantity }) => (
             <tr key={item.id} className="border-b border-slate-100 last:border-0">
-              <td className="py-1 pr-2 text-slate-700">{item.nameNl}</td>
+              <th scope="row" className="py-1 pr-2 text-left font-normal text-slate-700">{item.nameNl}</th>
               <td className="py-1 text-right font-semibold text-slate-900">
                 {quantity}×
               </td>
@@ -113,18 +122,27 @@ const MaterialenLijst = ({ placements, inventoryLookup, title = 'Materialen' }) 
 // Scale indicator
 // ---------------------------------------------------------------------------
 
-const ScaleIndicator = ({ venueDimensions }) => {
-  // Draw a 5-meter scale bar
+const ScaleIndicator = ({ venueDimensions, viewBox }) => {
   const barLengthM = 5;
-  const percentage = (barLengthM / venueDimensions.width) * 100;
+  const visibleWidth = Number.isFinite(viewBox?.width) && viewBox.width > 0
+    ? viewBox.width
+    : venueDimensions.width;
+  const percentage = Math.max(0, Math.min(100, (barLengthM / visibleWidth) * 100));
 
   return (
-    <div className="flex items-center gap-2 text-xs text-slate-500">
-      <div className="relative" style={{ width: `${Math.max(60, percentage * 3)}px` }}>
-        <div className="h-2 border-x-2 border-b-2 border-slate-400" />
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+      <div className="w-full">
+        <div
+          className="relative h-2 w-full"
+          title={`${barLengthM} meter, geschaald ten opzichte van de plattegrond`}
+        >
+          <div
+            className="h-2 border-x-2 border-b-2 border-slate-500"
+            style={{ width: `${percentage}%` }}
+          />
+        </div>
+        <span className="mt-1 block whitespace-nowrap">{barLengthM} meter</span>
       </div>
-      <span>{barLengthM} meter</span>
-      <span className="text-slate-300">|</span>
       <span>
         Zaal: {venueDimensions.width} × {venueDimensions.height} m
       </span>
@@ -151,7 +169,11 @@ export const Overzichtstekening = ({
   className = '',
 }) => {
   const effectiveLineModes = activeLineModes || getDefaultActiveLineModes(venue, venueDimensions);
-  const bg = getVenueBackground(venue, effectiveLineModes);
+  const lineElements = venue.buildLineLayers
+    ? venue.buildLineLayers(venueDimensions, effectiveLineModes)
+    : [];
+  const viewBox = getVenueViewBox(venueDimensions, lineElements);
+  const textLabels = placements.filter((placement) => placement.type === 'text');
 
   return (
     <div
@@ -163,7 +185,7 @@ export const Overzichtstekening = ({
       {(title || subtitle) && (
         <div className="border-b border-slate-100 bg-slate-50 px-4 py-3">
           {title && <h3 className="text-sm font-bold text-slate-900">{title}</h3>}
-          {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
+          {subtitle && <p className="mt-0.5 text-xs text-slate-600">{subtitle}</p>}
         </div>
       )}
 
@@ -180,6 +202,7 @@ export const Overzichtstekening = ({
           onDeletePlacement={() => {}}
           showGrid={false}
           readOnly
+          ariaLabel={title ? `Plattegrond: ${title}` : 'Plattegrond'}
           activeLineModes={effectiveLineModes}
           className="overflow-hidden rounded-lg border border-slate-200"
         />
@@ -188,7 +211,7 @@ export const Overzichtstekening = ({
       {/* Scale indicator */}
       {showScale && (
         <div className="px-4 pb-2">
-          <ScaleIndicator venueDimensions={venueDimensions} />
+          <ScaleIndicator venueDimensions={venueDimensions} viewBox={viewBox} />
         </div>
       )}
 
@@ -201,6 +224,25 @@ export const Overzichtstekening = ({
           {showMaterialen && (
             <MaterialenLijst placements={placements} inventoryLookup={inventoryLookup} />
           )}
+        </div>
+      )}
+
+      {textLabels.length > 0 && (
+        <div className="border-t border-slate-100 bg-white p-4">
+          <h4 className="mb-2 text-xs font-bold uppercase tracking-wider text-slate-600">
+            Tekstlabels
+          </h4>
+          <ul className="space-y-1 text-xs text-slate-700">
+            {textLabels.map((placement, index) => (
+              <li
+                key={placement.id || index}
+                className="whitespace-pre-wrap break-words"
+                title={placement.text}
+              >
+                {placement.text}
+              </li>
+            ))}
+          </ul>
         </div>
       )}
     </div>

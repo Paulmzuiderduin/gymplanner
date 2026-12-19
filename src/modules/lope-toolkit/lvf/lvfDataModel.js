@@ -177,6 +177,7 @@ export const createLvfMeta = () => ({
   lessonDate: new Date().toISOString().slice(0, 10),
   verschijningsvorm: '',
   didactischeRol: '',
+  kennis: '',
 });
 
 /**
@@ -669,6 +670,7 @@ export const getLvfCompletion = (lvf) => {
       data.meta.lessonDate,
       data.meta.verschijningsvorm,
       data.meta.didactischeRol,
+      data.meta.kennis || data.meta.kenmerk || data.meta.kenmerken || '',
     ],
   });
 

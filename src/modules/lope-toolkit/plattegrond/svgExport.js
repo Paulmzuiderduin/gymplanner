@@ -1,4 +1,5 @@
 import { itemGlyphToSvgString } from './svgGlyphStrings.js';
+import { getPlattegrondOverviewModel, renderPlattegrondOverview } from './plattegrondOverview.js';
 import { getVenueBackground, getDefaultActiveLineModes, getVenueViewBox } from './venueLines.js';
 import { getPlacementCenter, getTextLayout, getTextLinePositions } from './plannerUtils.js';
 
@@ -79,6 +80,8 @@ export const buildPlattegrondSvgString = ({
   inventoryLookup,
   width = 800,
   activeLineModes = null,
+  includeOverview = false,
+  title = '',
 }) => {
   const effectiveLineModes = activeLineModes || getDefaultActiveLineModes(venue, venueDimensions);
   const bg = getVenueBackground(venue, effectiveLineModes);
@@ -86,7 +89,11 @@ export const buildPlattegrondSvgString = ({
     ? venue.buildLineLayers(venueDimensions, effectiveLineModes)
     : [];
   const viewBox = getVenueViewBox(venueDimensions, lineElements);
-  const height = Math.round((width * viewBox.height) / viewBox.width);
+  const overviewModel = includeOverview
+    ? getPlattegrondOverviewModel({ placements, inventoryLookup, viewBox, title })
+    : null;
+  const totalViewBoxHeight = viewBox.height + (overviewModel?.heightUnits || 0);
+  const height = Math.round((width * totalViewBoxHeight) / viewBox.width);
 
   // Render venue lines
   const linesSvg = lineElements.map(renderVenueLineElement).join('\n');
@@ -145,10 +152,14 @@ export const buildPlattegrondSvgString = ({
     })
     .join('\n');
 
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}" width="${width}" height="${height}">
+  const overviewSvg = overviewModel
+    ? renderPlattegrondOverview(overviewModel, viewBox, viewBox.y + viewBox.height)
+    : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox.x} ${viewBox.y} ${viewBox.width} ${totalViewBoxHeight}" width="${width}" height="${height}">
   <rect x="${viewBox.x}" y="${viewBox.y}" width="${viewBox.width}" height="${viewBox.height}" fill="${bg.fill}" rx="${Math.min(viewBox.width, viewBox.height) * 0.02}" />
   ${linesSvg}
   ${placementsSvg}
+  ${overviewSvg}
 </svg>`;
 };
 
@@ -252,10 +263,16 @@ export const renderPlattegrondToPng = async ({
   inventoryLookup,
   width = 800,
   activeLineModes = null,
+  includeOverview = false,
+  title = '',
   timeoutMs = SVG_PNG_TIMEOUT_MS,
 }) => {
   const viewBox = getPlattegrondViewBox({ venue, venueDimensions, activeLineModes });
-  const pixelHeight = Math.round((width * viewBox.height) / viewBox.width);
+  const overviewModel = includeOverview
+    ? getPlattegrondOverviewModel({ placements, inventoryLookup, viewBox, title })
+    : null;
+  const totalViewBoxHeight = viewBox.height + (overviewModel?.heightUnits || 0);
+  const pixelHeight = Math.round((width * totalViewBoxHeight) / viewBox.width);
   const svgString = buildPlattegrondSvgString({
     venue,
     venueDimensions,
@@ -264,6 +281,8 @@ export const renderPlattegrondToPng = async ({
     // Supply a 2x intrinsic SVG so the canvas does not upscale a 1x raster.
     width: width * SVG_PNG_SCALE,
     activeLineModes,
+    includeOverview,
+    title,
   });
   return svgStringToPngDataUrl(svgString, width, pixelHeight, { timeoutMs });
 };

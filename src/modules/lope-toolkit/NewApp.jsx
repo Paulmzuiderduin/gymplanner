@@ -10,8 +10,6 @@ import {
 import PlannerTab from './plattegrond/PlannerTab';
 import StandalonePlanner from './plattegrond/StandalonePlanner';
 import LvfWorkflow, { DEFAULT_LVF_OPEN_SECTIONS } from './lvf/LvfWorkflow';
-import { exportLvfAsPdf } from './lvf/lvfExport';
-import { exportLvfAsDocx } from './lvf/lvfExportDocx';
 import { createEmptyData, createLesson, createSampleData } from './dataModel';
 import { storage } from './storage';
 import { venuePreferences } from './venuePreferences';
@@ -43,6 +41,7 @@ const App = ({ initialStandalone = false, onHome }) => {
   }));
   const toastTimerRef = useRef(null);
   const saveTimerRef = useRef(null);
+  const exportDialogRef = useRef(null);
 
   const saveData = async (value) => {
     try {
@@ -121,6 +120,56 @@ const App = ({ initialStandalone = false, onHome }) => {
       activeLineModes: currentLesson.activeLineModes,
     });
   }, [venuePreferencesKey]);
+
+  useEffect(() => {
+    if (!exporting) return undefined;
+    const previousActiveElement = document.activeElement;
+    const dialog = exportDialogRef.current;
+    const focusableSelector = [
+      'button:not([disabled])',
+      'a[href]',
+      'input:not([disabled])',
+      'select:not([disabled])',
+      'textarea:not([disabled])',
+      '[tabindex]:not([tabindex="-1"])',
+    ].join(',');
+    const getFocusable = () => Array.from(dialog?.querySelectorAll(focusableSelector) || []);
+    const focusDialog = () => dialog?.focus();
+
+    focusDialog();
+    const handleKeyDown = (event) => {
+      if (event.key === 'Escape') {
+        // A busy export cannot be cancelled safely; keep focus in the dialog.
+        event.preventDefault();
+        focusDialog();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const focusable = getFocusable();
+      if (focusable.length === 0) {
+        event.preventDefault();
+        focusDialog();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      if (previousActiveElement && typeof previousActiveElement.focus === 'function') {
+        previousActiveElement.focus();
+      }
+    };
+  }, [exporting]);
 
   const updateCurrentLesson = (updater) => {
     if (!currentLesson) return;
@@ -201,6 +250,7 @@ const App = ({ initialStandalone = false, onHome }) => {
     setExporting('pdf');
     showToast('PDF genereren...');
     try {
+      const { exportLvfAsPdf } = await import('./lvf/lvfExport');
       await exportLvfAsPdf({
         lesson: currentLesson,
         lvf: currentLesson.lvf,
@@ -219,6 +269,7 @@ const App = ({ initialStandalone = false, onHome }) => {
     setExporting('docx');
     showToast('DOCX genereren...');
     try {
+      const { exportLvfAsDocx } = await import('./lvf/lvfExportDocx');
       await exportLvfAsDocx({
         lesson: currentLesson,
         lvf: currentLesson.lvf,
@@ -389,6 +440,23 @@ const App = ({ initialStandalone = false, onHome }) => {
           </aside>
 
           <section className="order-1 min-w-0 space-y-5 lg:order-2">
+            {data.lessons.length > 0 && (
+              <label className="grid gap-1 text-xs font-semibold text-slate-600 lg:hidden">
+                <span>Selecteer les</span>
+                <select
+                  aria-label="Selecteer les"
+                  value={activeLessonId}
+                  onChange={(event) => setActiveLessonId(event.target.value)}
+                  className="w-full rounded-lg border-slate-300 bg-white text-sm"
+                >
+                  {data.lessons.map((lesson) => (
+                    <option key={lesson.id} value={lesson.id}>
+                      {lesson.title} — {formatLessonDate(lesson.date)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <div className="flex flex-wrap gap-2" role="tablist" aria-label="Hoofdsecties">
               {TABS.map((tab) => {
                 const Icon = tab.icon;
@@ -504,13 +572,19 @@ const App = ({ initialStandalone = false, onHome }) => {
 
       {exporting && (
         <div
+          ref={exportDialogRef}
           role="dialog"
           aria-modal="true"
           aria-busy="true"
           aria-label={`${exporting === 'pdf' ? 'PDF' : 'DOCX'} genereren`}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50"
+          aria-describedby="export-dialog-description"
+          tabIndex={-1}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 outline-none"
         >
-          <div tabIndex={-1} autoFocus className="rounded-2xl bg-white px-8 py-6 text-center shadow-2xl">
+          <div className="rounded-2xl bg-white px-8 py-6 text-center shadow-2xl">
+            <p id="export-dialog-description" className="sr-only">
+              Wacht tot de export is voltooid. Deze dialoog kan niet worden gesloten terwijl de export loopt.
+            </p>
             <div className="mx-auto h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-slate-900" />
             <p className="mt-3 text-sm font-semibold text-slate-700">
               {exporting === 'pdf' ? 'PDF' : 'DOCX'} genereren...

@@ -21,6 +21,8 @@ import {
   venueLookup,
 } from '../../src/modules/lope-toolkit/plattegrond/venueLines.js';
 import { buildPlattegrondSvgString } from '../../src/modules/lope-toolkit/plattegrond/svgExport.js';
+import { itemGlyphToSvgString } from '../../src/modules/lope-toolkit/plattegrond/svgGlyphStrings.js';
+import { INVENTORY_ITEMS } from '../../src/modules/lope-toolkit/inventory.js';
 import { DASH_PATTERNS, normalizeDashPattern } from '../../src/modules/lope-toolkit/linePreferences.js';
 
 describe('planner safety and geometry regressions', () => {
@@ -45,6 +47,33 @@ describe('planner safety and geometry regressions', () => {
     assert.ok(center.yM + size.heightM / 2 <= dimensions.height + 1e-8);
   });
 
+  it('scales oversized material and text placements into a small venue', () => {
+    const dimensions = { width: 5, height: 5 };
+    const material = clampPlacementToVenue(
+      { xM: -10, yM: -10, widthM: 20, heightM: 10, rotation: 0 },
+      dimensions,
+    );
+    const materialCenter = getPlacementCenter(material);
+    const materialSize = getRotatedPlacementSize(material);
+    assert.ok(material.widthM < 20);
+    assert.ok(materialCenter.xM - materialSize.widthM / 2 >= -1e-8);
+    assert.ok(materialCenter.xM + materialSize.widthM / 2 <= dimensions.width + 1e-8);
+    assert.ok(materialCenter.yM - materialSize.heightM / 2 >= -1e-8);
+    assert.ok(materialCenter.yM + materialSize.heightM / 2 <= dimensions.height + 1e-8);
+
+    const label = clampPlacementToVenue(
+      { type: 'text', text: 'een heel lang tekstlabel dat niet in een kleine zaal past', fontSize: 2, xM: -20, yM: -20 },
+      dimensions,
+    );
+    const labelCenter = getPlacementCenter(label);
+    const labelSize = getRotatedPlacementSize(label);
+    assert.ok(label.fontSize < 2);
+    assert.ok(labelCenter.xM - labelSize.widthM / 2 >= -1e-8);
+    assert.ok(labelCenter.xM + labelSize.widthM / 2 <= dimensions.width + 1e-8);
+    assert.ok(labelCenter.yM - labelSize.heightM / 2 >= -1e-8);
+    assert.ok(labelCenter.yM + labelSize.heightM / 2 <= dimensions.height + 1e-8);
+  });
+
   it('uses real multiline bounds and SVG tspans', () => {
     const layout = getTextLayout('eerste\ntweede', 1);
     assert.equal(layout.lines.length, 2);
@@ -60,6 +89,33 @@ describe('planner safety and geometry regressions', () => {
     assert.equal((svg.match(/<tspan/g) || []).length, 2);
   });
 
+  it('has a real glyph for every inventory item in both render modes', () => {
+    for (const item of INVENTORY_ITEMS) {
+      const svg = itemGlyphToSvgString(item, { x: 0, y: 0, width: 1, height: 1 });
+      assert.ok(!svg.includes('data-glyph-error'), `${item.id} uses missing glyph ${item.imageKey}`);
+    }
+  });
+
+  it('adds an optional titled material overview only when requested', () => {
+    const venue = { kind: 'indoor', background: 'hall', buildLineLayers: () => [] };
+    const inventoryLookup = {
+      ball: { id: 'ball', imageKey: 'ball', renderMode: 'symbol', nameNl: 'Bal', color: '#2563EB' },
+    };
+    const placements = [
+      { id: 'one', inventoryItemId: 'ball', xM: 2, yM: 2, widthM: 1, heightM: 1 },
+      { id: 'two', inventoryItemId: 'ball', xM: 4, yM: 2, widthM: 1, heightM: 1, quantity: 2 },
+    ];
+    const base = { venue, venueDimensions: { width: 10, height: 10 }, placements, inventoryLookup, activeLineModes: [] };
+    const withoutOverview = buildPlattegrondSvgString(base);
+    const withOverview = buildPlattegrondSvgString({ ...base, includeOverview: true, title: 'Les 1' });
+    const viewBoxHeight = (svg) => Number(svg.match(/viewBox="[^"]*"/)[0].split(' ').at(-1).replace('"', ''));
+    assert.ok(!withoutOverview.includes('plattegrond-overview'));
+    assert.ok(withOverview.includes('plattegrond-overview'));
+    assert.ok(withOverview.includes('Les 1'));
+    assert.ok(withOverview.includes('Bal — 3×'));
+    assert.ok(viewBoxHeight(withOverview) > viewBoxHeight(withoutOverview));
+  });
+
   it('includes outdoor goals in the visible viewBox', () => {
     for (const id of ['hockeyveld-standard', 'voetbalveld-standard']) {
       const venue = venueLookup[id];
@@ -69,6 +125,21 @@ describe('planner safety and geometry regressions', () => {
       assert.ok(box.x < 0, `${id} left goal is outside the viewBox`);
       assert.ok(box.x + box.width > dimensions.width, `${id} right goal is outside the viewBox`);
     }
+  });
+
+  it('includes SVG path arcs and their transforms in the viewBox', () => {
+    const box = getVenueViewBox(
+      { width: 10, height: 10 },
+      [{ type: 'path', d: 'M 0 0 A 5 5 0 0 1 10 0', strokeWidth: 0 }],
+    );
+    assert.ok(box.y < 0, 'arc must extend above the original field');
+    assert.ok(box.height > 10, 'viewBox must include the complete arc');
+
+    const transformed = getVenueViewBox(
+      { width: 10, height: 10 },
+      [{ type: 'path', d: 'M 0 0 L 2 3', transform: 'matrix(0 1 -1 0 10 20)', strokeWidth: 0 }],
+    );
+    assert.ok(transformed.y + transformed.height > 20, 'transformed path must remain visible');
   });
 
   it('keeps every court placement inside the hall and honors requested copies', () => {

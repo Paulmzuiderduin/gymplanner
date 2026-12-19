@@ -902,19 +902,25 @@ const buildPersoonlijkFeedbackTable = (lvf, config) => {
   );
 
   const fbParas = [
-    ...labelValueParagraph('Feedback werkplekbegeleider:', lvf.feedback.feedbackText),
+    ...labelValueParagraph('Verwerking feedback werkplekbegeleider en/of stagebezoek HAN-docent:', lvf.feedback.feedbackText),
     ...labelValueParagraph('Reflectiemodel:', lvf.weekreflectie.reflectiemodel),
-    ...labelValueParagraph('Weekreflectie:', lvf.weekreflectie.reflectieText),
+    ...labelValueParagraph('Weekreflectie persoonlijk doel:', lvf.weekreflectie.reflectieText),
   ];
 
   const bronnen = (lvf.bronnenlijst.bronnen || []).filter((b) => cleanText(b));
-  if (bronnen.length > 0) {
+  fbParas.push(
+    new Paragraph({
+      children: [new TextRun({ text: 'Bronnenlijst:', bold: true, size: 20, color: '444444' })],
+      spacing: { before: 80, after: 40 },
+    })
+  );
+  if (bronnen.length === 0) {
     fbParas.push(
       new Paragraph({
-        children: [new TextRun({ text: 'Bronnen:', bold: true, size: 20, color: '444444' })],
-        spacing: { before: 80, after: 40 },
+        children: [textRun('—', { size: 18, color: '999999' })],
       })
     );
+  } else {
     bronnen.forEach((b) => {
       fbParas.push(
         new Paragraph({
@@ -954,8 +960,8 @@ const buildVerantwoordingTable = (lvf, config) => {
   const paras = [
     ...labelValueParagraph('Verantwoording doelen:', lvf.verantwoording.doelen),
     ...labelValueParagraph('Verantwoording verschijningsvorm:', lvf.verantwoording.verschijningsvorm),
-    ...labelValueParagraph('Verantwoording handelen tijdens de les:', lvf.verantwoording.handelen),
-    ...labelValueParagraph('Verantwoording opbouw/samenhang:', lvf.verantwoording.opbouw),
+    ...labelValueParagraph('Verantwoording handelen tijdens de les, pedagogisch/vakdidactisch/vakinhoudelijk:', lvf.verantwoording.handelen),
+    ...labelValueParagraph('Verantwoording keuzes t.a.v. opbouw/samenhang lesonderdelen:', lvf.verantwoording.opbouw),
   ];
 
   rows.push(

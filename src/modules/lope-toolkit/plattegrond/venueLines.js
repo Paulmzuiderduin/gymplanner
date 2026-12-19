@@ -27,6 +27,7 @@ import {
   buildVariantLines,
 } from './courtGeometry.js';
 import { applyLineOverrides, linePreferences } from '../linePreferences.js';
+import { SVGPathData } from 'svg-pathdata';
 
 // Re-export for consumers
 export {
@@ -152,6 +153,27 @@ const path = (d, opts = {}) => ({
   fill: opts.fill || 'none', dash: opts.dash,
 });
 
+const transformBounds = (bounds, transform) => {
+  if (!transform) return bounds;
+  const match = String(transform).match(/^matrix\(([^)]+)\)$/);
+  if (!match) return bounds;
+  const values = match[1].trim().split(/[\s,]+/).map(Number);
+  if (values.length !== 6 || values.some((value) => !Number.isFinite(value))) return bounds;
+  const [a, b, c, d, e, f] = values;
+  const points = [
+    [bounds.minX, bounds.minY],
+    [bounds.minX, bounds.maxY],
+    [bounds.maxX, bounds.minY],
+    [bounds.maxX, bounds.maxY],
+  ].map(([x, y]) => [a * x + c * y + e, b * x + d * y + f]);
+  return {
+    minX: Math.min(...points.map((point) => point[0])),
+    maxX: Math.max(...points.map((point) => point[0])),
+    minY: Math.min(...points.map((point) => point[1])),
+    maxY: Math.max(...points.map((point) => point[1])),
+  };
+};
+
 /**
  * Bereken de zichtbare SVG-bounds zonder de officiële speelvelden te wijzigen.
  * Doelen staan bewust buiten de veldlijn (negatieve x of x + width). Door die
@@ -192,16 +214,28 @@ const getElementBounds = (el) => {
     }
     case 'ellipse': {
       if (![el.cx, el.cy, el.rx, el.ry].every((value) => Number.isFinite(value))) return null;
-      return {
+      return transformBounds({
         minX: el.cx - el.rx - stroke,
         minY: el.cy - el.ry - stroke,
         maxX: el.cx + el.rx + stroke,
         maxY: el.cy + el.ry + stroke,
-      };
+      }, el.transform);
+    }
+    case 'path': {
+      if (typeof el.d !== 'string') return null;
+      try {
+        const bounds = new SVGPathData(el.d).getBounds();
+        return transformBounds({
+          minX: bounds.minX - stroke,
+          minY: bounds.minY - stroke,
+          maxX: bounds.maxX + stroke,
+          maxY: bounds.maxY + stroke,
+        }, el.transform);
+      } catch {
+        return null;
+      }
     }
     default:
-      // Paths worden door hun eigen SVG-coördinaten begrensd; de doelen zijn
-      // rects en worden hier dus altijd meegerekend.
       return null;
   }
 };

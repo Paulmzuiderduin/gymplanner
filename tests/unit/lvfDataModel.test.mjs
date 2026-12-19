@@ -275,6 +275,14 @@ describe('LVF data model — multi-format', () => {
     assert.ok(c4.sections.some((s) => s.id === 'verantwoording'));
   });
 
+  it('includes the HAN kenmerken field in meta and completion', () => {
+    const lvf = createLvf('hoofdfase-2-n3');
+    assert.ok('kennis' in lvf.meta);
+    assert.equal(getLvfCompletion(lvf).sections.find((section) => section.id === 'meta').total, 6);
+    lvf.meta.kennis = 'Wedstrijd met vaste teams';
+    assert.equal(normalizeLvf(lvf).meta.kennis, 'Wedstrijd met vaste teams');
+  });
+
   it('migrates onderwijsType without overwriting it and preserves kern data', () => {
     const n1 = createLvf('propedeuse-n1');
     n1.leerlijnEnBeweegdoel.onderwijsType = 'Primair onderwijs';

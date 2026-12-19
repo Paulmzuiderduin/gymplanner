@@ -356,6 +356,7 @@ export const PlattegrondCanvas = ({
   readOnly = false,
   activeLineModes = null,
   className = '',
+  ariaLabel = 'Plattegrond',
 }) => {
   const svgRef = useRef(null);
   const dragRef = useRef(null);
@@ -578,6 +579,8 @@ export const PlattegrondCanvas = ({
     <svg
       ref={svgRef}
       viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`}
+      role={readOnly ? 'img' : 'group'}
+      aria-label={ariaLabel}
       tabIndex={readOnly ? -1 : 0}
       className={`select-none touch-none outline-none ${className}`}
       style={{

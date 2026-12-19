@@ -201,8 +201,8 @@ const buildVerantwoordingTable = (lvf, config) => {
       row(cell([
         labelValue('Verantwoording doelen:', lvf.verantwoording.doelen),
         labelValue('Verantwoording verschijningsvorm:', lvf.verantwoording.verschijningsvorm),
-        labelValue('Verantwoording handelen tijdens de les:', lvf.verantwoording.handelen),
-        labelValue('Verantwoording opbouw/samenhang:', lvf.verantwoording.opbouw),
+        labelValue('Verantwoording handelen tijdens de les, pedagogisch/vakdidactisch/vakinhoudelijk:', lvf.verantwoording.handelen),
+        labelValue('Verantwoording keuzes t.a.v. opbouw/samenhang lesonderdelen:', lvf.verantwoording.opbouw),
       ], 1)),
     ],
   };
@@ -417,13 +417,15 @@ const buildPersoonlijkFeedbackTable = (lvf, config) => {
   );
 
   const feedbackParagraphs = [
-    labelValue('Feedback werkplekbegeleider:', lvf.feedback?.feedbackText),
+    labelValue('Verwerking feedback werkplekbegeleider en/of stagebezoek HAN-docent:', lvf.feedback?.feedbackText),
     labelValue('Reflectiemodel:', lvf.weekreflectie?.reflectiemodel),
-    labelValue('Weekreflectie:', lvf.weekreflectie?.reflectieText),
+    labelValue('Weekreflectie persoonlijk doel:', lvf.weekreflectie?.reflectieText),
   ];
   const bronnen = (lvf.bronnenlijst?.bronnen || []).map(cleanPdfText).filter(Boolean);
-  if (bronnen.length > 0) {
-    feedbackParagraphs.push(text('Bronnen:', { size: 10, bold: true, color: '#444444', after: 0.7 }));
+  feedbackParagraphs.push(text('Bronnenlijst:', { size: 10, bold: true, color: '#444444', after: 0.7 }));
+  if (bronnen.length === 0) {
+    feedbackParagraphs.push(text('—', { size: 9, color: '#999999' }));
+  } else {
     bronnen.forEach((bron) => feedbackParagraphs.push(text(bron, {
       size: 9,
       prefix: '• ',

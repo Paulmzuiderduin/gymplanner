@@ -501,6 +501,18 @@ describe('LVF DOCX export and PDF/DOCX parity', () => {
     }
   });
 
+  it('uses the HAN labels for characteristics, reflection and sources', async () => {
+    const lesson = makeLesson();
+    lesson.lvf.meta.kennis = 'HAN_KENMERK_WAARDE';
+    const [{ records }, docx] = await Promise.all([buildPdf(lesson), buildDocx(lesson)]);
+    for (const text of [allText(records), docx.xml]) {
+      assert.ok(text.includes('HAN_KENMERK_WAARDE'));
+      assert.ok(text.includes('Verwerking feedback'));
+      assert.ok(text.includes('Weekreflectie persoonlijk'));
+      assert.ok(text.includes('Bronnenlijst'));
+    }
+  });
+
   it('exports legacy criterion, nested kern data and a legacy goal', async () => {
     const lesson = makeLesson();
     lesson.lvf.persoonlijkDoel = { criterion: 'OLD_CRITERION', beschrijving: 'OUDE_BESCHRIJVING' };
