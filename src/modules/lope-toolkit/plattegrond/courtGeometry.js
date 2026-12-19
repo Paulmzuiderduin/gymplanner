@@ -552,14 +552,15 @@ export const COURT_VARIANTS = [
     lengthM: 13.40,
     widthM: 6.10,
     copies: 3,
-    sharedGapM: 0.3,
+    // Extra vrije ruimte tussen de drie dwarse velden (past in 24 × 14 m).
+    sharedGapM: 1,
     runoffMin: { side: 0.3, end: 0.3 },
     orientations: ['crosswise'],
     color: NISAV_COLORS.badminton,
     zOrder: 5,
     defaultOn: false,
     buildGeometry: buildBadmintonGeometry,
-    source: 'BWF dubbel 13.40×6.10m, 3 velden dwars over de zaal',
+    source: 'BWF dubbel 13.40×6.10m, 3 velden dwars over de zaal met 1 m tussenruimte',
   },
 
   // --- Handbal (combiveld = zwart) ---

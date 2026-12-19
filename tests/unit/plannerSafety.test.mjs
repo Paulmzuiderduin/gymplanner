@@ -186,6 +186,19 @@ describe('planner safety and geometry regressions', () => {
     }
   });
 
+  it('uses practical spacing between three crosswise badminton courts', () => {
+    const variant = COURT_VARIANTS.find((entry) => entry.id === 'badminton_3');
+    const placements = computeCourtPlacements(variant, { width: 24, height: 14 });
+    assert.equal(placements.length, 3);
+    const gaps = placements.slice(1).map((placement, index) => (
+      placement.x0 - (placements[index].x0 + variant.widthM)
+    ));
+    assert.ok(
+      gaps.every((gap) => Math.abs(gap - 1) < 1e-8),
+      `expected 1 m gaps, got ${gaps.join(', ')}`,
+    );
+  });
+
   it('rotates crosswise rectangles instead of reflecting them', () => {
     const rotated = transformCrosswise(
       { type: 'rect', x: 2, y: 3, width: 4, height: 5 },
