@@ -21,6 +21,7 @@ import {
   venueLookup,
 } from '../../src/modules/lope-toolkit/plattegrond/venueLines.js';
 import { buildPlattegrondSvgString } from '../../src/modules/lope-toolkit/plattegrond/svgExport.js';
+import { DASH_PATTERNS, normalizeDashPattern } from '../../src/modules/lope-toolkit/linePreferences.js';
 
 describe('planner safety and geometry regressions', () => {
   it('rejects intermediate and out-of-range dimension keystrokes', () => {
@@ -121,5 +122,12 @@ describe('planner safety and geometry regressions', () => {
     assert.equal(result[0].id, 'good');
     assert.ok(Number.isFinite(result[0].xM));
     assert.ok(Number.isFinite(result[0].yM));
+  });
+
+  it('uses meter-scaled dash patterns and migrates legacy values', () => {
+    assert.equal(DASH_PATTERNS.find((pattern) => pattern.id === 'dashed').value, '0.3 0.2');
+    assert.equal(normalizeDashPattern('2 1'), '0.3 0.2');
+    assert.equal(normalizeDashPattern('0.5 0.5'), '0.08 0.12');
+    assert.equal(normalizeDashPattern('0.3 0.2'), '0.3 0.2');
   });
 });

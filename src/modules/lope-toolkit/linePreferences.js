@@ -34,10 +34,19 @@ export const DEFAULT_LINE_STYLES = {
  */
 export const DASH_PATTERNS = [
   { id: 'solid', label: 'Doorgetrokken', value: null },
-  { id: 'dashed', label: 'Gestippeld', value: '2 1' },
-  { id: 'dotted', label: 'Fijn gestippeld', value: '0.5 0.5' },
-  { id: 'dashdot', label: 'Streep-punt', value: '2 0.5 0.5 0.5' },
+  // SVG coordinates are meters in this planner; keep dashes at a visible scale.
+  { id: 'dashed', label: 'Gestippeld', value: '0.3 0.2' },
+  { id: 'dotted', label: 'Fijn gestippeld', value: '0.08 0.12' },
+  { id: 'dashdot', label: 'Streep-punt', value: '0.3 0.15 0.08 0.15' },
 ];
+
+const LEGACY_DASH_PATTERNS = {
+  '2 1': '0.3 0.2',
+  '0.5 0.5': '0.08 0.12',
+  '2 0.5 0.5 0.5': '0.3 0.15 0.08 0.15',
+};
+
+export const normalizeDashPattern = (value) => LEGACY_DASH_PATTERNS[value] || value;
 
 export const linePreferences = {
   /**
@@ -47,7 +56,12 @@ export const linePreferences = {
   load() {
     if (typeof window === 'undefined') return {};
     try {
-      return safeParse(window.localStorage.getItem(PREFS_KEY)) || {};
+      const parsed = safeParse(window.localStorage.getItem(PREFS_KEY));
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+      return Object.fromEntries(Object.entries(parsed).map(([variantId, style]) => [
+        variantId,
+        { ...style, dash: normalizeDashPattern(style?.dash) },
+      ]));
     } catch {
       return {};
     }
@@ -71,7 +85,7 @@ export const linePreferences = {
       all[variantId] = {
         color: overrides.color,
         strokeWidth: overrides.strokeWidth,
-        dash: overrides.dash,
+        dash: normalizeDashPattern(overrides.dash),
         savedAt: new Date().toISOString(),
       };
       window.localStorage.setItem(PREFS_KEY, JSON.stringify(all));
