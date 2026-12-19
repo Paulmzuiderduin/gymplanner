@@ -110,23 +110,28 @@ const App = () => {
   };
 
   const createNewLesson = () => {
-    // Laad opgeslagen zaalvoorkeuren als default voor nieuwe lessen
-    const prefs = venuePreferences.load();
-    const overrides = {};
-    if (prefs?.venueTemplateId && venueLookup[prefs.venueTemplateId]) {
-      overrides.venueTemplateId = prefs.venueTemplateId;
-      if (prefs.venueDimensions) overrides.venueDimensions = prefs.venueDimensions;
-      if (prefs.activeLineModes) overrides.activeLineModes = prefs.activeLineModes;
+    try {
+      // Laad opgeslagen zaalvoorkeuren als default voor nieuwe lessen
+      const prefs = venuePreferences.load();
+      const overrides = {};
+      if (prefs?.venueTemplateId && venueLookup[prefs.venueTemplateId]) {
+        overrides.venueTemplateId = prefs.venueTemplateId;
+        if (prefs.venueDimensions) overrides.venueDimensions = prefs.venueDimensions;
+        if (prefs.activeLineModes) overrides.activeLineModes = prefs.activeLineModes;
+      }
+      const lesson = createLesson(overrides);
+      setData((current) => ({
+        ...clone(current),
+        lessons: [lesson, ...current.lessons],
+        lastUpdated: new Date().toISOString(),
+      }));
+      setActiveLessonId(lesson.id);
+      setActiveTab('planner');
+      showToast(prefs ? 'Nieuwe les gestart (met jouw zaalvoorkeuren)' : 'Nieuwe les gestart');
+    } catch (error) {
+      console.error('createNewLesson failed:', error);
+      showToast(`Fout bij nieuwe les: ${error.message}`);
     }
-    const lesson = createLesson(overrides);
-    setData((current) => ({
-      ...clone(current),
-      lessons: [lesson, ...current.lessons],
-      lastUpdated: new Date().toISOString(),
-    }));
-    setActiveLessonId(lesson.id);
-    setActiveTab('planner');
-    showToast(prefs ? 'Nieuwe les gestart (met jouw zaalvoorkeuren)' : 'Nieuwe les gestart');
   };
 
   const loadSample = () => {

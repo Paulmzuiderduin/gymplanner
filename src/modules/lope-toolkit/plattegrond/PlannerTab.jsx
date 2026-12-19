@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Grid3X3, Magnet, Settings2, RotateCcw, X } from 'lucide-react';
+import { Grid3X3, Magnet, Settings2, RotateCcw, X, Type } from 'lucide-react';
 import PlattegrondCanvas from './PlattegrondCanvas';
 import { PropertiesPanel } from './PropertiesPanel';
 import { InventoryPanel } from './InventoryPanel';
