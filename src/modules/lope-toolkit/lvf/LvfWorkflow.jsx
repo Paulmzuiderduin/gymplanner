@@ -87,8 +87,11 @@ const Select = ({ value, onChange, options, placeholder = 'Kies een item...' }) 
   </select>
 );
 
-const Section = ({ title, subtitle, isOpen, onToggle, isComplete, children }) => (
-  <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
+const Section = ({ title, subtitle, isOpen, onToggle, isComplete, children, accentColor }) => (
+  <div
+    className="overflow-hidden rounded-2xl border border-slate-200 bg-white"
+    style={{ borderLeftColor: accentColor, borderLeftWidth: '3px' }}
+  >
     <button
       type="button"
       onClick={onToggle}
@@ -104,8 +107,11 @@ const Section = ({ title, subtitle, isOpen, onToggle, isComplete, children }) =>
         {subtitle && <p className="mt-0.5 text-xs text-slate-500">{subtitle}</p>}
       </div>
       {isComplete ? (
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-green-100">
-          <Check size={14} className="text-green-600" />
+        <span
+          className="flex h-6 w-6 items-center justify-center rounded-full"
+          style={{ backgroundColor: `${accentColor}20` }}
+        >
+          <Check size={14} style={{ color: accentColor }} />
         </span>
       ) : (
         <span className="flex h-6 w-6 items-center justify-center rounded-full bg-slate-100">
@@ -372,18 +378,32 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
       </div>
 
       {/* Header with progress and export */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4">
+      <div
+        className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4"
+        style={{ borderTopColor: config.accentColor, borderTopWidth: '3px' }}
+      >
         <div>
-          <h2 className="text-lg font-bold text-slate-900">{lvf.formatLabel}</h2>
-          <p className="text-xs text-slate-500">
+          <span
+            className="rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+            style={{
+              backgroundColor: `${config.accentColor}20`,
+              color: config.accentColor,
+            }}
+          >
+            {config.label}
+          </span>
+          <p className="mt-1 text-xs text-slate-500">
             {completion.completed} van {completion.total} velden ingevuld ({completion.percentage}%)
           </p>
         </div>
         <div className="flex items-center gap-3">
           <div className="h-2 w-32 overflow-hidden rounded-full bg-slate-100">
             <div
-              className="h-full rounded-full bg-green-500 transition-all"
-              style={{ width: `${completion.percentage}%` }}
+              className="h-full rounded-full transition-all"
+              style={{
+                width: `${completion.percentage}%`,
+                backgroundColor: config.accentColor,
+              }}
             />
           </div>
           <button
@@ -413,6 +433,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
         isOpen={openSections.meta}
         onToggle={() => toggleSection('meta')}
         isComplete={sectionComplete('meta')}
+        accentColor={config.accentColor}
       >
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Naam student">
@@ -440,6 +461,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
         isOpen={openSections.leerlijn}
         onToggle={() => toggleSection('leerlijn')}
         isComplete={sectionComplete('leerlijn')}
+        accentColor={config.accentColor}
       >
         <div className="space-y-4">
           <Field label="Onderwijstype">
@@ -527,6 +549,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
           isOpen={openSections.verantwoording}
           onToggle={() => toggleSection('verantwoording')}
           isComplete={sectionComplete('verantwoording')}
+          accentColor={config.accentColor}
         >
           <div className="space-y-4">
             <Field label="Verantwoording doelen">
@@ -568,6 +591,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
         isOpen={openSections.inleiding}
         onToggle={() => toggleSection('inleiding')}
         isComplete={sectionComplete('inleiding')}
+        accentColor={config.accentColor}
       >
         <div className="space-y-6">
           <div>
@@ -607,6 +631,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
         isOpen={openSections.kern}
         onToggle={() => toggleSection('kern')}
         isComplete={sectionComplete('kern')}
+        accentColor={config.accentColor}
       >
         <div className="space-y-6">
           <div>
@@ -716,6 +741,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
         isOpen={openSections.afsluiting}
         onToggle={() => toggleSection('afsluiting')}
         isComplete={sectionComplete('afsluiting')}
+        accentColor={config.accentColor}
       >
         <div className="space-y-6">
           <div>
@@ -755,6 +781,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
         isOpen={openSections.persoonlijk}
         onToggle={() => toggleSection('persoonlijk')}
         isComplete={sectionComplete('persoonlijk')}
+        accentColor={config.accentColor}
       >
         <div className="space-y-4">
           <Field label={`Beroepsbekwaamheid (${config.svsLabel})`}>
@@ -810,6 +837,7 @@ const LvfWorkflow = ({ lesson, onUpdateLesson, onExportPdf, onExportDocx, onGoTo
         isOpen={openSections.reflectie}
         onToggle={() => toggleSection('reflectie')}
         isComplete={false}
+        accentColor={config.accentColor}
       >
         <div className="space-y-4">
           <Field label="Feedback werkplekbegeleider en/of stagebezoek HAN-docent">
