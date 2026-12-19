@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { Search, Trash2, Grid3X3, Magnet, Settings2, RotateCcw, X } from 'lucide-react';
 import PlattegrondCanvas from './PlattegrondCanvas';
-import Overzichtstekening from './Overzichtstekening';
 import { ItemLegendIcon } from './svgGlyphs';
 import { INVENTORY_CATEGORIES, INVENTORY_ITEMS, inventoryLookup } from '../inventory';
 import { VENUE_TEMPLATES, venueLookup, getDefaultActiveLineModes, getLineModesForVenue, hallHint } from './venueLines';
@@ -43,7 +42,6 @@ const PlannerTab = ({
   const [selectedPlacementId, setSelectedPlacementId] = useState('');
   const [showGrid, setShowGrid] = useState(true);
   const [snapToGrid, setSnapToGrid] = useState(true);
-  const [showOverzicht, setShowOverzicht] = useState(false);
   const [lineSettingsModeId, setLineSettingsModeId] = useState(null);
   const [lineOverridesVersion, setLineOverridesVersion] = useState(0);
 
@@ -569,19 +567,6 @@ const PlannerTab = ({
           <Magnet size={14} />
           Snap
         </button>
-
-        <div className="mx-2 h-6 w-px bg-slate-200" />
-
-        <button
-          type="button"
-          onClick={() => setShowOverzicht((v) => !v)}
-          className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-            showOverzicht ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
-          }`}
-          title="Toont een preview van de overzichtstekening zoals die in de PDF-export komt: plattegrond + legenda + materialenlijst"
-        >
-          {showOverzicht ? 'Verberg preview' : 'Preview overzichtstekening'}
-        </button>
       </div>
 
       {/* Main editor: inventory | canvas | properties */}
@@ -666,7 +651,7 @@ const PlannerTab = ({
             />
           </div>
           <p className="mt-2 text-center text-xs text-slate-400">
-            Sleep = verplaatsen · Shift+sleep = rechte lijn · Alt+sleep = kopiëren · Blauw handvat = roteren (Shift = 15°) · Pijltjes = 5cm (Shift = 1m) · Delete = verwijderen · Esc = deselecteren
+            Sleep = verplaatsen · Shift = recht · Alt = kopie · Blauw handvat = roteer · Delete = verwijder
           </p>
         </div>
 
@@ -822,25 +807,6 @@ const PlannerTab = ({
           )}
         </div>
       </div>
-
-      {/* Overzichtstekening preview */}
-      {showOverzicht && (
-        <div className="rounded-2xl border border-slate-200 bg-white/80 p-5">
-          <h3 className="mb-4 text-sm font-bold text-slate-900">
-            Overzichtstekening — {activePhaseTab?.label}
-          </h3>
-          <Overzichtstekening
-            id="overzichtstekening-preview"
-            venue={venue}
-            venueDimensions={venueDimensions}
-            placements={placements}
-            inventoryLookup={inventoryLookup}
-            title={lesson.title}
-            subtitle={`${activePhaseTab?.label} · ${venue.nameNl} · ${venueDimensions.width}×${venueDimensions.height} m`}
-            activeLineModes={activeLineModes}
-          />
-        </div>
-      )}
     </div>
   );
 };

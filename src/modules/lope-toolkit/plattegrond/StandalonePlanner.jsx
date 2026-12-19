@@ -1,7 +1,6 @@
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { Search, Trash2, Grid3X3, Magnet, Settings2, RotateCcw, X, Download, Pencil } from 'lucide-react';
 import PlattegrondCanvas from './PlattegrondCanvas';
-import Overzichtstekening from './Overzichtstekening';
 import { ItemLegendIcon } from './svgGlyphs';
 import { INVENTORY_CATEGORIES, INVENTORY_ITEMS, inventoryLookup } from '../inventory';
 import { VENUE_TEMPLATES, venueLookup, getDefaultActiveLineModes, getLineModesForVenue, hallHint } from './venueLines';
@@ -55,7 +54,6 @@ const StandalonePlanner = ({ showToast }) => {
   const [selectedPlacementId, setSelectedPlacementId] = useState('');
   const [showGrid, setShowGrid] = useState(true);
   const [snapToGrid, setSnapToGrid] = useState(true);
-  const [showOverzicht, setShowOverzicht] = useState(false);
   const [lineSettingsModeId, setLineSettingsModeId] = useState(null);
   const [lineOverridesVersion, setLineOverridesVersion] = useState(0);
   const [exporting, setExporting] = useState(false);
@@ -323,14 +321,6 @@ const StandalonePlanner = ({ showToast }) => {
 
   return (
     <div className="space-y-4">
-      {/* Info banner */}
-      <div className="rounded-2xl border border-blue-200 bg-blue-50 px-4 py-3">
-        <p className="text-sm text-blue-800">
-          <span className="font-semibold">Zelfstandig tekenprogramma</span>
-          {' — maak een overzichtstekening zonder LVF. Je werk wordt automatisch lokaal bewaard.'}
-        </p>
-      </div>
-
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white/80 px-4 py-3">
         {/* Titel */}
@@ -589,17 +579,6 @@ const StandalonePlanner = ({ showToast }) => {
 
         <button
           type="button"
-          onClick={() => setShowOverzicht((v) => !v)}
-          className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
-            showOverzicht ? 'bg-blue-600 text-white' : 'bg-blue-50 text-blue-700 hover:bg-blue-100'
-          }`}
-          title="Preview van de overzichtstekening: plattegrond + legenda + materialenlijst"
-        >
-          {showOverzicht ? 'Verberg preview' : 'Preview overzichtstekening'}
-        </button>
-
-        <button
-          type="button"
           onClick={handleExportPng}
           disabled={exporting}
           className="flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-500 disabled:opacity-50"
@@ -695,7 +674,7 @@ const StandalonePlanner = ({ showToast }) => {
             />
           </div>
           <p className="mt-2 text-center text-xs text-slate-400">
-            Sleep = verplaatsen · Shift+sleep = rechte lijn · Alt+sleep = kopiëren · Blauw handvat = roteren (Shift = 15°) · Pijltjes = 5cm (Shift = 1m) · Delete = verwijderen · Esc = deselecteren
+            Sleep = verplaatsen · Shift = recht · Alt = kopie · Blauw handvat = roteer · Delete = verwijder
           </p>
         </div>
 
@@ -851,25 +830,6 @@ const StandalonePlanner = ({ showToast }) => {
           )}
         </div>
       </div>
-
-      {/* Overzichtstekening preview */}
-      {showOverzicht && (
-        <div className="rounded-2xl border border-slate-200 bg-white/80 p-5">
-          <h3 className="mb-4 text-sm font-bold text-slate-900">
-            Overzichtstekening — {state.title}
-          </h3>
-          <Overzichtstekening
-            id="standalone-overzichtstekening-preview"
-            venue={venue}
-            venueDimensions={venueDimensions}
-            placements={placements}
-            inventoryLookup={inventoryLookup}
-            title={state.title}
-            subtitle={`${venue.nameNl} · ${venueDimensions.width}×${venueDimensions.height} m`}
-            activeLineModes={activeLineModes}
-          />
-        </div>
-      )}
     </div>
   );
 };
