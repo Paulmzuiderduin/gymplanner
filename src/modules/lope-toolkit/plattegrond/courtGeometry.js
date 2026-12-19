@@ -352,10 +352,12 @@ const buildZaalhockeyGeometry = (x0, y0, lengthM, widthM, color) => {
   el.push(line(cx, y0, cx, y0 + widthM, { stroke: color, strokeWidth: lw }));
 
   // Schietcirkel: D-vorm volgens FIH (kwartcirkels + recht stuk)
-  // Zaalhockey gebruikt een kleinere cirkel dan veldhockey (14.63m)
-  const circleR = Math.min(9, lengthM / 3);
+  // Straal begrensd zodat de D-lijn binnen het veld blijft:
+  // circleR + goalHalf moet <= widthM/2 zijn
   const goalW = Math.min(3, widthM * 0.25);
   const goalHalf = goalW / 2;
+  const maxCircleR = Math.max(0, widthM / 2 - goalHalf - 0.1); // 0.1m marge
+  const circleR = Math.min(9, lengthM / 3, maxCircleR);
 
   // Linker schietcirkel
   el.push(path(
@@ -652,8 +654,8 @@ const countFit = (hallDim, fieldDim, runoff, gap) => {
 /**
  * Benodigde zaalmaat voor N velden naast elkaar.
  */
-export const neededHall = (variant, copies = 1, orientation = 'lengthwise') => {
-  const n = copies || variant.copies || 1;
+export const neededHall = (variant, copies = null, orientation = 'lengthwise') => {
+  const n = copies ?? variant.copies ?? 1;
   const gap = variant.sharedGapM ?? 2 * variant.runoffMin.side;
   const across = n * variant.widthM + (n - 1) * gap + 2 * variant.runoffMin.side;
   const along = variant.lengthM + 2 * variant.runoffMin.end;
@@ -745,37 +747,61 @@ export const computeCourtPlacements = (variant, hall) => {
   const requestedCopies = variant.copies || 1;
   const copies = Math.min(fit.copies, requestedCopies);
   const gap = variant.sharedGapM ?? 2 * variant.runoffMin.side;
-  const placements = [];
 
+  // Gebruik cols/rows uit de fit-berekening voor een correcte grid-layout
+  const cols = Math.max(1, fit.cols || copies);
+  const rows = Math.max(1, fit.rows || Math.ceil(copies / cols));
+  const actualCols = Math.min(cols, copies);
+  const actualRows = Math.min(rows, Math.ceil(copies / actualCols));
+
+  // Totale afmetingen van het grid
+  let gridAlong, gridAcross, fieldAlong, fieldAcross;
   if (fit.orientation === 'lengthwise') {
-    // Veldlengte langs zaal.width (X-as), veldbreedte langs zaal.height (Y-as)
-    const totalWidthNeeded = copies * variant.widthM + (copies - 1) * gap;
-    const startY = (hall.height - totalWidthNeeded) / 2;
-    const x0 = (hall.width - variant.lengthM) / 2;
-
-    for (let i = 0; i < copies; i++) {
-      placements.push({
-        x0,
-        y0: startY + i * (variant.widthM + gap),
-        lengthM: variant.lengthM,
-        widthM: variant.widthM,
-      });
-    }
+    // Veldlengte langs X-as (zaal.width), veldbreedte langs Y-as (zaal.height)
+    fieldAlong = variant.lengthM;
+    fieldAcross = variant.widthM;
+    gridAlong = actualCols * fieldAlong + (actualCols - 1) * gap;
+    gridAcross = actualRows * fieldAcross + (actualRows - 1) * gap;
   } else {
-    // crosswise: veldlengte langs zaal.height (Y-as), veldbreedte langs zaal.width (X-as)
-    // Velden worden 90° gedraaid getekend
-    const totalWidthNeeded = copies * variant.widthM + (copies - 1) * gap;
-    const startX = (hall.width - totalWidthNeeded) / 2;
-    const y0 = (hall.height - variant.lengthM) / 2;
+    // crosswise: veldlengte langs Y-as, veldbreedte langs X-as
+    fieldAlong = variant.lengthM;
+    fieldAcross = variant.widthM;
+    gridAcross = actualCols * fieldAcross + (actualCols - 1) * gap;
+    gridAlong = actualRows * fieldAlong + (actualRows - 1) * gap;
+  }
 
-    for (let i = 0; i < copies; i++) {
-      placements.push({
-        x0: startX + i * (variant.widthM + gap),
-        y0,
-        lengthM: variant.lengthM,
-        widthM: variant.widthM,
-        rotated: true, // geometrie moet 90° geroteerd worden
-      });
+  // Centreer het grid in de zaal
+  const startAlong = fit.orientation === 'lengthwise'
+    ? (hall.width - gridAlong) / 2
+    : (hall.height - gridAlong) / 2;
+  const startAcross = fit.orientation === 'lengthwise'
+    ? (hall.height - gridAcross) / 2
+    : (hall.width - gridAcross) / 2;
+
+  const placements = [];
+  let placed = 0;
+  for (let row = 0; row < actualRows && placed < copies; row++) {
+    for (let col = 0; col < actualCols && placed < copies; col++) {
+      const alongOffset = startAlong + col * (fieldAlong + gap);
+      const acrossOffset = startAcross + row * (fieldAcross + gap);
+
+      if (fit.orientation === 'lengthwise') {
+        placements.push({
+          x0: alongOffset,
+          y0: acrossOffset,
+          lengthM: fieldAlong,
+          widthM: fieldAcross,
+        });
+      } else {
+        placements.push({
+          x0: acrossOffset,
+          y0: alongOffset,
+          lengthM: fieldAlong,
+          widthM: fieldAcross,
+          rotated: true,
+        });
+      }
+      placed++;
     }
   }
 
@@ -797,8 +823,12 @@ export const buildVariantLines = (variant, hall) => {
       // Dit roteert het veld 90° zodat de lengte langs de Y-as loopt.
       const localElements = variant.buildGeometry(0, 0, p.lengthM, p.widthM, variant.color);
       for (const el of localElements) {
-        const transformed = transformCrosswise(el, p.x0, p.y0);
-        if (transformed) allElements.push(transformed);
+        try {
+          const transformed = transformCrosswise(el, p.x0, p.y0);
+          if (transformed) allElements.push(transformed);
+        } catch (err) {
+          console.warn(`Crosswise transformatie overgeslagen voor ${el.type}:`, err.message);
+        }
       }
     } else {
       allElements.push(...variant.buildGeometry(p.x0, p.y0, p.lengthM, p.widthM, variant.color));
@@ -839,7 +869,9 @@ const transformCrosswise = (el, offsetX, offsetY) => {
         cy: r(offsetY + el.cx),
       };
     default:
-      // Paths niet ondersteund voor crosswise — return null om over te slaan
+      // Paths en ellipsen niet ondersteund voor crosswise — gooi expliciete error
+      // in plaats van stilzwijgend null te retourneren
+      throw new Error(`transformCrosswise: unsupported element type "${el.type}"`);
       return null;
   }
 };
