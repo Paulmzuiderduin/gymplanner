@@ -1,13 +1,12 @@
 import React, { useMemo, useState } from 'react';
-import { Search, Trash2, Grid3X3, Magnet, Settings2, RotateCcw, X, ChevronDown, ChevronRight, Type } from 'lucide-react';
+import { Grid3X3, Magnet, Settings2, RotateCcw, X } from 'lucide-react';
 import PlattegrondCanvas from './PlattegrondCanvas';
 import { PropertiesPanel } from './PropertiesPanel';
 import { InventoryPanel } from './InventoryPanel';
-import { ItemLegendIcon } from './svgGlyphs';
 import { INVENTORY_CATEGORIES, INVENTORY_ITEMS, inventoryLookup } from '../inventory';
 import { VENUE_TEMPLATES, venueLookup, getDefaultActiveLineModes, getLineModesForVenue, hallHint } from './venueLines';
 import { getSectionPlacements, setSectionPlacements } from '../lvf/lvfDataModel';
-import { linePreferences, DASH_PATTERNS, DEFAULT_LINE_STYLES } from '../linePreferences';
+import { linePreferences, DASH_PATTERNS } from '../linePreferences';
 import {
   generateId,
   clampPlacementToVenue,

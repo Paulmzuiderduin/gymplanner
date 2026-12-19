@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
-import { Search, Trash2, Grid3X3, Magnet, Settings2, RotateCcw, X, Download, Pencil, ChevronDown, ChevronRight, Type } from 'lucide-react';
+import { Grid3X3, Magnet, Settings2, RotateCcw, X, Download, Pencil } from 'lucide-react';
 import PlattegrondCanvas from './PlattegrondCanvas';
 import { PropertiesPanel } from './PropertiesPanel';
 import { InventoryPanel } from './InventoryPanel';
@@ -9,7 +9,6 @@ import {
   nextZIndex,
   isTextPlacement,
 } from './plannerUtils';
-import { ItemLegendIcon } from './svgGlyphs';
 import { INVENTORY_CATEGORIES, INVENTORY_ITEMS, inventoryLookup } from '../inventory';
 import { VENUE_TEMPLATES, venueLookup, getDefaultActiveLineModes, getLineModesForVenue, hallHint } from './venueLines';
 import { linePreferences, DASH_PATTERNS } from '../linePreferences';
