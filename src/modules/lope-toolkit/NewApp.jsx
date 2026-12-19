@@ -348,7 +348,7 @@ const App = () => {
           </aside>
 
           <section className="min-w-0 space-y-5">
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap gap-2" role="tablist" aria-label="Hoofdsecties">
               {TABS.map((tab) => {
                 const Icon = tab.icon;
                 const active = activeTab === tab.id;
@@ -356,7 +356,22 @@ const App = () => {
                   <button
                     key={tab.id}
                     type="button"
+                    role="tab"
+                    aria-selected={active}
+                    aria-controls={`panel-${tab.id}`}
+                    id={`tab-${tab.id}`}
                     onClick={() => setActiveTab(tab.id)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+                        e.preventDefault();
+                        const idx = TABS.findIndex((t) => t.id === tab.id);
+                        const next = e.key === 'ArrowRight'
+                          ? TABS[(idx + 1) % TABS.length]
+                          : TABS[(idx - 1 + TABS.length) % TABS.length];
+                        setActiveTab(next.id);
+                        document.getElementById(`tab-${next.id}`)?.focus();
+                      }
+                    }}
                     className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition ${
                       active
                         ? 'bg-slate-900 text-white'
@@ -385,25 +400,29 @@ const App = () => {
             ) : (
               <>
                 {activeTab === 'planner' && (
-                  <PlannerTab
-                    lesson={currentLesson}
-                    onUpdateLesson={updateCurrentLesson}
-                    showToast={showToast}
-                    initialPhase={plannerPhase}
-                  />
+                  <div role="tabpanel" id="panel-planner" aria-labelledby="tab-planner">
+                    <PlannerTab
+                      lesson={currentLesson}
+                      onUpdateLesson={updateCurrentLesson}
+                      showToast={showToast}
+                      initialPhase={plannerPhase}
+                    />
+                  </div>
                 )}
 
                 {activeTab === 'lvf' && (
-                  <LvfWorkflow
-                    lesson={currentLesson}
-                    onUpdateLesson={updateCurrentLesson}
-                    onExportPdf={handleExportPdf}
-                    onExportDocx={handleExportDocx}
-                    onGoToPlanner={(phase) => {
-                      setPlannerPhase(phase || 'inleiding');
-                      setActiveTab('planner');
-                    }}
-                  />
+                  <div role="tabpanel" id="panel-lvf" aria-labelledby="tab-lvf">
+                    <LvfWorkflow
+                      lesson={currentLesson}
+                      onUpdateLesson={updateCurrentLesson}
+                      onExportPdf={handleExportPdf}
+                      onExportDocx={handleExportDocx}
+                      onGoToPlanner={(phase) => {
+                        setPlannerPhase(phase || 'inleiding');
+                        setActiveTab('planner');
+                      }}
+                    />
+                  </div>
                 )}
               </>
             )}
