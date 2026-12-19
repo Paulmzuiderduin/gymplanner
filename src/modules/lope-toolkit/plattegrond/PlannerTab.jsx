@@ -368,7 +368,6 @@ const PlannerTab = ({
       <div className="flex items-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5" role="tablist" aria-label="Lesfasen">
         {PHASE_TABS.map((tab) => {
           const isActive = activePhase === tab.id;
-          const phasePlacements = lvf ? getSectionPlacements(lesson, tab.id) : [];
           return (
             <button
               key={tab.id}
@@ -384,11 +383,6 @@ const PlannerTab = ({
               style={isActive ? { backgroundColor: tab.color } : undefined}
             >
               {tab.label}
-              <span className={`rounded-full px-2 py-0.5 text-xs ${
-                isActive ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-500'
-              }`}>
-                {phasePlacements.length}
-              </span>
             </button>
           );
         })}
