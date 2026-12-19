@@ -75,6 +75,17 @@ export const buildPlattegrondSvgString = ({
   const placementsSvg = [...placements]
     .sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0))
     .map((placement) => {
+      // Text placement — render as SVG <text> element
+      if (placement.type === 'text') {
+        const centerX = placement.xM + placement.widthM / 2;
+        const centerY = placement.yM + placement.heightM / 2;
+        const fontSize = placement.fontSize || 0.8;
+        const color = placement.color || '#1E293B';
+        const fontWeight = placement.fontWeight || 'bold';
+        const text = (placement.text || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+        return `<text x="${centerX}" y="${centerY}" font-size="${fontSize}" fill="${color}" font-weight="${fontWeight}" text-anchor="middle" dominant-baseline="middle" transform="rotate(${placement.rotation} ${centerX} ${centerY})" font-family="Arial, sans-serif">${text}</text>`;
+      }
+
       const item = inventoryLookup[placement.inventoryItemId];
       if (!item) return '';
 

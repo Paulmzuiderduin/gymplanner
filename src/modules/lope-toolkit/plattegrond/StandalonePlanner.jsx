@@ -1,5 +1,5 @@
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
-import { Search, Trash2, Grid3X3, Magnet, Settings2, RotateCcw, X, Download, Pencil, ChevronDown, ChevronRight } from 'lucide-react';
+import { Search, Trash2, Grid3X3, Magnet, Settings2, RotateCcw, X, Download, Pencil, ChevronDown, ChevronRight, Type } from 'lucide-react';
 import PlattegrondCanvas from './PlattegrondCanvas';
 import { ItemLegendIcon } from './svgGlyphs';
 import { INVENTORY_CATEGORIES, INVENTORY_ITEMS, inventoryLookup } from '../inventory';
@@ -95,7 +95,10 @@ const StandalonePlanner = ({ showToast }) => {
   }, [venue.kind, venueDimensions]);
 
   const selectedPlacement = placements.find((p) => p.id === selectedPlacementId) || null;
-  const selectedItem = selectedPlacement ? inventoryLookup[selectedPlacement.inventoryItemId] : null;
+  const selectedIsText = selectedPlacement?.type === 'text';
+  const selectedItem = selectedPlacement && !selectedIsText
+    ? inventoryLookup[selectedPlacement.inventoryItemId]
+    : null;
 
   // Filter inventory
   const filteredInventory = useMemo(() => {
@@ -158,6 +161,32 @@ const StandalonePlanner = ({ showToast }) => {
     updatePlacements((prev) => [...prev, placement]);
     setSelectedPlacementId(placement.id);
     showToast?.(`${item.nameNl} geplaatst`);
+  };
+
+  const addTextPlacement = () => {
+    const defaultText = 'Nieuwe tekst';
+    const fontSize = 0.8;
+    const widthM = Math.max(2, defaultText.length * fontSize * 0.55);
+    const heightM = fontSize * 1.4;
+
+    const placement = {
+      id: `placement_${generateId()}`,
+      type: 'text',
+      text: defaultText,
+      fontSize,
+      color: '#1E293B',
+      fontWeight: 'bold',
+      xM: Number((venueDimensions.width / 2 - widthM / 2).toFixed(2)),
+      yM: Number((venueDimensions.height / 2 - heightM / 2).toFixed(2)),
+      widthM: Number(widthM.toFixed(2)),
+      heightM: Number(heightM.toFixed(2)),
+      rotation: 0,
+      zIndex: placements.length + 1,
+    };
+
+    updatePlacements((prev) => [...prev, placement]);
+    setSelectedPlacementId(placement.id);
+    showToast?.('Tekst toegevoegd');
   };
 
   const updatePlacement = (placementId, updates) => {
@@ -578,6 +607,16 @@ const StandalonePlanner = ({ showToast }) => {
           Snap
         </button>
 
+        <button
+          type="button"
+          onClick={addTextPlacement}
+          className="flex items-center gap-1.5 rounded-full bg-slate-100 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-200"
+          title="Tekstlabel toevoegen aan de plattegrond"
+        >
+          <Type size={14} />
+          Tekst
+        </button>
+
         <div className="mx-2 h-6 w-px bg-slate-200" />
 
         <button
@@ -703,7 +742,176 @@ const StandalonePlanner = ({ showToast }) => {
         {/* Properties panel */}
         <div className="order-3 rounded-2xl border border-slate-200 bg-white/80 p-4">
           <h3 className="text-sm font-bold text-slate-900">Eigenschappen</h3>
-          {selectedPlacement && selectedItem ? (
+          {selectedPlacement && selectedIsText ? (
+            <div className="mt-3 space-y-3">
+              <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-200">
+                  <Type size={18} className="text-slate-600" />
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-slate-800">Tekstlabel</p>
+                  <p className="text-xs text-slate-500">Vrij te plaatsen tekst</p>
+                </div>
+              </div>
+
+              <label className="grid gap-1 text-xs font-medium text-slate-600">
+                Tekst
+                <textarea
+                  value={selectedPlacement.text || ''}
+                  onChange={(e) => {
+                    const newText = e.target.value;
+                    const newWidth = Math.max(1, newText.length * (selectedPlacement.fontSize || 0.8) * 0.55);
+                    updatePlacement(selectedPlacement.id, {
+                      text: newText,
+                      widthM: Number(newWidth.toFixed(2)),
+                    });
+                  }}
+                  rows={2}
+                  className="rounded-lg border-slate-200 text-sm resize-none"
+                  placeholder="Voer tekst in..."
+                />
+              </label>
+
+              <label className="grid gap-1 text-xs font-medium text-slate-600">
+                Lettergrootte (m)
+                <input
+                  type="number"
+                  min="0.3"
+                  max="5"
+                  step="0.1"
+                  value={selectedPlacement.fontSize || 0.8}
+                  onChange={(e) => {
+                    const newSize = Number(e.target.value) || 0.8;
+                    const newWidth = Math.max(1, (selectedPlacement.text || '').length * newSize * 0.55);
+                    const newHeight = newSize * 1.4;
+                    updatePlacement(selectedPlacement.id, {
+                      fontSize: newSize,
+                      widthM: Number(newWidth.toFixed(2)),
+                      heightM: Number(newHeight.toFixed(2)),
+                    });
+                  }}
+                  className="rounded-lg border-slate-200 text-sm"
+                />
+              </label>
+
+              <div className="grid gap-1 text-xs font-medium text-slate-600">
+                <span>Kleur</span>
+                <input
+                  type="color"
+                  value={selectedPlacement.color || '#1E293B'}
+                  onChange={(e) => updatePlacement(selectedPlacement.id, { color: e.target.value })}
+                  className="h-8 w-12 cursor-pointer rounded-lg border border-slate-200"
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-xs font-medium text-slate-600">
+                <input
+                  type="checkbox"
+                  checked={selectedPlacement.fontWeight === 'bold'}
+                  onChange={(e) => updatePlacement(selectedPlacement.id, {
+                    fontWeight: e.target.checked ? 'bold' : 'normal',
+                  })}
+                  className="rounded border-slate-300"
+                />
+                Vetgedrukt
+              </label>
+
+              <label className="grid gap-1 text-xs font-medium text-slate-600">
+                Rotatie (°)
+                <input
+                  type="number"
+                  min="-180"
+                  max="180"
+                  step="15"
+                  value={selectedPlacement.rotation}
+                  onChange={(e) => updatePlacement(selectedPlacement.id, { rotation: Number(e.target.value) || 0 })}
+                  className="rounded-lg border-slate-200 text-sm"
+                />
+              </label>
+
+              <div className="grid grid-cols-2 gap-2">
+                <label className="grid gap-1 text-xs font-medium text-slate-600">
+                  X (m)
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.25"
+                    value={selectedPlacement.xM}
+                    onChange={(e) => updatePlacement(selectedPlacement.id, { xM: Number(e.target.value) || 0 })}
+                    className="rounded-lg border-slate-200 text-sm"
+                  />
+                </label>
+                <label className="grid gap-1 text-xs font-medium text-slate-600">
+                  Y (m)
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.25"
+                    value={selectedPlacement.yM}
+                    onChange={(e) => updatePlacement(selectedPlacement.id, { yM: Number(e.target.value) || 0 })}
+                    className="rounded-lg border-slate-200 text-sm"
+                  />
+                </label>
+              </div>
+
+              {/* Z-order knoppen */}
+              <div className="grid gap-1 text-xs font-medium text-slate-600">
+                <span>Volgorde (z-laag)</span>
+                <div className="grid grid-cols-4 gap-1">
+                  <button
+                    type="button"
+                    onClick={() => handleZOrder('back')}
+                    className="rounded-lg bg-slate-100 px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-200"
+                    title="Naar heel achteren"
+                  >
+                    ↔ Achter
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleZOrder('backward')}
+                    className="rounded-lg bg-slate-100 px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-200"
+                    title="Eén laag naar achteren"
+                  >
+                    ←
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleZOrder('forward')}
+                    className="rounded-lg bg-slate-100 px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-200"
+                    title="Eén laag naar voren"
+                  >
+                    →
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleZOrder('front')}
+                    className="rounded-lg bg-slate-100 px-2 py-1.5 text-[10px] font-semibold text-slate-600 hover:bg-slate-200"
+                    title="Naar heel voren"
+                  >
+                    Voor ↔
+                  </button>
+                </div>
+              </div>
+
+              <div className="flex gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={duplicatePlacement}
+                  className="flex-1 rounded-full bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+                  title="Dupliceer (of ALT+sleep in de canvas)"
+                >
+                  Dupliceer
+                </button>
+                <button
+                  type="button"
+                  onClick={() => deletePlacement(selectedPlacement.id)}
+                  className="flex items-center justify-center gap-1 rounded-full bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-100"
+                >
+                  <Trash2 size={13} />
+                </button>
+              </div>
+            </div>
+          ) : selectedPlacement && selectedItem ? (
             <div className="mt-3 space-y-3">
               <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-3">
                 <ItemLegendIcon item={selectedItem} size={36} />

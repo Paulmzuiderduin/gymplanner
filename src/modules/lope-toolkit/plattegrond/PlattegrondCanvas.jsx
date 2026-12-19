@@ -166,20 +166,93 @@ const PlacementElement = ({
 };
 
 // ---------------------------------------------------------------------------
+// Text placement renderer
+// ---------------------------------------------------------------------------
+
+const isTextPlacement = (placement) => placement?.type === 'text';
+
+const TextPlacementElement = ({
+  placement,
+  isSelected,
+  onPointerDown,
+}) => {
+  const centerX = placement.xM + placement.widthM / 2;
+  const centerY = placement.yM + placement.heightM / 2;
+  const fontSize = placement.fontSize || 0.8;
+  const color = placement.color || '#1E293B';
+  const fontWeight = placement.fontWeight || 'bold';
+  const text = placement.text || '';
+
+  // Geschatte tekst-afmetingen voor hit area en selectie
+  const estimatedWidth = Math.max(placement.widthM, text.length * fontSize * 0.55);
+  const estimatedHeight = Math.max(placement.heightM, fontSize * 1.4);
+
+  return (
+    <g
+      onPointerDown={(e) => onPointerDown(e, placement)}
+      style={{ cursor: 'grab' }}
+    >
+      {/* Selection highlight */}
+      {isSelected && (
+        <rect
+          x={centerX - estimatedWidth / 2 - 0.1}
+          y={centerY - estimatedHeight / 2 - 0.1}
+          width={estimatedWidth + 0.2}
+          height={estimatedHeight + 0.2}
+          fill="none"
+          stroke="#2563eb"
+          strokeWidth={0.06}
+          strokeDasharray="0.2 0.1"
+          rx={0.1}
+          transform={`rotate(${placement.rotation} ${centerX} ${centerY})`}
+        />
+      )}
+      <text
+        x={centerX}
+        y={centerY}
+        fontSize={fontSize}
+        fill={color}
+        fontWeight={fontWeight}
+        textAnchor="middle"
+        dominantBaseline="middle"
+        transform={`rotate(${placement.rotation} ${centerX} ${centerY})`}
+        style={{ pointerEvents: 'none', userSelect: 'none' }}
+      >
+        {text}
+      </text>
+      {/* Invisible hit area */}
+      <rect
+        x={centerX - estimatedWidth / 2}
+        y={centerY - estimatedHeight / 2}
+        width={estimatedWidth}
+        height={estimatedHeight}
+        fill="transparent"
+        transform={`rotate(${placement.rotation} ${centerX} ${centerY})`}
+      />
+    </g>
+  );
+};
+
+// ---------------------------------------------------------------------------
 // Selection overlay (rotate handle, delete button)
 // ---------------------------------------------------------------------------
 
 const SelectionOverlay = ({ placement, item, venueDimensions, onRotate, onDelete }) => {
-  if (!placement || !item) return null;
+  if (!placement) return null;
+
+  const isText = isTextPlacement(placement);
+  if (!isText && !item) return null;
 
   const centerX = placement.xM + placement.widthM / 2;
   const centerY = placement.yM + placement.heightM / 2;
-  const isFootprint = item.renderMode === 'footprint';
+  const isFootprint = !isText && item?.renderMode === 'footprint';
 
   // Position of the rotate handle (above the item)
-  const handleDistance = isFootprint
+  const handleDistance = isText
     ? Math.max(placement.widthM, placement.heightM) / 2 + 0.8
-    : Math.max(getMinSymbolSize(venueDimensions), placement.widthM) / 2 + 0.8;
+    : isFootprint
+      ? Math.max(placement.widthM, placement.heightM) / 2 + 0.8
+      : Math.max(getMinSymbolSize(venueDimensions), placement.widthM) / 2 + 0.8;
 
   const rad = ((placement.rotation - 90) * Math.PI) / 180;
   const handleX = centerX + Math.cos(rad) * handleDistance;
@@ -478,7 +551,10 @@ export const PlattegrondCanvas = ({
   // -------------------------------------------------------------------------
 
   const selectedPlacement = placements.find((p) => p.id === selectedPlacementId);
-  const selectedItem = selectedPlacement ? inventoryLookup[selectedPlacement.inventoryItemId] : null;
+  const selectedIsText = isTextPlacement(selectedPlacement);
+  const selectedItem = selectedPlacement && !selectedIsText
+    ? inventoryLookup[selectedPlacement.inventoryItemId]
+    : null;
 
   return (
     <svg
@@ -511,19 +587,31 @@ export const PlattegrondCanvas = ({
       {/* Placements (sorted by zIndex) */}
       {[...placements]
         .sort((a, b) => (a.zIndex || 0) - (b.zIndex || 0))
-        .map((placement) => (
-          <PlacementElement
-            key={placement.id}
-            placement={placement}
-            item={inventoryLookup[placement.inventoryItemId]}
-            isSelected={placement.id === selectedPlacementId}
-            onPointerDown={handlePlacementPointerDown}
-            minSymbolSize={getMinSymbolSize(venueDimensions)}
-          />
-        ))}
+        .map((placement) => {
+          if (isTextPlacement(placement)) {
+            return (
+              <TextPlacementElement
+                key={placement.id}
+                placement={placement}
+                isSelected={placement.id === selectedPlacementId}
+                onPointerDown={handlePlacementPointerDown}
+              />
+            );
+          }
+          return (
+            <PlacementElement
+              key={placement.id}
+              placement={placement}
+              item={inventoryLookup[placement.inventoryItemId]}
+              isSelected={placement.id === selectedPlacementId}
+              onPointerDown={handlePlacementPointerDown}
+              minSymbolSize={getMinSymbolSize(venueDimensions)}
+            />
+          );
+        })}
 
       {/* Selection overlay with rotate handle */}
-      {!readOnly && selectedPlacement && selectedItem && (
+      {!readOnly && selectedPlacement && (selectedItem || selectedIsText) && (
         <SelectionOverlay
           placement={selectedPlacement}
           item={selectedItem}
