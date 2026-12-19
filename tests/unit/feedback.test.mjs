@@ -40,6 +40,8 @@ describe('feedback form configuration', () => {
     assert.match(source, /target="_blank"/);
     assert.match(source, /rel="noopener"/);
     assert.doesNotMatch(source, /rel="noreferrer"/);
+    assert.doesNotMatch(source, /activeringsmail/);
+    assert.match(source, /nieuw tabblad/);
     const html = readSource('../../index.html');
     assert.match(html, /<meta name="referrer" content="origin" \/>/);
   });

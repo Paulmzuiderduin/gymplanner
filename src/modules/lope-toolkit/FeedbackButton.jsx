@@ -230,7 +230,7 @@ export const FeedbackButton = ({ feature = false }) => {
                 {emailCopyStatus === 'error' && ' Kopiëren niet gelukt; selecteer het adres handmatig.'}
               </p>
               <p className="text-xs text-slate-500">
-                Na verzenden opent FormSubmit in een nieuw tabblad; de app blijft open. Bij de eerste inzending kan FormSubmit een activeringsmail naar {FEEDBACK_EMAIL} sturen.
+                Na verzenden opent FormSubmit in een nieuw tabblad; de app blijft open.
               </p>
             </form>
           </div>
