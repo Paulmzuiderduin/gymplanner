@@ -34,3 +34,44 @@ export const navigationToHash = (value) => {
   if (navigation.standalone) return '#/tekenprogramma';
   return navigation.tab === 'lvf' ? '#/planner/lvf' : '#/planner';
 };
+
+export const NAVIGATION_STORAGE_KEY = 'gymplanner-navigation';
+
+const getSessionStorage = () => {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window.sessionStorage;
+  } catch {
+    return null;
+  }
+};
+
+export const readStoredNavigation = (storage = getSessionStorage()) => {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(NAVIGATION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
+    if (parsed.view !== 'landing' && parsed.view !== 'planner') return null;
+    return normalizeNavigation(parsed);
+  } catch {
+    return null;
+  }
+};
+
+export const storeNavigation = (value, storage = getSessionStorage()) => {
+  if (!storage) return;
+  try {
+    storage.setItem(NAVIGATION_STORAGE_KEY, JSON.stringify(normalizeNavigation(value)));
+  } catch {
+    // Private browsing and storage quotas must not break navigation.
+  }
+};
+
+/** URL heeft voorrang; zonder hash herstellen we de laatste pagina in deze tab. */
+export const readInitialNavigation = (hash, storage) => {
+  const currentHash = hash ?? (typeof window !== 'undefined' ? window.location.hash : '');
+  if (currentHash && currentHash !== '#') return readNavigation(currentHash);
+  return readStoredNavigation(storage) || readNavigation('');
+};

@@ -6,17 +6,26 @@ import {
   DEFAULT_NAVIGATION,
   normalizeNavigation,
   navigationToHash,
+  readInitialNavigation,
   readNavigation,
+  storeNavigation,
 } from './navigation.js';
 
 const App = () => {
-  const [navigation, setNavigation] = useState(() => readNavigation());
+  const [navigation, setNavigation] = useState(() => readInitialNavigation());
   const navigationRef = useRef(navigation);
 
   useEffect(() => {
+    const initial = navigationRef.current;
+    storeNavigation(initial);
+    if ((!window.location.hash || window.location.hash === '#') && initial.view === 'planner') {
+      window.history.replaceState(null, '', navigationToHash(initial));
+    }
+
     const syncNavigation = () => {
       const next = readNavigation();
       navigationRef.current = next;
+      storeNavigation(next);
       setNavigation(next);
     };
     window.addEventListener('popstate', syncNavigation);
@@ -33,6 +42,7 @@ const App = () => {
       typeof update === 'function' ? update(current) : { ...current, ...update },
     );
     navigationRef.current = next;
+    storeNavigation(next);
     setNavigation(next);
 
     const hash = navigationToHash(next);
