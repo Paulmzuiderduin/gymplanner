@@ -1,22 +1,25 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { useForm, ValidationError } from '@formspree/react';
 import { Copy, MessageSquare, Send, X } from 'lucide-react';
 import {
   FEEDBACK_EMAIL,
-  FEEDBACK_FORM_ACTION,
   FEEDBACK_SUBJECT,
   FEATURE_SUBJECT,
+  FORMSPREE_ENDPOINT,
+  FORMSPREE_FORM_ID,
 } from './feedbackConfig';
 
 /**
- * Simpele feedbackdialoog voor de statische app.
+ * Feedbackdialoog voor de React-app.
  *
- * FormSubmit verwerkt het formulier en mailt de inzending naar het geconfigureerde
- * adres. Er is geen backend, API-key of frontend-geheim nodig. De eerste echte
- * inzending start de eenmalige verificatie van FormSubmit.
+ * Formspree verwerkt de inzending via AJAX. Er is geen eigen backend nodig;
+ * het form-endpoint is openbaar en bevat geen geheime API-sleutel.
  */
 export const FeedbackButton = ({ feature = false }) => {
   const [open, setOpen] = useState(false);
   const [emailCopyStatus, setEmailCopyStatus] = useState('idle');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
   const dialogRef = useRef(null);
   const feedbackRef = useRef(null);
   const isFeature = feature;
@@ -33,6 +36,16 @@ export const FeedbackButton = ({ feature = false }) => {
   const pageUrl = typeof window === 'undefined'
     ? ''
     : `${window.location.origin}${window.location.pathname}`;
+  const [formState, submitForm, resetForm] = useForm(FORMSPREE_FORM_ID);
+  const busy = isSubmitting || formState.submitting;
+
+  const openDialog = () => {
+    setEmailCopyStatus('idle');
+    setSubmitError('');
+    resetForm();
+    setOpen(true);
+  };
+  const closeDialog = () => setOpen(false);
 
   const copyEmail = async () => {
     try {
@@ -60,6 +73,22 @@ export const FeedbackButton = ({ feature = false }) => {
     }
   };
 
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (busy) return;
+    const data = new FormData(event.currentTarget);
+    setIsSubmitting(true);
+    setSubmitError('');
+    try {
+      await submitForm(data);
+    } catch {
+      setSubmitError('Verzenden mislukt. Controleer je verbinding en probeer het opnieuw.');
+      resetForm();
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
   useEffect(() => {
     if (!open) return undefined;
     const previousActiveElement = document.activeElement;
@@ -68,7 +97,7 @@ export const FeedbackButton = ({ feature = false }) => {
     const handleKeyDown = (event) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        setOpen(false);
+        closeDialog();
         return;
       }
       if (event.key !== 'Tab') return;
@@ -105,10 +134,7 @@ export const FeedbackButton = ({ feature = false }) => {
     <>
       <button
         type="button"
-        onClick={() => {
-          setEmailCopyStatus('idle');
-          setOpen(true);
-        }}
+        onClick={openDialog}
         aria-haspopup="dialog"
         className="flex items-center gap-2 rounded-full border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"
       >
@@ -120,7 +146,7 @@ export const FeedbackButton = ({ feature = false }) => {
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
           onMouseDown={(event) => {
-            if (event.target === event.currentTarget) setOpen(false);
+            if (event.target === event.currentTarget) closeDialog();
           }}
         >
           <div
@@ -141,7 +167,7 @@ export const FeedbackButton = ({ feature = false }) => {
               </div>
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={closeDialog}
                 aria-label={isFeature ? 'Featureaanvraag sluiten' : 'Feedbackdialoog sluiten'}
                 className="rounded-full p-1 text-slate-500 transition hover:bg-slate-100 hover:text-slate-800"
               >
@@ -150,21 +176,18 @@ export const FeedbackButton = ({ feature = false }) => {
             </div>
 
             <form
-              action={FEEDBACK_FORM_ACTION}
+              action={FORMSPREE_ENDPOINT}
               method="POST"
-              target="_blank"
-              rel="noopener"
+              onSubmit={handleSubmit}
               className="mt-5 space-y-4"
             >
               <input type="hidden" name="_subject" value={subject} />
-              <input type="hidden" name="_template" value="table" />
-              <input type="hidden" name="_url" value={pageUrl} />
-              <input type="hidden" name="_captcha" value="false" />
               <input type="hidden" name="type" value={isFeature ? 'feature' : 'feedback'} />
               <input type="hidden" name="bron" value="Gymplanner webapp" />
+              <input type="hidden" name="pagina" value={pageUrl} />
               <input
                 type="text"
-                name="_honey"
+                name="_gotcha"
                 tabIndex={-1}
                 autoComplete="off"
                 aria-hidden="true"
@@ -175,10 +198,11 @@ export const FeedbackButton = ({ feature = false }) => {
                 Naam <span className="text-xs font-normal text-slate-500">(optioneel)</span>
                 <input
                   type="text"
-                  name="naam"
+                  name="name"
                   autoComplete="name"
                   className="rounded-lg border-slate-300 text-sm shadow-sm focus:border-blue-400 focus:ring-blue-400"
                 />
+                <ValidationError field="name" errors={formState.errors} className="text-xs text-rose-600" />
               </label>
 
               <label className="grid gap-1 text-sm font-medium text-slate-700">
@@ -189,32 +213,45 @@ export const FeedbackButton = ({ feature = false }) => {
                   autoComplete="email"
                   className="rounded-lg border-slate-300 text-sm shadow-sm focus:border-blue-400 focus:ring-blue-400"
                 />
+                <ValidationError field="email" errors={formState.errors} className="text-xs text-rose-600" />
               </label>
 
               <label className="grid gap-1 text-sm font-medium text-slate-700">
                 {fieldLabel}
                 <textarea
                   ref={feedbackRef}
-                  name="feedback"
+                  name="message"
                   required
                   maxLength={2000}
                   rows={5}
                   placeholder={placeholder}
                   className="rounded-lg border-slate-300 text-sm shadow-sm focus:border-blue-400 focus:ring-blue-400"
                 />
+                <ValidationError field="message" errors={formState.errors} className="text-xs text-rose-600" />
               </label>
 
+              <ValidationError errors={formState.errors} className="text-sm text-rose-600" />
+              {submitError && (
+                <p role="alert" className="text-sm text-rose-600">{submitError}</p>
+              )}
+              {formState.succeeded && (
+                <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm font-medium text-emerald-800">
+                  Je bericht is verzonden. Bedankt!
+                </p>
+              )}
+
               <p className="text-xs leading-relaxed text-slate-500">
-                {isFeature ? 'Je featureaanvraag' : 'Je feedback'} wordt via FormSubmit naar {FEEDBACK_EMAIL} gestuurd. Deel geen gevoelige persoonsgegevens.
+                {isFeature ? 'Je featureaanvraag' : 'Je feedback'} wordt via Formspree naar {FEEDBACK_EMAIL} gestuurd. Deel geen gevoelige persoonsgegevens.
               </p>
 
               <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="submit"
-                  className="flex items-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-700"
+                  disabled={busy || formState.succeeded}
+                  className="flex items-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-slate-700 disabled:cursor-not-allowed disabled:opacity-60"
                 >
                   <Send size={15} />
-                  {submitLabel}
+                  {busy ? 'Verzenden...' : formState.succeeded ? 'Verzonden' : submitLabel}
                 </button>
                 <button
                   type="button"
@@ -231,7 +268,7 @@ export const FeedbackButton = ({ feature = false }) => {
                 {emailCopyStatus === 'error' && ' Kopiëren niet gelukt; selecteer het adres handmatig.'}
               </p>
               <p className="text-xs text-slate-500">
-                Na verzenden opent FormSubmit in een nieuw tabblad; de app blijft open.
+                Verzenden via Formspree; je blijft op deze pagina.
               </p>
             </form>
           </div>
