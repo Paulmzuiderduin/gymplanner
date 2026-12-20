@@ -27,12 +27,22 @@ const clone = (value) => {
   return JSON.parse(JSON.stringify(value));
 };
 
-const App = ({ initialStandalone = false, onHome }) => {
+const App = ({
+  initialStandalone = false,
+  initialTab = 'planner',
+  activeTab: controlledActiveTab,
+  showStandalone: controlledShowStandalone,
+  onActiveTabChange,
+  onShowStandaloneChange,
+  onHome,
+}) => {
   const [data, setData] = useState(createEmptyData());
   const [loading, setLoading] = useState(true);
   const [activeLessonId, setActiveLessonId] = useState('');
-  const [activeTab, setActiveTab] = useState('planner');
-  const [showStandalone, setShowStandalone] = useState(initialStandalone);
+  const [internalActiveTab, setInternalActiveTab] = useState(initialTab);
+  const [internalShowStandalone, setInternalShowStandalone] = useState(initialStandalone);
+  const activeTab = controlledActiveTab ?? internalActiveTab;
+  const showStandalone = controlledShowStandalone ?? internalShowStandalone;
   const [toast, setToast] = useState('');
   const [saveError, setSaveError] = useState('');
   const [exporting, setExporting] = useState(null); // null | 'pdf' | 'docx'
@@ -43,6 +53,18 @@ const App = ({ initialStandalone = false, onHome }) => {
   const toastTimerRef = useRef(null);
   const saveTimerRef = useRef(null);
   const exportDialogRef = useRef(null);
+
+  const setActiveTab = (next) => {
+    const value = typeof next === 'function' ? next(activeTab) : next;
+    if (controlledActiveTab === undefined) setInternalActiveTab(value);
+    onActiveTabChange?.(value);
+  };
+
+  const setShowStandalone = (next) => {
+    const value = typeof next === 'function' ? next(showStandalone) : next;
+    if (controlledShowStandalone === undefined) setInternalShowStandalone(value);
+    onShowStandaloneChange?.(value);
+  };
 
   const saveData = async (value) => {
     try {

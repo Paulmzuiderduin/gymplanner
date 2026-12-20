@@ -30,7 +30,7 @@ describe('GymPlanner brand and home navigation', () => {
     const planner = read('src/modules/lope-toolkit/NewApp.jsx');
     const landing = read('src/LandingPage.jsx');
 
-    assert.ok(app.includes("onHome={() => setView('landing')}"));
+    assert.ok(app.includes('onHome={() => navigate(DEFAULT_NAVIGATION)}'));
     assert.ok(planner.includes('href="/"'));
     assert.ok(planner.includes('onHome();'));
     assert.ok(planner.includes('src="/logo-mark.svg"'));
