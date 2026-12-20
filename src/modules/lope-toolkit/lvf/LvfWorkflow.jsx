@@ -318,7 +318,6 @@ const PhasePlattegrondPreview = ({
           inventoryLookup={inventoryLookup}
           activeLineModes={activeLineModes}
           title={`Plattegrond ${phaseLabel}`}
-          subtitle={`${placements.length} materiaal${placements.length !== 1 ? 'en' : ''} geplaatst`}
         />
       ) : (
         <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-center">
