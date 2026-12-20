@@ -102,7 +102,7 @@ const MaterialenLijst = ({ placements, inventoryLookup, title = 'Materialen' }) 
         <caption className="sr-only">Benodigde materialen en aantallen</caption>
         <thead>
           <tr className="border-b border-slate-200 text-left text-slate-600">
-            <th scope="col" className="py-1 pr-2 font-semibold">Materieel</th>
+            <th scope="col" className="py-1 pr-2 font-semibold">Materialen</th>
             <th scope="col" className="py-1 text-right font-semibold">Aantal</th>
           </tr>
         </thead>

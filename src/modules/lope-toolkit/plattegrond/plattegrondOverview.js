@@ -75,7 +75,7 @@ export const renderPlattegrondOverview = (model, viewBox, y) => {
       const x = viewBox.x + column * columnWidth + fontSize * 0.5;
       const entryY = startY + row * lineHeight;
       const item = entry.item;
-      const name = String(item.nameNl || item.name || item.inventoryItemId || 'Materieel');
+      const name = String(item.nameNl || item.name || item.inventoryItemId || 'Materialen');
       const label = truncate(name, maxLabelCharacters);
       const glyphSize = fontSize * 0.9;
       return `<g><title>${escapeXml(`${name} — ${entry.quantity}×`)}</title>${itemGlyphToSvgString(item, {
