@@ -75,3 +75,29 @@ export const readInitialNavigation = (hash, storage) => {
   if (currentHash && currentHash !== '#') return readNavigation(currentHash);
   return readStoredNavigation(storage) || readNavigation('');
 };
+
+export const PLANNER_PHASES = Object.freeze(['inleiding', 'kern', 'afsluiting']);
+export const DEFAULT_PLANNER_PHASE = 'inleiding';
+export const PLANNER_PHASE_STORAGE_KEY = 'gymplanner-planner-phase';
+
+export const normalizePlannerPhase = (value) => (
+  PLANNER_PHASES.includes(value) ? value : DEFAULT_PLANNER_PHASE
+);
+
+export const readPlannerPhase = (storage = getSessionStorage()) => {
+  if (!storage) return DEFAULT_PLANNER_PHASE;
+  try {
+    return normalizePlannerPhase(storage.getItem(PLANNER_PHASE_STORAGE_KEY));
+  } catch {
+    return DEFAULT_PLANNER_PHASE;
+  }
+};
+
+export const storePlannerPhase = (value, storage = getSessionStorage()) => {
+  if (!storage) return;
+  try {
+    storage.setItem(PLANNER_PHASE_STORAGE_KEY, normalizePlannerPhase(value));
+  } catch {
+    // Navigation must continue even when session storage is unavailable.
+  }
+};

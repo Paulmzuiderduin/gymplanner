@@ -16,6 +16,11 @@ import { storage } from './storage';
 import { venuePreferences } from './venuePreferences';
 import { venueLookup } from './plattegrond/venueLines';
 import { formatLessonDate } from './calculations';
+import {
+  normalizePlannerPhase,
+  readPlannerPhase,
+  storePlannerPhase,
+} from '../../navigation.js';
 
 const TABS = [
   { id: 'planner', label: 'Plattegrond', icon: Move3D },
@@ -46,13 +51,21 @@ const App = ({
   const [toast, setToast] = useState('');
   const [saveError, setSaveError] = useState('');
   const [exporting, setExporting] = useState(null); // null | 'pdf' | 'docx'
-  const [plannerPhase, setPlannerPhase] = useState('inleiding');
+  const [plannerPhase, setInternalPlannerPhase] = useState(() => readPlannerPhase());
   const [lvfOpenSections, setLvfOpenSections] = useState(() => ({
     ...DEFAULT_LVF_OPEN_SECTIONS,
   }));
   const toastTimerRef = useRef(null);
   const saveTimerRef = useRef(null);
   const exportDialogRef = useRef(null);
+
+  const setPlannerPhase = (next) => {
+    const value = normalizePlannerPhase(
+      typeof next === 'function' ? next(plannerPhase) : next,
+    );
+    setInternalPlannerPhase(value);
+    storePlannerPhase(value);
+  };
 
   const setActiveTab = (next) => {
     const value = typeof next === 'function' ? next(activeTab) : next;
