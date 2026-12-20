@@ -446,8 +446,12 @@ const buildHeaderTable = (lvf, config) => {
 const buildOrganisatieRows = async (lesson, sectionKey, venue, venueDimensions, labelSpan, imageSpan, totalCols, renderPlattegrond = renderPlattegrondToPng, columns = null) => {
   const rows = [];
   const placements = getSectionPlacements(lesson, sectionKey);
+  const customPlattegrond = lesson?.lvf?.[sectionKey]?.organisatie?.customPlattegrond;
+  const hasCustomPlattegrond = isPngDataUrl(customPlattegrond?.dataUrl)
+    && Number(customPlattegrond?.width) > 0
+    && Number(customPlattegrond?.height) > 0;
 
-  if (placements.length === 0) {
+  if (placements.length === 0 && !hasCustomPlattegrond) {
     rows.push(
       new TableRow({
         children: [
@@ -469,63 +473,72 @@ const buildOrganisatieRows = async (lesson, sectionKey, venue, venueDimensions, 
     return rows;
   }
 
-  // Render plattegrond als PNG
-  let imageCell;
-  try {
-    const viewBox = getPlattegrondViewBox({
-      venue,
-      venueDimensions,
-      activeLineModes: lesson.activeLineModes,
-    });
-    const pngDataUrl = await renderPlattegrond({
-      venue,
-      venueDimensions,
-      placements,
-      inventoryLookup,
-      width: 1000,
-      activeLineModes: lesson.activeLineModes,
-    });
-
-    const base64 = dataUrlToBase64(pngDataUrl);
-    if (base64) {
-      const imageBytes = base64ToUint8Array(base64);
-      const aspectRatio = normalizeImageAspectRatio(viewBox.height / viewBox.width);
-      const scaledColumns = columns
-        ? fitColumns(columns)
-        : Array.from({ length: totalCols }, () => CONTENT_WIDTH / totalCols);
-      const imageCellDxA = scaledColumns
-        .slice(labelSpan, labelSpan + imageSpan)
-        .reduce((total, value) => total + value, 0);
-      const availableImageWidth = Number.isFinite(imageCellDxA)
-        ? Math.max(1, imageCellDxA - 240)
-        : 1;
-      const maxImageWidthPx = Math.max(1, Math.floor(availableImageWidth / 1440 * 96));
-      const { width: imgWidth, height: imgHeight } = fitImageToPixelBox({
-        preferredWidthPx: 400,
-        aspectRatio,
-        maxWidthPx: maxImageWidthPx,
-        maxHeightPx: 900,
+  // Een eigen upload heeft voorrang op de gegenereerde plattegrond.
+  let pngDataUrl = null;
+  let aspectRatio = 1;
+  if (hasCustomPlattegrond) {
+    pngDataUrl = customPlattegrond.dataUrl;
+    aspectRatio = normalizeImageAspectRatio(
+      Number(customPlattegrond.height) / Number(customPlattegrond.width),
+    );
+  } else {
+    try {
+      const viewBox = getPlattegrondViewBox({
+        venue,
+        venueDimensions,
+        activeLineModes: lesson.activeLineModes,
       });
-
-      imageCell = new TableCell({
-        columnSpan: imageSpan,
-        borders: BORDER_NONE,
-        margins: CELL_MARGINS,
-        children: [
-          new Paragraph({
-            alignment: AlignmentType.CENTER,
-            children: [
-              new ImageRun({
-                data: imageBytes,
-                transformation: { width: imgWidth, height: imgHeight },
-              }),
-            ],
-          }),
-        ],
+      pngDataUrl = await renderPlattegrond({
+        venue,
+        venueDimensions,
+        placements,
+        inventoryLookup,
+        width: 1000,
+        activeLineModes: lesson.activeLineModes,
       });
+      aspectRatio = normalizeImageAspectRatio(viewBox.height / viewBox.width);
+    } catch (error) {
+      console.error('Failed to render plattegrond for docx:', error);
     }
-  } catch (error) {
-    console.error('Failed to render plattegrond for docx:', error);
+  }
+
+  let imageCell;
+  const base64 = dataUrlToBase64(pngDataUrl);
+  if (base64) {
+    const imageBytes = base64ToUint8Array(base64);
+    const scaledColumns = columns
+      ? fitColumns(columns)
+      : Array.from({ length: totalCols }, () => CONTENT_WIDTH / totalCols);
+    const imageCellDxA = scaledColumns
+      .slice(labelSpan, labelSpan + imageSpan)
+      .reduce((total, value) => total + value, 0);
+    const availableImageWidth = Number.isFinite(imageCellDxA)
+      ? Math.max(1, imageCellDxA - 240)
+      : 1;
+    const maxImageWidthPx = Math.max(1, Math.floor(availableImageWidth / 1440 * 96));
+    const { width: imgWidth, height: imgHeight } = fitImageToPixelBox({
+      preferredWidthPx: 400,
+      aspectRatio,
+      maxWidthPx: maxImageWidthPx,
+      maxHeightPx: 900,
+    });
+
+    imageCell = new TableCell({
+      columnSpan: imageSpan,
+      borders: BORDER_NONE,
+      margins: CELL_MARGINS,
+      children: [
+        new Paragraph({
+          alignment: AlignmentType.CENTER,
+          children: [
+            new ImageRun({
+              data: imageBytes,
+              transformation: { width: imgWidth, height: imgHeight },
+            }),
+          ],
+        }),
+      ],
+    });
   }
 
   if (!imageCell) {
@@ -567,7 +580,9 @@ const buildOrganisatieRows = async (lesson, sectionKey, venue, venueDimensions, 
             }),
             new Paragraph({
               children: [
-                textRun(`Schaal: ${venueDimensions.width} × ${venueDimensions.height} meter`, {
+                textRun(hasCustomPlattegrond
+                  ? `Eigen upload: ${customPlattegrond.fileName || 'eigen-plattegrond.png'}`
+                  : `Schaal: ${venueDimensions.width} × ${venueDimensions.height} meter`, {
                   size: 14,
                   color: '999999',
                   italics: true,
@@ -581,6 +596,8 @@ const buildOrganisatieRows = async (lesson, sectionKey, venue, venueDimensions, 
       ],
     })
   );
+
+  if (placements.length === 0) return rows;
 
   // Legenda + Materialen data verzamelen
   const usedItems = new Map();

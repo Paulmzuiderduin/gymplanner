@@ -18,6 +18,7 @@ import {
   getFormatConfig,
   getSvsCriteria,
 } from './lvfFormats.js';
+import { normalizeCustomPlattegrond } from './customPlattegrond.js';
 
 export {
   LVF_FORMATS,
@@ -160,6 +161,7 @@ export const createArrangement = (label = '') => ({
 export const createOrganisatie = () => ({
   placements: [],
   notities: '',
+  customPlattegrond: null,
 });
 
 export const createInleiding = () => ({
@@ -387,6 +389,7 @@ const normalizeOrganisatie = (raw) => {
     ...input,
     notities: textValue(input.notities),
     placements: asArray(input.placements).filter((placement) => placement && typeof placement === 'object'),
+    customPlattegrond: normalizeCustomPlattegrond(input.customPlattegrond),
   };
 };
 

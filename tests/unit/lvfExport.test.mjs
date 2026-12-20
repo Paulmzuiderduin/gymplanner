@@ -23,6 +23,10 @@ import {
   fitImageToPixelBox,
 } from '../../src/modules/lope-toolkit/lvf/lvfPdfLayout.js';
 import { INVENTORY_ITEMS } from '../../src/modules/lope-toolkit/inventory.js';
+import {
+  normalizeCustomPlattegrond,
+  validateCustomPlattegrondFile,
+} from '../../src/modules/lope-toolkit/lvf/customPlattegrond.js';
 
 const FORMATS = ['propedeuse-n1', 'hoofdfase-1-n2', 'hoofdfase-2-n3', 'hoofdfase-3-n4'];
 const TINY_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
@@ -177,6 +181,7 @@ const buildDocx = async (lesson, { renderer = async () => null, lvf = lesson.lvf
   const zip = unzipSync(buffer);
   return {
     buffer,
+    media: Object.keys(zip).filter((name) => name.startsWith('word/media/')),
     xml: strFromU8(zip['word/document.xml']),
     footer: zip['word/footer1.xml'] ? strFromU8(zip['word/footer1.xml']) : '',
     warnings: doc.__lvfWarnings || [],
@@ -235,6 +240,66 @@ const docxOrganisationSpans = (table) => {
   assert.ok(row, 'organisation row missing');
   return [...row.matchAll(/<w:gridSpan w:val="(\d+)"/g)].map((match) => Number(match[1]));
 };
+
+describe('LVF eigen plattegrond', () => {
+  it('valideert het bestandstype, de grootte en een leeg bestand', () => {
+    assert.equal(validateCustomPlattegrondFile({ type: 'image/png', size: 123 }), '');
+    assert.equal(validateCustomPlattegrondFile({ type: 'image/jpeg', size: 123 }), '');
+    assert.equal(validateCustomPlattegrondFile({ type: 'image/webp', size: 123 }), '');
+    assert.match(validateCustomPlattegrondFile({ type: 'image/gif', size: 123 }), /PNG/);
+    assert.match(
+      validateCustomPlattegrondFile({ type: 'image/png', size: 5 * 1024 * 1024 + 1 }),
+      /5 MB/,
+    );
+    assert.match(validateCustomPlattegrondFile({ type: 'image/png', size: 0 }), /leeg/);
+  });
+
+  it('normaliseert alleen bruikbare PNG-uploads', () => {
+    const normalized = normalizeCustomPlattegrond({
+      dataUrl: TINY_PNG,
+      fileName: 'eigen-plattegrond.png',
+      width: 1200,
+      height: 800,
+    });
+    assert.equal(normalized.dataUrl, TINY_PNG);
+    assert.equal(normalized.fileName, 'eigen-plattegrond.png');
+    assert.equal(normalized.width, 1200);
+    assert.equal(normalized.height, 800);
+    assert.equal(normalizeCustomPlattegrond({ dataUrl: 'data:image/jpeg;base64,abc', width: 1, height: 1 }), null);
+    assert.equal(normalizeCustomPlattegrond({ dataUrl: TINY_PNG, width: 0, height: 1 }), null);
+    assert.equal(normalizeCustomPlattegrond(null), null);
+  });
+
+  it('gebruikt eigen uploads in PDF en DOCX zonder gegenereerde renderer', async () => {
+    const lesson = makeLesson('hoofdfase-2-n3');
+    for (const phase of ['inleiding', 'kern', 'afsluiting']) {
+      lesson.lvf[phase].organisatie.customPlattegrond = {
+        dataUrl: TINY_PNG,
+        fileName: `eigen-${phase}.png`,
+        width: 1,
+        height: 2,
+      };
+    }
+    let rendererCalls = 0;
+    const renderer = async () => {
+      rendererCalls += 1;
+      throw new Error('gegenereerde renderer mag niet worden gebruikt');
+    };
+    const [{ records }, docx] = await Promise.all([
+      buildPdf(lesson, { renderer }),
+      buildDocx(lesson, { renderer }),
+    ]);
+    assert.equal(rendererCalls, 0);
+    assert.equal(records.images.length, 3);
+    assert.ok(!allText(records).includes('[Plattegrond kon niet worden gegenereerd]'));
+    assert.ok(!allText(records).includes('Geen materialen geplaatst voor deze fase.'));
+    assert.ok(docx.media.length >= 1);
+    for (const phase of ['inleiding', 'kern', 'afsluiting']) {
+      assert.ok(docx.xml.includes(`Eigen upload: eigen-${phase}.png`));
+    }
+    assert.ok(!docx.xml.includes('[Plattegrond kon niet worden gegenereerd]'));
+  });
+});
 
 describe('LVF PDF export', () => {
   it('paginates long text without losing markers or crossing margins', async () => {

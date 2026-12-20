@@ -235,41 +235,55 @@ const buildOrganisatieRows = async (
   renderPlattegrond,
 ) => {
   const placements = getSectionPlacements(lesson, sectionKey) || [];
-  if (placements.length === 0) {
+  const customPlattegrond = lesson?.lvf?.[sectionKey]?.organisatie?.customPlattegrond;
+  const hasCustomPlattegrond = isPngDataUrl(customPlattegrond?.dataUrl)
+    && Number(customPlattegrond?.width) > 0
+    && Number(customPlattegrond?.height) > 0;
+  if (placements.length === 0 && !hasCustomPlattegrond) {
     return [row(cell([
       text('Geen materialen geplaatst voor deze fase.', { size: 9, italic: true, color: '#999999' }),
     ], totalCols))];
   }
 
-  let imageParagraph;
-  try {
-    const viewBox = getPlattegrondViewBox({
-      venue,
-      venueDimensions,
-      activeLineModes: lesson.activeLineModes,
-    });
-    const pngDataUrl = await renderPlattegrond({
-      venue,
-      venueDimensions,
-      placements,
-      inventoryLookup,
-      width: 1000,
-      activeLineModes: lesson.activeLineModes,
-    });
-    if (isPngDataUrl(pngDataUrl)) {
-      imageParagraph = {
-        type: 'image',
-        dataUrl: pngDataUrl,
-        aspectRatio: normalizeImageAspectRatio(viewBox.height / viewBox.width),
-        widthMm: 400 / 96 * 25.4,
-        maxHeightMm: 900 / 96 * 25.4,
-        align: 'center',
-      };
+  let pngDataUrl = null;
+  let aspectRatio = 1;
+  if (hasCustomPlattegrond) {
+    pngDataUrl = customPlattegrond.dataUrl;
+    aspectRatio = normalizeImageAspectRatio(
+      Number(customPlattegrond.height) / Number(customPlattegrond.width),
+    );
+  } else {
+    try {
+      const viewBox = getPlattegrondViewBox({
+        venue,
+        venueDimensions,
+        activeLineModes: lesson.activeLineModes,
+      });
+      pngDataUrl = await renderPlattegrond({
+        venue,
+        venueDimensions,
+        placements,
+        inventoryLookup,
+        width: 1000,
+        activeLineModes: lesson.activeLineModes,
+      });
+      aspectRatio = normalizeImageAspectRatio(viewBox.height / viewBox.width);
+    } catch (error) {
+      console.error('Failed to render plattegrond for PDF:', error);
     }
-  } catch (error) {
-    console.error('Failed to render plattegrond for PDF:', error);
   }
-  if (!imageParagraph) {
+
+  let imageParagraph;
+  if (isPngDataUrl(pngDataUrl)) {
+    imageParagraph = {
+      type: 'image',
+      dataUrl: pngDataUrl,
+      aspectRatio,
+      widthMm: 400 / 96 * 25.4,
+      maxHeightMm: 900 / 96 * 25.4,
+      align: 'center',
+    };
+  } else {
     imageParagraph = text('[Plattegrond kon niet worden gegenereerd]', {
       size: 9,
       color: '#CC0000',
@@ -285,7 +299,9 @@ const buildOrganisatieRows = async (
         color: '#666666',
         after: 1.2,
       }),
-      text(`Schaal: ${venueDimensions.width} × ${venueDimensions.height} meter`, {
+      text(hasCustomPlattegrond
+        ? `Eigen upload: ${customPlattegrond.fileName || 'eigen-plattegrond.png'}`
+        : `Schaal: ${venueDimensions.width} × ${venueDimensions.height} meter`, {
         size: 7,
         italic: true,
         color: '#999999',
@@ -294,27 +310,29 @@ const buildOrganisatieRows = async (
     cell([imageParagraph], imageSpan),
   )];
 
-  const { usedItems, aggregated } = collectMaterials(placements);
-  const legendaParagraphs = [
-    text('Legenda:', { size: 9, bold: true, color: '#444444', after: 0.7 }),
-    ...[...usedItems.values()].map((item) => text(item.nameNl, {
-      size: 8,
-      prefix: '• ',
-      prefixBold: false,
-      after: 0.4,
-    })),
-  ];
-  const materialenParagraphs = [
-    text('Materialen:', { size: 9, bold: true, color: '#444444', after: 0.7 }),
-    ...[...aggregated.values()]
-      .sort((a, b) => a.item.nameNl.localeCompare(b.item.nameNl, 'nl'))
-      .map(({ item, quantity }) => text(`${item.nameNl} — ${quantity}×`, { size: 8, after: 0.4 })),
-  ];
-  const halfSpan = Math.floor(totalCols / 2);
-  rows.push(row(
-    cell(legendaParagraphs, halfSpan),
-    cell(materialenParagraphs, totalCols - halfSpan),
-  ));
+  if (placements.length > 0) {
+    const { usedItems, aggregated } = collectMaterials(placements);
+    const legendaParagraphs = [
+      text('Legenda:', { size: 9, bold: true, color: '#444444', after: 0.7 }),
+      ...[...usedItems.values()].map((item) => text(item.nameNl, {
+        size: 8,
+        prefix: '• ',
+        prefixBold: false,
+        after: 0.4,
+      })),
+    ];
+    const materialenParagraphs = [
+      text('Materialen:', { size: 9, bold: true, color: '#444444', after: 0.7 }),
+      ...[...aggregated.values()]
+        .sort((a, b) => a.item.nameNl.localeCompare(b.item.nameNl, 'nl'))
+        .map(({ item, quantity }) => text(`${item.nameNl} — ${quantity}×`, { size: 8, after: 0.4 })),
+    ];
+    const halfSpan = Math.floor(totalCols / 2);
+    rows.push(row(
+      cell(legendaParagraphs, halfSpan),
+      cell(materialenParagraphs, totalCols - halfSpan),
+    ));
+  }
   return rows;
 };
 

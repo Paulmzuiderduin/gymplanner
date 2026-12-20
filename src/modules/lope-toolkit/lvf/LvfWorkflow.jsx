@@ -9,8 +9,10 @@ import {
   Plus,
   Trash2,
   Move3D,
+  Upload,
 } from 'lucide-react';
 import Overzichtstekening from '../plattegrond/Overzichtstekening';
+import { customPlattegrondFromFile, CUSTOM_PLATTEGROND_ACCEPT } from './customPlattegrond';
 import { inventoryLookup } from '../inventory';
 import { venueLookup, VENUE_TEMPLATES } from '../plattegrond/venueLines';
 import {
@@ -259,13 +261,56 @@ const PhasePlattegrondPreview = ({
   activeLineModes,
   onGoToPlanner,
 }) => {
+  const [uploading, setUploading] = useState(false);
+  const [uploadError, setUploadError] = useState('');
   const placements = getSectionPlacements(lesson, sectionKey);
   const organisatie = lvf[sectionKey]?.organisatie || { placements: [], notities: '' };
   const phaseLabel = sectionKey.charAt(0).toUpperCase() + sectionKey.slice(1);
+  const customPlattegrond = organisatie.customPlattegrond;
+
+  const handleUpload = async (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setUploadError('');
+    setUploading(true);
+    try {
+      const uploaded = await customPlattegrondFromFile(file);
+      onUpdateLvf((current) => {
+        if (current[sectionKey]?.organisatie) {
+          current[sectionKey].organisatie.customPlattegrond = uploaded;
+        }
+      });
+    } catch (error) {
+      setUploadError(error.message || 'De upload is mislukt.');
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const removeCustomPlattegrond = () => {
+    setUploadError('');
+    onUpdateLvf((current) => {
+      if (current[sectionKey]?.organisatie) {
+        current[sectionKey].organisatie.customPlattegrond = null;
+      }
+    });
+  };
 
   return (
     <div className="space-y-3">
-      {placements.length > 0 ? (
+      {customPlattegrond ? (
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <img
+            src={customPlattegrond.dataUrl}
+            alt={`Eigen plattegrond ${phaseLabel.toLowerCase()}`}
+            className="max-h-96 w-full object-contain"
+          />
+          <p className="border-t border-slate-100 px-3 py-2 text-[10px] text-slate-500">
+            Eigen upload: {customPlattegrond.fileName}
+          </p>
+        </div>
+      ) : placements.length > 0 ? (
         <Overzichtstekening
           venue={venue}
           venueDimensions={venueDimensions}
@@ -283,13 +328,48 @@ const PhasePlattegrondPreview = ({
         </div>
       )}
 
+      <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="text-xs font-bold text-slate-700">Eigen plattegrond (optioneel)</p>
+            <p className="mt-0.5 text-[10px] text-slate-500">
+              PNG, JPG of WebP, max 5 MB; wordt verkleind naar max 1600 px.
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <label className="flex cursor-pointer items-center gap-1.5 rounded-full bg-slate-900 px-3 py-2 text-xs font-semibold text-white hover:bg-slate-700">
+              <Upload size={13} />
+              {uploading ? 'Bezig...' : customPlattegrond ? 'Vervangen' : 'Uploaden'}
+              <input
+                type="file"
+                accept={CUSTOM_PLATTEGROND_ACCEPT}
+                className="sr-only"
+                disabled={uploading}
+                onChange={handleUpload}
+              />
+            </label>
+            {customPlattegrond && (
+              <button
+                type="button"
+                onClick={removeCustomPlattegrond}
+                className="flex items-center gap-1 rounded-full bg-white px-3 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-100"
+              >
+                <Trash2 size={13} />
+                Verwijderen
+              </button>
+            )}
+          </div>
+        </div>
+        {uploadError && <p role="alert" className="mt-2 text-xs text-red-600">{uploadError}</p>}
+      </div>
+
       <button
         type="button"
         onClick={() => onGoToPlanner(sectionKey)}
         className="flex items-center gap-1.5 rounded-full bg-slate-100 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200"
       >
         <Move3D size={13} />
-        Bewerk in de Plattegrond-tab
+        {customPlattegrond ? 'Bewerk gegenereerde plattegrond' : 'Bewerk in de Plattegrond-tab'}
       </button>
 
       <Field label="Organisatienotities (optioneel)">
