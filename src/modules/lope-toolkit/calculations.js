@@ -1,3 +1,5 @@
+import { clampMaterialPlacementToVenue, getMinSymbolSize } from './plattegrond/plannerUtils.js';
+
 export const clamp = (value, min, max) => {
   return Math.min(Math.max(value, min), max);
 };
@@ -48,7 +50,11 @@ export const percentToMeterPoint = (x, y, venueDimensions) => {
 };
 
 export const createPlacement = ({ item, venueDimensions, xM, yM, quantity = 1 }) => {
-  const size = getPlacementMeterSize(item);
+  const baseSize = getPlacementMeterSize(item);
+  const symbolSize = getMinSymbolSize(venueDimensions);
+  const size = baseSize.renderMode === 'footprint'
+    ? baseSize
+    : { ...baseSize, widthM: symbolSize, heightM: symbolSize };
   const maxX = Math.max(0, venueDimensions.width - size.widthM);
   const maxY = Math.max(0, venueDimensions.height - size.heightM);
   const clampedX = clamp(xM - size.widthM / 2, 0, maxX);
@@ -64,6 +70,7 @@ export const createPlacement = ({ item, venueDimensions, xM, yM, quantity = 1 })
     rotation: 0,
     quantity,
     renderMode: size.renderMode,
+    sizeScale: 1,
     zIndex: 1
   };
 };
@@ -91,6 +98,13 @@ export const getPlacementRenderBox = (placement, venueDimensions) => {
   };
 };
 
+const clampMigratedPlacement = (placement, venueDimensions, item) => {
+  if (placement?.type !== 'text' && placement?.sizeScale !== undefined) {
+    return clampMaterialPlacementToVenue(placement, item, venueDimensions);
+  }
+  return clampPlacementToVenue(placement, venueDimensions);
+};
+
 export const migrateLegacyPlacement = (placement, item, venueDimensions) => {
   if (placement?.xM !== undefined && placement?.yM !== undefined) {
     const meterSize =
@@ -98,20 +112,21 @@ export const migrateLegacyPlacement = (placement, item, venueDimensions) => {
         ? { widthM: placement.widthM, heightM: placement.heightM }
         : getPlacementMeterSize(item);
 
-    return clampPlacementToVenue(
+    return clampMigratedPlacement(
       {
         ...placement,
         widthM: meterSize.widthM,
         heightM: meterSize.heightM
       },
-      venueDimensions
+      venueDimensions,
+      item
     );
   }
 
   const point = percentToMeterPoint(placement?.x || 0, placement?.y || 0, venueDimensions);
   const size = getPlacementMeterSize(item);
 
-  return clampPlacementToVenue(
+  return clampMigratedPlacement(
     {
       ...placement,
       xM: point.xM,
@@ -119,7 +134,8 @@ export const migrateLegacyPlacement = (placement, item, venueDimensions) => {
       widthM: size.widthM,
       heightM: size.heightM
     },
-    venueDimensions
+    venueDimensions,
+    item
   );
 };
 

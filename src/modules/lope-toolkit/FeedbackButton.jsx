@@ -259,7 +259,7 @@ export const FeedbackButton = ({ feature = false }) => {
                   className="flex items-center gap-1.5 text-sm font-semibold text-slate-600 underline-offset-4 hover:underline"
                 >
                   <Copy size={14} />
-                  {emailCopyStatus === 'copied' ? 'E-mailadres gekopieerd' : 'Kopieer e-mailadres'}
+                  Kopieer e-mailadres
                 </button>
               </div>
               <p className="text-xs text-slate-500" aria-live="polite">

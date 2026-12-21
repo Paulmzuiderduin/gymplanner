@@ -49,6 +49,7 @@ const App = ({
   const activeTab = controlledActiveTab ?? internalActiveTab;
   const showStandalone = controlledShowStandalone ?? internalShowStandalone;
   const [toast, setToast] = useState('');
+  const [actionError, setActionError] = useState('');
   const [saveError, setSaveError] = useState('');
   const [exporting, setExporting] = useState(null); // null | 'pdf' | 'docx'
   const [plannerPhase, setInternalPlannerPhase] = useState(() => readPlannerPhase());
@@ -126,6 +127,12 @@ const App = ({
     setToast(message);
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToast(''), 2400);
+  };
+
+  const showError = (message) => {
+    if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
+    setToast('');
+    setActionError(message);
   };
 
   const updateData = (updater) => {
@@ -239,7 +246,7 @@ const App = ({
       showToast(prefs ? 'Nieuwe les gestart (met jouw zaalvoorkeuren)' : 'Nieuwe les gestart');
     } catch (error) {
       console.error('createNewLesson failed:', error);
-      showToast(`Fout bij nieuwe les: ${error.message}`);
+      showError(`Fout bij nieuwe les: ${error.message}`);
     }
   };
 
@@ -297,7 +304,7 @@ const App = ({
         : 'PDF gedownload');
     } catch (error) {
       console.error('Export failed:', error);
-      showToast('Export mislukt — probeer opnieuw');
+      showError('Export mislukt — probeer opnieuw');
     } finally {
       setExporting(null);
     }
@@ -319,7 +326,7 @@ const App = ({
         : 'DOCX gedownload');
     } catch (error) {
       console.error('DOCX export failed:', error);
-      showToast('Export mislukt — probeer opnieuw');
+      showError('Export mislukt — probeer opnieuw');
     } finally {
       setExporting(null);
     }
@@ -335,13 +342,7 @@ const App = ({
 
   return (
     <div className="min-h-screen bg-slate-100 text-slate-900">
-      <header
-        className="border-b border-slate-200 bg-white"
-        onClick={(event) => {
-          if (!onHome || event.target.closest?.('button, a, input, select, textarea')) return;
-          onHome();
-        }}
-      >
+      <header className="border-b border-slate-200 bg-white">
         <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-4 px-4 py-4">
           <a
             href="/"
@@ -379,6 +380,7 @@ const App = ({
             <button
               type="button"
               onClick={() => setShowStandalone((v) => !v)}
+              aria-pressed={showStandalone}
               className={`flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition ${
                 showStandalone
                   ? 'bg-slate-900 text-white hover:bg-slate-700'
@@ -608,6 +610,24 @@ const App = ({
             )}
           </section>
         </main>
+      )}
+
+      {actionError && (
+        <div
+          role="alert"
+          aria-live="assertive"
+          className="fixed bottom-36 right-5 z-40 flex max-w-md items-center gap-3 rounded-xl border border-rose-200 bg-white px-4 py-3 text-sm text-rose-700 shadow-lg"
+        >
+          <span>{actionError}</span>
+          <button
+            type="button"
+            onClick={() => setActionError('')}
+            aria-label="Foutmelding sluiten"
+            className="shrink-0 rounded-full bg-rose-600 px-3 py-1 text-xs font-semibold text-white hover:bg-rose-700"
+          >
+            Sluiten
+          </button>
+        </div>
       )}
 
       {saveError && (

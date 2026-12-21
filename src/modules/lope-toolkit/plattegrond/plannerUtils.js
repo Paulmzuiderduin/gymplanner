@@ -13,6 +13,19 @@ export const generateId = () => {
 export const isFiniteNumber = (value) =>
   typeof value === 'number' && Number.isFinite(value);
 
+export const MIN_MATERIAL_SCALE = 0.25;
+export const MAX_MATERIAL_SCALE = 4;
+export const DEFAULT_MATERIAL_SCALE = 1;
+
+/**
+ * Minimum symboolgrootte, relatief aan de zaalafmetingen.
+ * Bij grote zalen schalen pictogrammen mee zodat ze zichtbaar blijven.
+ */
+export const getMinSymbolSize = (venueDimensions = { width: 0, height: 0 }) => {
+  const minDim = Math.min(venueDimensions.width, venueDimensions.height);
+  return Math.max(0.6, minDim * 0.045);
+};
+
 /**
  * Parseer een numerieke invoer zonder lege strings of gedeeltelijke
  * keystrokes in 0 om te zetten. Retourneert null als de waarde niet finite,
@@ -104,6 +117,44 @@ export const getPlacementCenter = (placement) => {
   };
 };
 
+/** Oorspronkelijke materiaalmaat en 0,5 m-basis voor legacy-schaalafleiding. */
+export const getOriginalMaterialSize = (item) => {
+  if (item?.renderMode === 'footprint' && isFiniteNumber(item.width) && item.width > 0
+    && isFiniteNumber(item.height) && item.height > 0) {
+    return { widthM: item.width, heightM: item.height };
+  }
+  return { widthM: 0.5, heightM: 0.5 };
+};
+
+export const normalizeMaterialScale = (value) => {
+  if (!isFiniteNumber(value)) return DEFAULT_MATERIAL_SCALE;
+  return Math.min(MAX_MATERIAL_SCALE, Math.max(MIN_MATERIAL_SCALE, value));
+};
+
+export const getMaterialScale = (placement, item) => {
+  if (isFiniteNumber(placement?.sizeScale) && placement.sizeScale > 0) {
+    return normalizeMaterialScale(placement.sizeScale);
+  }
+  const original = getOriginalMaterialSize(item);
+  const current = getPlacementDimensions(placement);
+  return original.widthM > 0 && current.widthM > 0
+    ? normalizeMaterialScale(current.widthM / original.widthM)
+    : DEFAULT_MATERIAL_SCALE;
+};
+
+/**
+ * Symboolgrootte voor canvas en export. Bij nieuwe plaatsingen zijn
+ * sizeScale en widthM/heightM synchroon met deze grootte.
+ * Legacy-plaatsingen zonder sizeScale behouden hun oude max()-gedrag.
+ */
+export const getSymbolPlacementSize = (placement, minSymbolSize = 0.6) => {
+  if (isFiniteNumber(placement?.sizeScale) && placement.sizeScale > 0) {
+    return minSymbolSize * normalizeMaterialScale(placement.sizeScale);
+  }
+  const { widthM } = getPlacementDimensions(placement);
+  return Math.max(minSymbolSize, widthM);
+};
+
 /** Herbereken tekstbounds na een tekst- of lettergrootte-wijziging. */
 export const withTextLayout = (placement, updates = {}) => {
   const next = { ...placement, ...updates };
@@ -168,10 +219,14 @@ export const clampPlacementToVenue = (placement, dimensions) => {
         const currentFontSize = isFiniteNumber(next.fontSize) && next.fontSize > 0 ? next.fontSize : 0.8;
         next = withTextLayout(next, { fontSize: currentFontSize * scale });
       } else {
+        const previousSizeScale = isFiniteNumber(next.sizeScale) && next.sizeScale > 0
+          ? next.sizeScale
+          : null;
         next = {
           ...next,
           widthM: next.widthM * scale,
           heightM: next.heightM * scale,
+          ...(previousSizeScale === null ? {} : { sizeScale: previousSizeScale * scale }),
         };
       }
     }
@@ -188,6 +243,44 @@ export const clampPlacementToVenue = (placement, dimensions) => {
     yM: centerY - heightM / 2,
   };
 };
+
+/** Schaal een materiaal proportioneel rond zijn midden en houd het binnen de zaal. */
+export const resizeMaterialPlacement = (placement, item, scale, venueDimensions) => {
+  if (!placement || placement.type === 'text' || !item) return placement;
+  const original = getOriginalMaterialSize(item);
+  const safeScale = normalizeMaterialScale(scale);
+  const center = getPlacementCenter(placement);
+  const isFootprint = item.renderMode === 'footprint';
+  const symbolSize = getMinSymbolSize(venueDimensions) * safeScale;
+  const widthM = isFootprint ? original.widthM * safeScale : symbolSize;
+  const heightM = isFootprint ? original.heightM * safeScale : symbolSize;
+  const next = {
+    ...placement,
+    widthM,
+    heightM,
+    sizeScale: safeScale,
+    xM: center.xM - widthM / 2,
+    yM: center.yM - heightM / 2,
+  };
+  return venueDimensions ? clampPlacementToVenue(next, venueDimensions) : next;
+};
+
+/** Clamp materiaal; bestaande schalen worden naar de huidige zaalmaat gesynchroniseerd. */
+export const clampMaterialPlacementToVenue = (placement, item, venueDimensions) => {
+  const effectiveItem = item || (placement?.renderMode === 'icon' || placement?.renderMode === 'symbol'
+    ? { renderMode: placement.renderMode }
+    : null);
+  if (placement?.type === 'text' || !effectiveItem || placement?.sizeScale === undefined) {
+    return clampPlacementToVenue(placement, venueDimensions);
+  }
+  const scale = isFiniteNumber(placement.sizeScale) && placement.sizeScale > 0
+    ? placement.sizeScale
+    : DEFAULT_MATERIAL_SCALE;
+  return resizeMaterialPlacement(placement, effectiveItem, normalizeMaterialScale(scale), venueDimensions);
+};
+
+export const resetMaterialPlacement = (placement, item, venueDimensions) =>
+  resizeMaterialPlacement(placement, item, DEFAULT_MATERIAL_SCALE, venueDimensions);
 
 /** Clamp alle placements in een array */
 export const clampPlacements = (placements, dims) =>
@@ -206,18 +299,20 @@ export const clampY = (y, heightM, venueHeight) =>
   Math.max(0, Math.min(y, Math.max(0, venueHeight - heightM)));
 
 /** Maak een nieuwe materiaal-placement */
-export const createMaterialPlacement = ({ item, xM, yM, zIndex }) => {
+export const createMaterialPlacement = ({ item, xM, yM, zIndex, venueDimensions }) => {
   const isFootprint = item.renderMode === 'footprint';
+  const symbolSize = getMinSymbolSize(venueDimensions);
   return {
     id: `placement_${generateId()}`,
     inventoryItemId: item.id,
     xM: Number(xM.toFixed(2)),
     yM: Number(yM.toFixed(2)),
-    widthM: isFootprint ? item.width : 0.5,
-    heightM: isFootprint ? item.height : 0.5,
+    widthM: isFootprint ? item.width : symbolSize,
+    heightM: isFootprint ? item.height : symbolSize,
     rotation: 0,
     quantity: 1,
     renderMode: item.renderMode,
+    sizeScale: DEFAULT_MATERIAL_SCALE,
     zIndex,
   };
 };
@@ -288,9 +383,10 @@ const PLACEMENT_NUMERIC_FIELDS = [
  * Valideer opgeslagen plaatsingen voordat ze de canvas bereiken. Verplichte
  * coördinaten en materiële afmetingen moeten echte finite getallen zijn;
  * numerieke strings worden niet stilzwijgend gecoerceerd. Optionele velden
- * krijgen een veilige default en tekstbounds worden opnieuw berekend.
+ * krijgen een veilige default en tekstbounds worden opnieuw berekend. Een
+ * ongeldige sizeScale laat de placement niet verdwijnen.
  */
-export const normalizeStandalonePlacements = (placements, venueDimensions) =>
+export const normalizeStandalonePlacements = (placements, venueDimensions, inventoryLookup = null) =>
   (Array.isArray(placements) ? placements : []).map((placement) => {
     if (
       !placement ||
@@ -330,11 +426,22 @@ export const normalizeStandalonePlacements = (placements, venueDimensions) =>
       normalized.quantity = isFiniteNumber(placement.quantity) && placement.quantity > 0
         ? placement.quantity
         : 1;
+      if (placement.sizeScale !== undefined) {
+        const scale = isFiniteNumber(placement.sizeScale) && placement.sizeScale > 0
+          ? placement.sizeScale
+          : DEFAULT_MATERIAL_SCALE;
+        normalized.sizeScale = normalizeMaterialScale(scale);
+      }
     } else {
       normalized.fontSize = isFiniteNumber(placement.fontSize) && placement.fontSize > 0
         ? placement.fontSize
         : 0.8;
     }
 
-    return clampPlacementToVenue(withTextLayout(normalized), venueDimensions);
+    const normalizedLayout = withTextLayout(normalized);
+    return clampMaterialPlacementToVenue(
+      normalizedLayout,
+      inventoryLookup?.[normalizedLayout.inventoryItemId],
+      venueDimensions,
+    );
   }).filter(Boolean);

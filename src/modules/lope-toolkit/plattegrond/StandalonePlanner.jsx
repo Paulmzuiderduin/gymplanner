@@ -7,8 +7,10 @@ import BoundedNumberInput from './BoundedNumberInput';
 import {
   generateId,
   clampPlacementToVenue as clampPlacement,
+  clampMaterialPlacementToVenue,
   createTextPlacement,
   duplicatePlacement as dupPlacement,
+  getMinSymbolSize,
   getTextLayout,
   isFiniteNumber,
   isTextPlacement,
@@ -54,7 +56,7 @@ const loadState = () => {
       activeLineModes: Array.isArray(parsed.activeLineModes)
         ? parsed.activeLineModes.filter((id) => typeof id === 'string')
         : defaults.activeLineModes,
-      placements: normalizeStandalonePlacements(parsed.placements, venueDimensions),
+      placements: normalizeStandalonePlacements(parsed.placements, venueDimensions, inventoryLookup),
     };
   } catch {
     return null;
@@ -164,8 +166,9 @@ const StandalonePlanner = ({ showToast }) => {
     if (!item) return;
 
     const isFootprint = item.renderMode === 'footprint';
-    const widthM = isFootprint ? item.width : 0.5;
-    const heightM = isFootprint ? item.height : 0.5;
+    const symbolSize = getMinSymbolSize(venueDimensions);
+    const widthM = isFootprint ? item.width : symbolSize;
+    const heightM = isFootprint ? item.height : symbolSize;
 
     const maxZ = placements.reduce((max, p) => Math.max(max, p.zIndex || 0), 0);
     const count = placements.length;
@@ -188,6 +191,7 @@ const StandalonePlanner = ({ showToast }) => {
       rotation: 0,
       quantity: 1,
       renderMode: item.renderMode,
+      sizeScale: 1,
       zIndex: maxZ + 1,
     }, venueDimensions);
 
@@ -279,7 +283,7 @@ const StandalonePlanner = ({ showToast }) => {
       s.activeLineModes = defaultModes;
       // Clamp placements naar nieuwe zaalgrootte
       if (Array.isArray(s.placements)) {
-        s.placements = s.placements.map((p) => clampPlacement(p, dims));
+        s.placements = s.placements.map((p) => clampMaterialPlacementToVenue(p, inventoryLookup[p.inventoryItemId], dims));
       }
     });
     setSelectedPlacementId('');
@@ -301,7 +305,7 @@ const StandalonePlanner = ({ showToast }) => {
       if (filtered) s.activeLineModes = filtered;
       // Clamp placements naar nieuwe dimensies
       if (Array.isArray(s.placements)) {
-        s.placements = s.placements.map((p) => clampPlacement(p, newDims));
+        s.placements = s.placements.map((p) => clampMaterialPlacementToVenue(p, inventoryLookup[p.inventoryItemId], newDims));
       }
     });
   };
@@ -443,6 +447,7 @@ const StandalonePlanner = ({ showToast }) => {
                 <button
                   type="button"
                   onClick={() => updateState((s) => { s.activeLineModes = []; })}
+                  aria-pressed={activeLineModes.length === 0}
                   className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
                     activeLineModes.length === 0
                       ? 'border-slate-400 bg-slate-200 text-slate-700'
@@ -466,6 +471,8 @@ const StandalonePlanner = ({ showToast }) => {
                       <button
                         type="button"
                         onClick={() => handleLineModeToggle(mode.id)}
+                        aria-pressed={isActive}
+                        aria-describedby={isDisabled ? `line-reason-${mode.id}` : undefined}
                         disabled={isDisabled}
                         className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
                           isActive
@@ -485,24 +492,32 @@ const StandalonePlanner = ({ showToast }) => {
                           }}
                         />
                         {mode.label}
-                        {isDisabled && <span className="text-[10px]">⌀</span>}
+                        {isDisabled && <span className="text-[10px]" aria-hidden="true">⌀</span>}
                         {hasOverride && !isDisabled && (
-                          <span className="text-[10px] opacity-70" title="Aangepaste belijning">✎</span>
+                          <span className="text-[10px] opacity-70" title="Aangepaste belijning" aria-hidden="true">✎</span>
                         )}
                       </button>
                       {isActive && !isDisabled && (
                         <button
                           type="button"
                           onClick={() => setLineSettingsModeId(lineSettingsModeId === mode.id ? null : mode.id)}
+                          aria-label={`Belijning aanpassen: ${mode.label}`}
+                          aria-expanded={lineSettingsModeId === mode.id}
+                          aria-controls={`line-settings-${mode.id}`}
                           className={`rounded-full p-1 transition ${
                             lineSettingsModeId === mode.id
                               ? 'bg-slate-700 text-white'
                               : 'text-slate-600 hover:bg-slate-100 hover:text-slate-600'
                           }`}
-                          title="Belijning aanpassen"
+                          title={`Belijning aanpassen: ${mode.label}`}
                         >
                           <Settings2 size={12} />
                         </button>
+                      )}
+                      {isDisabled && (
+                        <span id={`line-reason-${mode.id}`} className="max-w-52 text-[10px] leading-tight text-slate-600">
+                          {mode.reason}
+                        </span>
                       )}
                     </div>
                   );
@@ -520,7 +535,7 @@ const StandalonePlanner = ({ showToast }) => {
                 const currentDashId = getDashPatternId(currentDash);
 
                 return (
-                  <div key={mode.id} data-line-settings={mode.id} className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-3">
+                  <div id={`line-settings-${mode.id}`} key={mode.id} data-line-settings={mode.id} className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-slate-700">
                         Belijning aanpassen: {mode.label}
@@ -528,7 +543,8 @@ const StandalonePlanner = ({ showToast }) => {
                       <button
                         type="button"
                         onClick={() => setLineSettingsModeId(null)}
-                        className="text-slate-600 hover:text-slate-600"
+                        aria-label={`Sluit belijninginstellingen voor ${mode.label}`}
+                        className="rounded-full p-1 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
                       >
                         <X size={14} />
                       </button>
@@ -617,6 +633,7 @@ const StandalonePlanner = ({ showToast }) => {
         <button
           type="button"
           onClick={() => setShowGrid((v) => !v)}
+          aria-pressed={showGrid}
           className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
             showGrid ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
           }`}
@@ -627,6 +644,7 @@ const StandalonePlanner = ({ showToast }) => {
         <button
           type="button"
           onClick={() => setSnapToGrid((v) => !v)}
+          aria-pressed={snapToGrid}
           className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
             snapToGrid ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
           }`}
@@ -701,7 +719,7 @@ const StandalonePlanner = ({ showToast }) => {
             />
           </div>
           <p className="mt-2 text-center text-xs text-slate-600">
-            Sleep = verplaatsen · Shift = recht · Alt = kopie · Blauw handvat = roteer · Delete = verwijder
+            Sleep = verplaatsen (Shift = recht, Alt = kopie) · Hoek = schalen · Blauw = roteren · +/− = grootte · 0 = reset · Delete = verwijderen
           </p>
         </div>
 
@@ -709,6 +727,7 @@ const StandalonePlanner = ({ showToast }) => {
         <PropertiesPanel
           selectedPlacement={selectedPlacement}
           selectedItem={selectedItem}
+          venueDimensions={venueDimensions}
           onUpdatePlacement={updatePlacement}
           onDeletePlacement={deletePlacement}
           onDuplicatePlacement={duplicatePlacement}

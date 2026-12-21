@@ -2,12 +2,19 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ItemGlyphSVG } from './svgGlyphs';
 import { getVenueBackground, getDefaultActiveLineModes, getVenueViewBox } from './venueLines';
 import {
-  clampPlacementToVenue,
+  clampMaterialPlacementToVenue,
+  MAX_MATERIAL_SCALE,
+  MIN_MATERIAL_SCALE,
+  getMaterialScale,
+  getMinSymbolSize,
   getPlacementCenter,
   getPlacementDimensions,
+  getSymbolPlacementSize,
   getTextLayout,
   getTextLinePositions,
   isTextPlacement,
+  resetMaterialPlacement,
+  resizeMaterialPlacement,
 } from './plannerUtils';
 
 /**
@@ -28,16 +35,6 @@ import {
 
 const SNAP_GRID = 0.25; // meters
 const ROTATE_HANDLE_RADIUS = 0.4; // meters
-
-/**
- * Minimum symboolgrootte, relatief aan de zaalafmetingen.
- * Bij grote zalen (buitennvelden, atletiekbaan) schalen pictogrammen mee
- * zodat ze zichtbaar blijven. Voor een standaard gymzaal (24×14m) is dit 0.6m.
- */
-const getMinSymbolSize = (venueDimensions) => {
-  const minDim = Math.min(venueDimensions.width, venueDimensions.height);
-  return Math.max(0.6, minDim * 0.045);
-};
 
 const clamp = (v, min, max) => Math.min(Math.max(v, min), max);
 const snap = (v, grid = SNAP_GRID) => Math.round(v / grid) * grid;
@@ -83,12 +80,21 @@ const PlacementElement = ({
   item,
   isSelected,
   onPointerDown,
+  onSelectPlacement = () => {},
+  readOnly = false,
   minSymbolSize = 0.6,
 }) => {
   if (!item) return null;
 
   const isFootprint = item.renderMode === 'footprint';
   const color = item.color || '#9ca3af';
+  const interactionProps = readOnly ? {} : {
+    tabIndex: 0,
+    role: 'button',
+    'aria-label': `${item.nameNl} op de plattegrond`,
+    'aria-pressed': isSelected,
+    onFocus: () => onSelectPlacement(placement.id),
+  };
 
   // Center point of the placement
   const centerX = placement.xM + placement.widthM / 2;
@@ -98,6 +104,7 @@ const PlacementElement = ({
     // Footprint: drawn to scale, anchored at top-left with rotation around center
     return (
       <g
+        {...interactionProps}
         onPointerDown={(e) => onPointerDown(e, placement)}
         style={{ cursor: 'grab' }}
       >
@@ -138,13 +145,14 @@ const PlacementElement = ({
   }
 
   // Symbol: fixed visual size centered on the placement point
-  const symbolSize = Math.max(minSymbolSize, placement.widthM);
+  const symbolSize = getSymbolPlacementSize(placement, minSymbolSize);
   const halfSize = symbolSize / 2;
   const symbolX = centerX - halfSize;
   const symbolY = centerY - halfSize;
 
   return (
     <g
+      {...interactionProps}
       onPointerDown={(e) => onPointerDown(e, placement)}
       style={{ cursor: 'grab' }}
     >
@@ -182,6 +190,8 @@ const TextPlacementElement = ({
   placement,
   isSelected,
   onPointerDown,
+  onSelectPlacement = () => {},
+  readOnly = false,
 }) => {
   const layout = getTextLayout(placement.text, placement.fontSize);
   const { widthM: estimatedWidth, heightM: estimatedHeight } = getPlacementDimensions(placement);
@@ -191,9 +201,17 @@ const TextPlacementElement = ({
   const color = placement.color || '#1E293B';
   const fontWeight = placement.fontWeight || 'bold';
   const rotation = placement.rotation || 0;
+  const interactionProps = readOnly ? {} : {
+    tabIndex: 0,
+    role: 'button',
+    'aria-label': `Tekstlabel: ${placement.text}`,
+    'aria-pressed': isSelected,
+    onFocus: () => onSelectPlacement(placement.id),
+  };
 
   return (
     <g
+      {...interactionProps}
       onPointerDown={(e) => onPointerDown(e, placement)}
       style={{ cursor: 'grab' }}
     >
@@ -252,7 +270,7 @@ const TextPlacementElement = ({
 // Selection overlay (rotate handle, delete button)
 // ---------------------------------------------------------------------------
 
-const SelectionOverlay = ({ placement, item, venueDimensions, onRotate, onDelete }) => {
+const SelectionOverlay = ({ placement, item, venueDimensions, onRotate, onResize, onResizeKeyDown }) => {
   if (!placement) return null;
 
   const isText = isTextPlacement(placement);
@@ -263,15 +281,25 @@ const SelectionOverlay = ({ placement, item, venueDimensions, onRotate, onDelete
   const centerY = center.yM;
   const { widthM, heightM } = getPlacementDimensions(placement);
   const isFootprint = !isText && item?.renderMode === 'footprint';
+  const scalePercentage = !isText ? Math.round(getMaterialScale(placement, item) * 100) : 0;
 
   // Position of the rotate handle (above the item)
+  const symbolSize = !isText && !isFootprint
+    ? getSymbolPlacementSize(placement, getMinSymbolSize(venueDimensions))
+    : 0;
   const handleDistance = isText || isFootprint
     ? Math.max(widthM, heightM) / 2 + 0.8
-    : Math.max(getMinSymbolSize(venueDimensions), widthM) / 2 + 0.8;
+    : symbolSize / 2 + 0.8;
 
   const rad = ((placement.rotation - 90) * Math.PI) / 180;
   const handleX = centerX + Math.cos(rad) * handleDistance;
   const handleY = centerY + Math.sin(rad) * handleDistance;
+
+  const halfWidth = isText || isFootprint ? widthM / 2 : symbolSize / 2;
+  const halfHeight = isText || isFootprint ? heightM / 2 : symbolSize / 2;
+  const rotationRadians = ((placement.rotation || 0) * Math.PI) / 180;
+  const resizeX = centerX + halfWidth * Math.cos(rotationRadians) - halfHeight * Math.sin(rotationRadians);
+  const resizeY = centerY + halfWidth * Math.sin(rotationRadians) + halfHeight * Math.cos(rotationRadians);
 
   return (
     <g>
@@ -314,6 +342,42 @@ const SelectionOverlay = ({ placement, item, venueDimensions, onRotate, onDelete
         fill="#ffffff"
         pointerEvents="none"
       />
+      {!isText && (
+        <g
+          role="slider"
+          tabIndex={0}
+          aria-label="Materiaalgrootte"
+          aria-valuemin={MIN_MATERIAL_SCALE * 100}
+          aria-valuemax={MAX_MATERIAL_SCALE * 100}
+          aria-valuenow={scalePercentage}
+          aria-valuetext={`${scalePercentage} procent`}
+          onKeyDown={(event) => onResizeKeyDown(event, placement)}
+          onPointerDown={(event) => {
+            event.stopPropagation();
+            onResize(event, placement);
+          }}
+          style={{ cursor: 'nwse-resize' }}
+        >
+          <title>Slepen of gebruik de pijltjestoetsen om de grootte aan te passen; 0 reset</title>
+          <rect
+            x={resizeX - 0.22}
+            y={resizeY - 0.22}
+            width={0.44}
+            height={0.44}
+            rx={0.08}
+            fill="#ffffff"
+            stroke="#2563eb"
+            strokeWidth={0.05}
+          />
+          <path
+            d={`M ${resizeX - 0.12} ${resizeY + 0.12} L ${resizeX + 0.12} ${resizeY - 0.12} M ${resizeX - 0.12} ${resizeY - 0.02} L ${resizeX - 0.12} ${resizeY - 0.12} L ${resizeX - 0.02} ${resizeY - 0.12} M ${resizeX + 0.02} ${resizeY + 0.12} L ${resizeX + 0.12} ${resizeY + 0.12} L ${resizeX + 0.12} ${resizeY + 0.02}`}
+            fill="none"
+            stroke="#2563eb"
+            strokeWidth={0.045}
+            pointerEvents="none"
+          />
+        </g>
+      )}
     </g>
   );
 };
@@ -446,6 +510,32 @@ export const PlattegrondCanvas = ({
     }
   }, [readOnly, screenToMeters]);
 
+  const handleResizePointerDown = useCallback((event, placement) => {
+    if (readOnly) return;
+    event.stopPropagation();
+    const point = screenToMeters(event.clientX, event.clientY);
+    const item = inventoryLookup[placement.inventoryItemId];
+    if (!point || !item) return;
+
+    const center = getPlacementCenter(placement);
+    onSelectPlacement(placement.id);
+    dragRef.current = {
+      mode: 'resize',
+      placementId: placement.id,
+      centerX: center.xM,
+      centerY: center.yM,
+      startDistance: Math.max(0.01, Math.hypot(point.xM - center.xM, point.yM - center.yM)),
+      startScale: getMaterialScale(placement, item),
+      startPlacement: { ...placement },
+    };
+    setIsDragging(true);
+    try {
+      svgRef.current?.setPointerCapture(event.pointerId);
+    } catch {
+      // Pointer capture is optional; dragging still works inside the SVG.
+    }
+  }, [readOnly, screenToMeters, inventoryLookup, onSelectPlacement]);
+
   const handlePointerMove = useCallback((event) => {
     if (!dragRef.current || readOnly) return;
     const point = screenToMeters(event.clientX, event.clientY);
@@ -479,11 +569,26 @@ export const PlattegrondCanvas = ({
       }
 
       // Clamp de geroteerde bounds, niet alleen de ongeroतेerde rechthoek.
-      const clamped = clampPlacementToVenue(
+      const clamped = clampMaterialPlacementToVenue(
         { ...placement, xM: newX, yM: newY },
+        inventoryLookup[placement.inventoryItemId],
         venueDimensions,
       );
       onUpdatePlacement(placement.id, { xM: clamped.xM, yM: clamped.yM });
+    } else if (drag.mode === 'resize') {
+      const item = inventoryLookup[placement.inventoryItemId];
+      if (!item) return;
+      const distance = Math.hypot(point.xM - drag.centerX, point.yM - drag.centerY);
+      const rawScale = drag.startScale * (distance / drag.startDistance);
+      const nextScale = snapToGrid ? Math.round(rawScale * 20) / 20 : rawScale;
+      const resized = resizeMaterialPlacement(drag.startPlacement, item, nextScale, venueDimensions);
+      onUpdatePlacement(placement.id, {
+        xM: resized.xM,
+        yM: resized.yM,
+        widthM: resized.widthM,
+        heightM: resized.heightM,
+        sizeScale: resized.sizeScale,
+      });
     } else if (drag.mode === 'rotate') {
       const currentAngle = Math.atan2(point.yM - drag.centerY, point.xM - drag.centerX);
       const deltaAngle = currentAngle - drag.startAngle;
@@ -501,7 +606,7 @@ export const PlattegrondCanvas = ({
 
       onUpdatePlacement(placement.id, { rotation: Math.round(newRotation) });
     }
-  }, [readOnly, screenToMeters, placements, venueDimensions, snapToGrid, onUpdatePlacement]);
+  }, [readOnly, screenToMeters, placements, inventoryLookup, venueDimensions, snapToGrid, onUpdatePlacement]);
 
   const handlePointerUp = useCallback((event) => {
     if (dragRef.current) {
@@ -521,9 +626,37 @@ export const PlattegrondCanvas = ({
     }
   }, [readOnly, onSelectPlacement]);
 
+  const applyMaterialScale = useCallback((placement, scale) => {
+    if (isTextPlacement(placement)) return;
+    const item = inventoryLookup[placement.inventoryItemId];
+    if (!item) return;
+    const resized = resizeMaterialPlacement(placement, item, scale, venueDimensions);
+    onUpdatePlacement(placement.id, {
+      xM: resized.xM,
+      yM: resized.yM,
+      widthM: resized.widthM,
+      heightM: resized.heightM,
+      sizeScale: resized.sizeScale,
+    });
+  }, [inventoryLookup, venueDimensions, onUpdatePlacement]);
+
+  const resetPlacementScale = useCallback((placement) => {
+    if (isTextPlacement(placement)) return;
+    const item = inventoryLookup[placement.inventoryItemId];
+    if (!item) return;
+    const reset = resetMaterialPlacement(placement, item, venueDimensions);
+    onUpdatePlacement(placement.id, {
+      xM: reset.xM,
+      yM: reset.yM,
+      widthM: reset.widthM,
+      heightM: reset.heightM,
+      sizeScale: reset.sizeScale,
+    });
+  }, [inventoryLookup, venueDimensions, onUpdatePlacement]);
+
   // -------------------------------------------------------------------------
   // Keyboard shortcuts (Gymkaart-style)
-  // Delete/Backspace: remove selected · Arrows: nudge · Escape: deselect
+  // Delete/Backspace: remove selected · Arrows: nudge · +/-: scale · 0: reset · Escape: deselect
   // -------------------------------------------------------------------------
 
   const handleKeyDown = useCallback((event) => {
@@ -531,14 +664,15 @@ export const PlattegrondCanvas = ({
 
     const placement = placements.find((p) => p.id === selectedPlacementId);
     if (!placement) return;
+    const item = isTextPlacement(placement) ? null : inventoryLookup[placement.inventoryItemId];
 
     const nudgeAmount = event.shiftKey ? 1.0 : 0.05; // Shift = 1m, default = 5cm
     const nudge = (deltaX, deltaY) => {
-      const clamped = clampPlacementToVenue({
+      const clamped = clampMaterialPlacementToVenue({
         ...placement,
         xM: placement.xM + deltaX,
         yM: placement.yM + deltaY,
-      }, venueDimensions);
+      }, item, venueDimensions);
       onUpdatePlacement(selectedPlacementId, { xM: clamped.xM, yM: clamped.yM });
     };
 
@@ -564,6 +698,26 @@ export const PlattegrondCanvas = ({
         event.preventDefault();
         nudge(0, nudgeAmount);
         break;
+      case '+':
+      case '=':
+        if (item) {
+          event.preventDefault();
+          applyMaterialScale(placement, getMaterialScale(placement, item) + 0.1);
+        }
+        break;
+      case '-':
+      case '_':
+        if (item) {
+          event.preventDefault();
+          applyMaterialScale(placement, getMaterialScale(placement, item) - 0.1);
+        }
+        break;
+      case '0':
+        if (item) {
+          event.preventDefault();
+          resetPlacementScale(placement);
+        }
+        break;
       case 'Escape':
         event.preventDefault();
         onSelectPlacement('');
@@ -571,7 +725,51 @@ export const PlattegrondCanvas = ({
       default:
         break;
     }
-  }, [readOnly, selectedPlacementId, placements, venueDimensions, onDeletePlacement, onUpdatePlacement, onSelectPlacement]);
+  }, [
+    readOnly,
+    selectedPlacementId,
+    placements,
+    inventoryLookup,
+    venueDimensions,
+    onDeletePlacement,
+    onUpdatePlacement,
+    onSelectPlacement,
+    applyMaterialScale,
+    resetPlacementScale,
+  ]);
+
+  const handleResizeKeyDown = useCallback((event, placement) => {
+    if (readOnly || isTextPlacement(placement)) return;
+    const item = inventoryLookup[placement.inventoryItemId];
+    if (!item) return;
+    const currentScale = getMaterialScale(placement, item);
+
+    switch (event.key) {
+      case 'ArrowRight':
+      case 'ArrowUp':
+      case '+':
+      case '=':
+        event.preventDefault();
+        event.stopPropagation();
+        applyMaterialScale(placement, currentScale + 0.1);
+        break;
+      case 'ArrowLeft':
+      case 'ArrowDown':
+      case '-':
+      case '_':
+        event.preventDefault();
+        event.stopPropagation();
+        applyMaterialScale(placement, currentScale - 0.1);
+        break;
+      case '0':
+        event.preventDefault();
+        event.stopPropagation();
+        resetPlacementScale(placement);
+        break;
+      default:
+        break;
+    }
+  }, [readOnly, inventoryLookup, applyMaterialScale, resetPlacementScale]);
 
   // -------------------------------------------------------------------------
   // Render
@@ -590,7 +788,7 @@ export const PlattegrondCanvas = ({
       role={readOnly ? 'img' : 'group'}
       aria-label={ariaLabel}
       tabIndex={readOnly ? -1 : 0}
-      className={`select-none touch-none outline-none ${className}`}
+      className={`select-none touch-none rounded-lg focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 ${className}`}
       style={{
         width: '100%',
         height: 'auto',
@@ -633,6 +831,8 @@ export const PlattegrondCanvas = ({
                 placement={placement}
                 isSelected={placement.id === selectedPlacementId}
                 onPointerDown={handlePlacementPointerDown}
+                onSelectPlacement={onSelectPlacement}
+                readOnly={readOnly}
               />
             );
           }
@@ -643,6 +843,8 @@ export const PlattegrondCanvas = ({
               item={inventoryLookup[placement.inventoryItemId]}
               isSelected={placement.id === selectedPlacementId}
               onPointerDown={handlePlacementPointerDown}
+              onSelectPlacement={onSelectPlacement}
+              readOnly={readOnly}
               minSymbolSize={getMinSymbolSize(venueDimensions)}
             />
           );
@@ -655,7 +857,8 @@ export const PlattegrondCanvas = ({
           item={selectedItem}
           venueDimensions={venueDimensions}
           onRotate={handleRotatePointerDown}
-          onDelete={() => onDeletePlacement(selectedPlacement.id)}
+          onResize={handleResizePointerDown}
+          onResizeKeyDown={handleResizeKeyDown}
         />
       )}
     </svg>

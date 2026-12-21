@@ -1,7 +1,7 @@
 import { itemGlyphToSvgString } from './svgGlyphStrings.js';
 import { getPlattegrondOverviewModel, renderPlattegrondOverview } from './plattegrondOverview.js';
 import { getVenueBackground, getDefaultActiveLineModes, getVenueViewBox } from './venueLines.js';
-import { getPlacementCenter, getTextLayout, getTextLinePositions } from './plannerUtils.js';
+import { getMinSymbolSize, getPlacementCenter, getSymbolPlacementSize, getTextLayout, getTextLinePositions } from './plannerUtils.js';
 
 /**
  * SVG-to-PNG utility for PDF export.
@@ -12,15 +12,6 @@ import { getPlacementCenter, getTextLayout, getTextLinePositions } from './plann
  *
  * Used by lvfExport.js to embed overzichtstekening images in the PDF.
  */
-
-/**
- * Minimum symboolgrootte, relatief aan de zaalafmetingen.
- * Zelfde logica als PlattegrondCanvas: bij grote zalen schalen pictogrammen mee.
- */
-const getMinSymbolSize = (venueDimensions) => {
-  const minDim = Math.min(venueDimensions.width, venueDimensions.height);
-  return Math.max(0.6, minDim * 0.045);
-};
 
 const escapeXml = (value) => String(value ?? '')
   .replace(/&/g, '&amp;')
@@ -139,8 +130,8 @@ export const buildPlattegrondSvgString = ({
         });
       }
 
-      // Symbol: fixed visual size centered on placement
-      const symbolSize = Math.max(getMinSymbolSize(venueDimensions), placement.widthM);
+      // Symbol: zelfde schaalformule als de interactieve canvas.
+      const symbolSize = getSymbolPlacementSize(placement, getMinSymbolSize(venueDimensions));
       const halfSize = symbolSize / 2;
       return itemGlyphToSvgString(effectiveItem, {
         x: centerX - halfSize,

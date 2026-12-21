@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import { Copy, Grid3X3, Magnet, Settings2, RotateCcw, X, Type } from 'lucide-react';
 import PlattegrondCanvas from './PlattegrondCanvas';
 import { PropertiesPanel } from './PropertiesPanel';
@@ -11,9 +11,11 @@ import { linePreferences, DASH_PATTERNS, getDashPatternId } from '../linePrefere
 import {
   generateId,
   clampPlacementToVenue,
+  clampMaterialPlacementToVenue,
   copyPlacements,
   createTextPlacement,
   duplicatePlacement as dupPlacement,
+  getMinSymbolSize,
   getTextLayout,
   isTextPlacement,
   nextZIndex,
@@ -34,9 +36,9 @@ import {
  */
 
 const PHASE_TABS = [
-  { id: 'inleiding', label: 'Inleiding', color: '#3B82F6' },
-  { id: 'kern', label: 'Kern', color: '#22C55E' },
-  { id: 'afsluiting', label: 'Afsluiting', color: '#F59E0B' },
+  { id: 'inleiding', label: 'Inleiding', color: '#1D4ED8' },
+  { id: 'kern', label: 'Kern', color: '#15803D' },
+  { id: 'afsluiting', label: 'Afsluiting', color: '#B45309' },
 ];
 
 const PlannerTab = ({
@@ -55,6 +57,7 @@ const PlannerTab = ({
   const [snapToGrid, setSnapToGrid] = useState(true);
   const [lineSettingsModeId, setLineSettingsModeId] = useState(null);
   const [lineOverridesVersion, setLineOverridesVersion] = useState(0);
+  const phaseTabRefs = useRef([]);
   const [openCategories, setOpenCategories] = useState(() => {
     // Standaard: eerste twee categorieën open
     return { toestellen: true, ballen: true };
@@ -130,8 +133,9 @@ const PlannerTab = ({
     if (!item) return;
 
     const isFootprint = item.renderMode === 'footprint';
-    const widthM = isFootprint ? item.width : 0.5;
-    const heightM = isFootprint ? item.height : 0.5;
+    const symbolSize = getMinSymbolSize(venueDimensions);
+    const widthM = isFootprint ? item.width : symbolSize;
+    const heightM = isFootprint ? item.height : symbolSize;
 
     const maxZ = placements.reduce((max, p) => Math.max(max, p.zIndex || 0), 0);
     const count = placements.length;
@@ -154,6 +158,7 @@ const PlannerTab = ({
       rotation: 0,
       quantity: 1,
       renderMode: item.renderMode,
+      sizeScale: 1,
       zIndex: maxZ + 1,
     }, venueDimensions);
 
@@ -248,11 +253,11 @@ const PlannerTab = ({
       ['inleiding', 'kern', 'afsluiting'].forEach((phase) => {
         const placements = l.lvf?.[phase]?.organisatie?.placements;
         if (Array.isArray(placements)) {
-          l.lvf[phase].organisatie.placements = placements.map((p) => clampPlacementToVenue(p, dims));
+          l.lvf[phase].organisatie.placements = placements.map((p) => clampMaterialPlacementToVenue(p, inventoryLookup[p.inventoryItemId], dims));
         }
       });
       if (Array.isArray(l.layoutPlacements)) {
-        l.layoutPlacements = l.layoutPlacements.map((p) => clampPlacementToVenue(p, dims));
+        l.layoutPlacements = l.layoutPlacements.map((p) => clampMaterialPlacementToVenue(p, inventoryLookup[p.inventoryItemId], dims));
       }
     });
     setSelectedPlacementId('');
@@ -281,11 +286,11 @@ const PlannerTab = ({
       ['inleiding', 'kern', 'afsluiting'].forEach((phase) => {
         const placements = l.lvf?.[phase]?.organisatie?.placements;
         if (Array.isArray(placements)) {
-          l.lvf[phase].organisatie.placements = placements.map((p) => clampPlacementToVenue(p, newDims));
+          l.lvf[phase].organisatie.placements = placements.map((p) => clampMaterialPlacementToVenue(p, inventoryLookup[p.inventoryItemId], newDims));
         }
       });
       if (Array.isArray(l.layoutPlacements)) {
-        l.layoutPlacements = l.layoutPlacements.map((p) => clampPlacementToVenue(p, newDims));
+        l.layoutPlacements = l.layoutPlacements.map((p) => clampMaterialPlacementToVenue(p, inventoryLookup[p.inventoryItemId], newDims));
       }
     });
   };
@@ -328,6 +333,19 @@ const PlannerTab = ({
     setSelectedPlacementId('');
   };
 
+  const handlePhaseTabKeyDown = (event, index) => {
+    let nextIndex;
+    if (event.key === 'ArrowRight') nextIndex = (index + 1) % PHASE_TABS.length;
+    else if (event.key === 'ArrowLeft') nextIndex = (index - 1 + PHASE_TABS.length) % PHASE_TABS.length;
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = PHASE_TABS.length - 1;
+    else return;
+
+    event.preventDefault();
+    handlePhaseChange(PHASE_TABS[nextIndex].id);
+    phaseTabRefs.current[nextIndex]?.focus();
+  };
+
   const handleCopyPhase = (targetPhase) => {
     const targetTab = PHASE_TABS.find((tab) => tab.id === targetPhase);
     if (!lvf || !activePhaseTab || !targetTab || targetPhase === activePhase) return;
@@ -367,15 +385,20 @@ const PlannerTab = ({
     <div className="space-y-4">
       {/* Phase tabs — the primary navigation */}
       <div className="flex items-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5" role="tablist" aria-label="Lesfasen">
-        {PHASE_TABS.map((tab) => {
+        {PHASE_TABS.map((tab, index) => {
           const isActive = activePhase === tab.id;
           return (
             <button
               key={tab.id}
+              ref={(element) => { phaseTabRefs.current[index] = element; }}
+              id={`phase-tab-${tab.id}`}
               type="button"
               role="tab"
               aria-selected={isActive}
+              aria-controls="phase-panel"
+              tabIndex={isActive ? 0 : -1}
               onClick={() => handlePhaseChange(tab.id)}
+              onKeyDown={(event) => handlePhaseTabKeyDown(event, index)}
               className={`flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition ${
                 isActive
                   ? 'text-white shadow-sm'
@@ -389,6 +412,12 @@ const PlannerTab = ({
         })}
       </div>
 
+      <div
+        role="tabpanel"
+        id="phase-panel"
+        aria-labelledby={`phase-tab-${activePhase}`}
+        className="space-y-4"
+      >
       {lvf && (
         <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3">
           <Copy size={14} className="text-slate-500" aria-hidden="true" />
@@ -464,6 +493,7 @@ const PlannerTab = ({
                   onClick={() => {
                     onUpdateLesson((l) => { l.activeLineModes = []; });
                   }}
+                  aria-pressed={activeLineModes.length === 0}
                   className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
                     activeLineModes.length === 0
                       ? 'border-slate-400 bg-slate-200 text-slate-700'
@@ -487,6 +517,8 @@ const PlannerTab = ({
                       <button
                         type="button"
                         onClick={() => handleLineModeToggle(mode.id)}
+                        aria-pressed={isActive}
+                        aria-describedby={isDisabled ? `line-reason-${mode.id}` : undefined}
                         disabled={isDisabled}
                         className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-semibold transition ${
                           isActive
@@ -506,24 +538,32 @@ const PlannerTab = ({
                           }}
                         />
                         {mode.label}
-                        {isDisabled && <span className="text-[10px]">⌀</span>}
+                        {isDisabled && <span className="text-[10px]" aria-hidden="true">⌀</span>}
                         {hasOverride && !isDisabled && (
-                          <span className="text-[10px] opacity-70" title="Aangepaste belijning">✎</span>
+                          <span className="text-[10px] opacity-70" title="Aangepaste belijning" aria-hidden="true">✎</span>
                         )}
                       </button>
                       {isActive && !isDisabled && (
                         <button
                           type="button"
                           onClick={() => setLineSettingsModeId(lineSettingsModeId === mode.id ? null : mode.id)}
+                          aria-label={`Belijning aanpassen: ${mode.label}`}
+                          aria-expanded={lineSettingsModeId === mode.id}
+                          aria-controls={`line-settings-${mode.id}`}
                           className={`rounded-full p-1 transition ${
                             lineSettingsModeId === mode.id
                               ? 'bg-slate-700 text-white'
                               : 'text-slate-600 hover:bg-slate-100 hover:text-slate-600'
                           }`}
-                          title="Belijning aanpassen"
+                          title={`Belijning aanpassen: ${mode.label}`}
                         >
                           <Settings2 size={12} />
                         </button>
+                      )}
+                      {isDisabled && (
+                        <span id={`line-reason-${mode.id}`} className="max-w-52 text-[10px] leading-tight text-slate-600">
+                          {mode.reason}
+                        </span>
                       )}
                     </div>
                   );
@@ -541,7 +581,7 @@ const PlannerTab = ({
                 const currentDashId = getDashPatternId(currentDash);
 
                 return (
-                  <div key={mode.id} data-line-settings={mode.id} className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-3">
+                  <div id={`line-settings-${mode.id}`} key={mode.id} data-line-settings={mode.id} className="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-slate-700">
                         Belijning aanpassen: {mode.label}
@@ -549,7 +589,8 @@ const PlannerTab = ({
                       <button
                         type="button"
                         onClick={() => setLineSettingsModeId(null)}
-                        className="text-slate-600 hover:text-slate-600"
+                        aria-label={`Sluit belijninginstellingen voor ${mode.label}`}
+                        className="rounded-full p-1 text-slate-600 hover:bg-slate-200 hover:text-slate-900"
                       >
                         <X size={14} />
                       </button>
@@ -646,6 +687,7 @@ const PlannerTab = ({
         <button
           type="button"
           onClick={() => setShowGrid((v) => !v)}
+          aria-pressed={showGrid}
           className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
             showGrid ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
           }`}
@@ -656,6 +698,7 @@ const PlannerTab = ({
         <button
           type="button"
           onClick={() => setSnapToGrid((v) => !v)}
+          aria-pressed={snapToGrid}
           className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold transition ${
             snapToGrid ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
           }`}
@@ -714,7 +757,7 @@ const PlannerTab = ({
             />
           </div>
           <p className="mt-2 text-center text-xs text-slate-600">
-            Sleep = verplaatsen · Shift = recht · Alt = kopie · Blauw handvat = roteer · Delete = verwijder
+            Sleep = verplaatsen (Shift = recht, Alt = kopie) · Hoek = schalen · Blauw = roteren · +/− = grootte · 0 = reset · Delete = verwijderen
           </p>
         </div>
 
@@ -722,11 +765,13 @@ const PlannerTab = ({
         <PropertiesPanel
           selectedPlacement={selectedPlacement}
           selectedItem={selectedItem}
+          venueDimensions={venueDimensions}
           onUpdatePlacement={updatePlacement}
           onDeletePlacement={deletePlacement}
           onDuplicatePlacement={duplicatePlacement}
           onZOrder={handleZOrder}
         />
+      </div>
       </div>
     </div>
   );

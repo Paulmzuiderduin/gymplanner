@@ -24,6 +24,8 @@ export const InventoryPanel = ({
       <div className="relative mt-3">
         <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-600" size={14} />
         <input
+          type="search"
+          aria-label="Zoek materiaal"
           className="w-full rounded-lg border-slate-300 py-2 pl-9 text-sm"
           placeholder="Zoek materiaal..."
           value={inventorySearch}
