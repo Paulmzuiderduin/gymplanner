@@ -283,6 +283,27 @@ export const clampMaterialPlacementToVenue = (placement, item, venueDimensions) 
   return resizeMaterialPlacement(placement, effectiveItem, normalizeMaterialScale(scale), venueDimensions);
 };
 
+/**
+ * Verplaats een placement relatief mee met een zaalwijziging. Het midden
+ * behoudt zijn procentuele positie; alleen een overlap met de rand wordt
+ * daarna geclamped. Footprints behouden hun echte grootte wanneer ze passen,
+ * symbolen schalen mee met de zaal en rotatie blijft behouden.
+ */
+export const remapPlacementToVenue = (placement, item, oldDimensions, newDimensions) => {
+  if (!placement || !oldDimensions || !newDimensions) return placement;
+  const oldCenter = getPlacementCenter(placement);
+  const relativeX = oldDimensions.width > 0 ? oldCenter.xM / oldDimensions.width : 0.5;
+  const relativeY = oldDimensions.height > 0 ? oldCenter.yM / oldDimensions.height : 0.5;
+  const resized = clampMaterialPlacementToVenue(placement, item, newDimensions);
+  const { widthM, heightM } = getPlacementDimensions(resized);
+  const remapped = {
+    ...resized,
+    xM: relativeX * newDimensions.width - widthM / 2,
+    yM: relativeY * newDimensions.height - heightM / 2,
+  };
+  return clampPlacementToVenue(remapped, newDimensions);
+};
+
 export const resetMaterialPlacement = (placement, item, venueDimensions) =>
   resizeMaterialPlacement(placement, item, DEFAULT_MATERIAL_SCALE, venueDimensions);
 

@@ -7,7 +7,7 @@ import BoundedNumberInput from './BoundedNumberInput';
 import {
   generateId,
   clampPlacementToVenue as clampPlacement,
-  clampMaterialPlacementToVenue,
+  remapPlacementToVenue,
   createTextPlacement,
   duplicatePlacement as dupPlacement,
   getMinSymbolSize,
@@ -281,9 +281,9 @@ const StandalonePlanner = ({ showToast }) => {
       s.venueTemplateId = venueTemplateId;
       s.venueDimensions = dims;
       s.activeLineModes = defaultModes;
-      // Clamp placements naar nieuwe zaalgrootte
+      // Behoud relatieve posities bij de nieuwe zaalgrootte
       if (Array.isArray(s.placements)) {
-        s.placements = s.placements.map((p) => clampMaterialPlacementToVenue(p, inventoryLookup[p.inventoryItemId], dims));
+        s.placements = s.placements.map((p) => remapPlacementToVenue(p, inventoryLookup[p.inventoryItemId], venueDimensions, dims));
       }
     });
     setSelectedPlacementId('');
@@ -303,9 +303,9 @@ const StandalonePlanner = ({ showToast }) => {
     updateState((s) => {
       s.venueDimensions = newDims;
       if (filtered) s.activeLineModes = filtered;
-      // Clamp placements naar nieuwe dimensies
+      // Behoud relatieve posities bij nieuwe dimensies
       if (Array.isArray(s.placements)) {
-        s.placements = s.placements.map((p) => clampMaterialPlacementToVenue(p, inventoryLookup[p.inventoryItemId], newDims));
+        s.placements = s.placements.map((p) => remapPlacementToVenue(p, inventoryLookup[p.inventoryItemId], venueDimensions, newDims));
       }
     });
   };

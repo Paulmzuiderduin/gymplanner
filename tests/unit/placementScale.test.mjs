@@ -17,6 +17,7 @@ import {
   getSymbolPlacementSize,
   normalizeMaterialScale,
   normalizeStandalonePlacements,
+  remapPlacementToVenue,
   resetMaterialPlacement,
   resizeMaterialPlacement,
 } from '../../src/modules/lope-toolkit/plattegrond/plannerUtils.js';
@@ -180,6 +181,92 @@ describe('materiaal schalen op de plattegrond', () => {
     closeTo(smallAgain.widthM, 1.26);
     closeTo(getSymbolPlacementSize(smallAgain, getMinSymbolSize(smallVenue)), smallAgain.widthM);
     assertInsideVenue(smallAgain, smallVenue);
+  });
+
+  it('behoudt relatieve middenposities en echte footprint-afmetingen bij zaalwissel', () => {
+    const item = inventoryLookup['kleine-mat'];
+    const oldVenue = { width: 24, height: 14 };
+    const largeVenue = { width: 44, height: 24 };
+    const placement = {
+      id: 'mat', inventoryItemId: item.id, renderMode: item.renderMode,
+      xM: 5.25, yM: 3, widthM: 1.5, heightM: 1, rotation: 30, sizeScale: 1,
+    }; // midden op 25% × 25%
+
+    const moved = remapPlacementToVenue(placement, item, oldVenue, largeVenue);
+    assertCenter(moved, 11, 6);
+    closeTo(moved.widthM, 1.5);
+    closeTo(moved.heightM, 1);
+    closeTo(moved.sizeScale, 1);
+    assert.equal(moved.rotation, 30);
+    assertInsideVenue(moved, largeVenue);
+
+    const centered = remapPlacementToVenue({ ...placement, xM: 11.25, yM: 6.5 }, item, oldVenue, largeVenue);
+    assertCenter(centered, 22, 12);
+
+    const wider = remapPlacementToVenue(placement, item, oldVenue, { width: 30, height: 14 });
+    assertCenter(wider, 7.5, 3.5);
+    closeTo(wider.widthM, 1.5);
+
+    const roundTrip = remapPlacementToVenue(moved, item, largeVenue, oldVenue);
+    assertCenter(roundTrip, 6, 3.5);
+    closeTo(roundTrip.widthM, 1.5);
+    closeTo(roundTrip.heightM, 1);
+  });
+
+  it('behoudt relatieve posities voor symbolen, tekst en legacy placements', () => {
+    const item = inventoryLookup.basketbal;
+    const oldVenue = { width: 24, height: 14 };
+    const largeVenue = { width: 105, height: 68 };
+    const symbol = {
+      id: 'bal', inventoryItemId: item.id, renderMode: item.renderMode,
+      xM: 11.37, yM: 6.37, widthM: 1.26, heightM: 1.26, rotation: 0, sizeScale: 2,
+    };
+
+    const movedSymbol = remapPlacementToVenue(symbol, item, oldVenue, largeVenue);
+    assertCenter(movedSymbol, 52.5, 34);
+    closeTo(movedSymbol.widthM, 6.12);
+    closeTo(movedSymbol.sizeScale, 2);
+    closeTo(getSymbolPlacementSize(movedSymbol, getMinSymbolSize(largeVenue)), movedSymbol.widthM);
+    const symbolRoundTrip = remapPlacementToVenue(movedSymbol, item, largeVenue, oldVenue);
+    assertCenter(symbolRoundTrip, 12, 7);
+    closeTo(symbolRoundTrip.widthM, 1.26);
+
+    const text = {
+      id: 'tekst', type: 'text', text: 'Midden', fontSize: 0.8,
+      xM: 10.68, yM: 6.44, widthM: 2.64, heightM: 1.12, rotation: 0,
+    };
+    const movedText = remapPlacementToVenue(text, null, oldVenue, largeVenue);
+    assertCenter(movedText, 52.5, 34);
+    closeTo(movedText.fontSize, 0.8);
+    closeTo(movedText.widthM, 2.64);
+
+    const legacy = {
+      id: 'legacy', inventoryItemId: item.id, renderMode: item.renderMode,
+      xM: 11.75, yM: 6.75, widthM: 0.5, heightM: 0.5, rotation: 0,
+    };
+    const movedLegacy = remapPlacementToVenue(legacy, item, oldVenue, largeVenue);
+    assertCenter(movedLegacy, 52.5, 34);
+    closeTo(movedLegacy.widthM, 0.5);
+    assert.equal(movedLegacy.sizeScale, undefined);
+  });
+
+  it('schuift na relatieve verplaatsing alleen een object terug dat anders over de rand valt', () => {
+    const item = inventoryLookup['dikke-mat'];
+    const placement = {
+      id: 'mat', inventoryItemId: item.id, renderMode: item.renderMode,
+      xM: 21.5, yM: 6, widthM: 3, heightM: 2, rotation: 0, sizeScale: 1,
+    };
+    const moved = remapPlacementToVenue(
+      placement,
+      item,
+      { width: 24, height: 14 },
+      { width: 10, height: 10 },
+    );
+    assertCenter(moved, 8.5, 5);
+    closeTo(moved.widthM, 3);
+    closeTo(moved.heightM, 2);
+    closeTo(moved.sizeScale, 1);
+    assertInsideVenue(moved, { width: 10, height: 10 });
   });
 
   it('normaliseert geschaalde en corrupte placements ook in de lesmigratie', () => {

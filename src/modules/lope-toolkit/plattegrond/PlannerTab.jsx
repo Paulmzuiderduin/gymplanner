@@ -11,7 +11,7 @@ import { linePreferences, DASH_PATTERNS, getDashPatternId } from '../linePrefere
 import {
   generateId,
   clampPlacementToVenue,
-  clampMaterialPlacementToVenue,
+  remapPlacementToVenue,
   copyPlacements,
   createTextPlacement,
   duplicatePlacement as dupPlacement,
@@ -238,7 +238,7 @@ const PlannerTab = ({
     });
   };
 
-  // Clamp een placement binnen de venue bounds (rotatie-bewust via bounding box)
+  // Verplaats placements relatief mee en clamp alleen waar de nieuwe zaal dat vereist
   const handleVenueChange = (venueTemplateId) => {
     const newVenue = venueLookup[venueTemplateId];
     if (!newVenue) return;
@@ -249,15 +249,15 @@ const PlannerTab = ({
       l.venueTemplateId = venueTemplateId;
       l.venueDimensions = newVenue.dimensionEditable ? dims : null;
       l.activeLineModes = defaultModes;
-      // Clamp alle placements in alle fasen naar nieuwe zaalgrootte
+      // Behoud relatieve posities in alle fasen bij de nieuwe zaalgrootte
       ['inleiding', 'kern', 'afsluiting'].forEach((phase) => {
         const placements = l.lvf?.[phase]?.organisatie?.placements;
         if (Array.isArray(placements)) {
-          l.lvf[phase].organisatie.placements = placements.map((p) => clampMaterialPlacementToVenue(p, inventoryLookup[p.inventoryItemId], dims));
+          l.lvf[phase].organisatie.placements = placements.map((p) => remapPlacementToVenue(p, inventoryLookup[p.inventoryItemId], venueDimensions, dims));
         }
       });
       if (Array.isArray(l.layoutPlacements)) {
-        l.layoutPlacements = l.layoutPlacements.map((p) => clampMaterialPlacementToVenue(p, inventoryLookup[p.inventoryItemId], dims));
+        l.layoutPlacements = l.layoutPlacements.map((p) => remapPlacementToVenue(p, inventoryLookup[p.inventoryItemId], venueDimensions, dims));
       }
     });
     setSelectedPlacementId('');
@@ -282,15 +282,15 @@ const PlannerTab = ({
     onUpdateLesson((l) => {
       l.venueDimensions = newDims;
       if (filtered) l.activeLineModes = filtered;
-      // Clamp placements naar nieuwe dimensies
+      // Behoud relatieve posities bij nieuwe dimensies
       ['inleiding', 'kern', 'afsluiting'].forEach((phase) => {
         const placements = l.lvf?.[phase]?.organisatie?.placements;
         if (Array.isArray(placements)) {
-          l.lvf[phase].organisatie.placements = placements.map((p) => clampMaterialPlacementToVenue(p, inventoryLookup[p.inventoryItemId], newDims));
+          l.lvf[phase].organisatie.placements = placements.map((p) => remapPlacementToVenue(p, inventoryLookup[p.inventoryItemId], venueDimensions, newDims));
         }
       });
       if (Array.isArray(l.layoutPlacements)) {
-        l.layoutPlacements = l.layoutPlacements.map((p) => clampMaterialPlacementToVenue(p, inventoryLookup[p.inventoryItemId], newDims));
+        l.layoutPlacements = l.layoutPlacements.map((p) => remapPlacementToVenue(p, inventoryLookup[p.inventoryItemId], venueDimensions, newDims));
       }
     });
   };
