@@ -317,6 +317,7 @@ const PhasePlattegrondPreview = ({
           placements={placements}
           inventoryLookup={inventoryLookup}
           activeLineModes={activeLineModes}
+          floorColor={lesson.floorColor}
           title={`Plattegrond ${phaseLabel}`}
         />
       ) : (

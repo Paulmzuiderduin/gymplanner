@@ -4,6 +4,7 @@ import PlattegrondCanvas from './PlattegrondCanvas';
 import { PropertiesPanel } from './PropertiesPanel';
 import { InventoryPanel } from './InventoryPanel';
 import BoundedNumberInput from './BoundedNumberInput';
+import FloorColorControl from './FloorColorControl';
 import { INVENTORY_CATEGORIES, INVENTORY_ITEMS, inventoryLookup } from '../inventory';
 import { VENUE_TEMPLATES, venueLookup, getDefaultActiveLineModes, getLineModesForVenue, hallHint } from './venueLines';
 import { getSectionPlacements, setSectionPlacements } from '../lvf/lvfDataModel';
@@ -480,6 +481,13 @@ const PlannerTab = ({
           </label>
         )}
 
+        <FloorColorControl
+          venue={venue}
+          activeLineModes={activeLineModes}
+          value={lesson.floorColor}
+          onChange={(floorColor) => onUpdateLesson((l) => { l.floorColor = floorColor; })}
+        />
+
         {/* Line mode toggles — NISAV kleuren, fit-validatie per variant */}
         {lineModes.length > 0 && (
           <>
@@ -754,6 +762,7 @@ const PlannerTab = ({
               showGrid={showGrid}
               snapToGrid={snapToGrid}
               activeLineModes={activeLineModes}
+              floorColor={lesson.floorColor}
             />
           </div>
           <p className="mt-2 text-center text-xs text-slate-600">

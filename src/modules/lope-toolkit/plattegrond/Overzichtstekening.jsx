@@ -168,6 +168,7 @@ export const Overzichtstekening = ({
   showMaterialen = true,
   showScale = true,
   activeLineModes = null,
+  floorColor = null,
   id,
   className = '',
 }) => {
@@ -207,6 +208,7 @@ export const Overzichtstekening = ({
           readOnly
           ariaLabel={title ? `Plattegrond: ${title}` : 'Plattegrond'}
           activeLineModes={effectiveLineModes}
+          floorColor={floorColor}
           className="overflow-hidden rounded-lg border border-slate-200"
         />
       </div>

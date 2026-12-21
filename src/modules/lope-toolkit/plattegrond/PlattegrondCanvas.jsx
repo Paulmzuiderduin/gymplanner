@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ItemGlyphSVG } from './svgGlyphs';
-import { getVenueBackground, getDefaultActiveLineModes, getVenueViewBox } from './venueLines';
+import { getVenueFloorFill, getDefaultActiveLineModes, getVenueViewBox } from './venueLines';
 import {
   clampMaterialPlacementToVenue,
   MAX_MATERIAL_SCALE,
@@ -419,6 +419,7 @@ export const PlattegrondCanvas = ({
   snapToGrid = true,
   readOnly = false,
   activeLineModes = null,
+  floorColor = null,
   className = '',
   ariaLabel = 'Plattegrond',
 }) => {
@@ -428,7 +429,7 @@ export const PlattegrondCanvas = ({
 
   const { width, height } = venueDimensions;
   const effectiveLineModes = activeLineModes || getDefaultActiveLineModes(venue, venueDimensions);
-  const bg = getVenueBackground(venue, effectiveLineModes);
+  const floorFill = getVenueFloorFill(venue, effectiveLineModes, floorColor);
   const lineElements = venue.buildLineLayers
     ? venue.buildLineLayers(venueDimensions, effectiveLineModes)
     : [];
@@ -810,7 +811,7 @@ export const PlattegrondCanvas = ({
         y={viewBox.y}
         width={viewBox.width}
         height={viewBox.height}
-        fill={bg.fill}
+        fill={floorFill}
         rx={Math.min(viewBox.width, viewBox.height) * 0.02}
       />
 

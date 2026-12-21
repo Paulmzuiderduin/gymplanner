@@ -713,3 +713,13 @@ export const getVenueBackground = (venue, activeLineModes) => {
 
   return { fill: VENUE_BACKGROUNDS.hall, line: '#FFFFFF' };
 };
+
+/** Alleen een volledige hexkleur is geldig voor een eigen vloerkleur. */
+export const normalizeFloorColor = (value) => {
+  if (typeof value !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(value)) return null;
+  return value.toLowerCase();
+};
+
+/** Eigen vloerkleur of de bestaande standaard voor deze zaal en belijning. */
+export const getVenueFloorFill = (venue, activeLineModes, floorColor) =>
+  normalizeFloorColor(floorColor) || getVenueBackground(venue, activeLineModes).fill;

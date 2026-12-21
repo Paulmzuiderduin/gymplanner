@@ -456,6 +456,26 @@ describe('LVF PDF export', () => {
 });
 
 describe('LVF DOCX export and PDF/DOCX parity', () => {
+  it('geeft de vloerkleur door aan de PDF- en DOCX-renderers', async () => {
+    const lesson = {
+      ...makeLesson('hoofdfase-2-n3', { placementCount: 1 }),
+      floorColor: '#12ab34',
+    };
+    const calls = [];
+    const renderer = async (options) => {
+      calls.push(options);
+      return TINY_PNG;
+    };
+
+    await buildPdf(lesson, { renderer });
+    await buildDocx(lesson, { renderer });
+
+    assert.ok(calls.length >= 2);
+    for (const options of calls) {
+      assert.equal(options.floorColor, '#12ab34');
+    }
+  });
+
   it('exports all four formats with the same sentinel content', async () => {
     for (const format of FORMATS) {
       const lesson = makeLesson(format);

@@ -1,6 +1,6 @@
 import { getVenueDimensions, migrateLegacyPlacement } from './calculations.js';
 import { inventoryLookup } from './inventory.js';
-import { venueLookup, getDefaultActiveLineModes, courtVariantLookup, fitsInHall } from './plattegrond/venueLines.js';
+import { venueLookup, getDefaultActiveLineModes, courtVariantLookup, fitsInHall, normalizeFloorColor } from './plattegrond/venueLines.js';
 import { createLvf, normalizeLvf, getFormatConfig } from './lvf/lvfDataModel.js';
 
 const generateId = () => {
@@ -22,6 +22,7 @@ export const createLesson = (overrides = {}) => {
     venueTemplateId: 'gymzaal-standard',
     venueDimensions: null,
     activeLineModes: null, // null = use venue defaults
+    floorColor: null, // null = use the venue background
     layoutPlacements: [],
     lvf: createLvf(formatId),
     createdAt: new Date().toISOString(),
@@ -30,6 +31,7 @@ export const createLesson = (overrides = {}) => {
     // Remove the helper field before storing
     lvfFormat: undefined,
   };
+  lesson.floorColor = normalizeFloorColor(lesson.floorColor);
   // An explicit undefined id (for example when duplicating) must never replace
   // the generated id; lookups and React keys depend on a stable unique value.
   if (!lesson.id) lesson.id = `lesson_${generateId()}`;

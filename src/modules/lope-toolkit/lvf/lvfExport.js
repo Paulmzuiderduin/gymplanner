@@ -266,6 +266,7 @@ const buildOrganisatieRows = async (
         inventoryLookup,
         width: 1000,
         activeLineModes: lesson.activeLineModes,
+        floorColor: lesson.floorColor,
       });
       aspectRatio = normalizeImageAspectRatio(viewBox.height / viewBox.width);
     } catch (error) {
@@ -568,6 +569,7 @@ export const exportOverzichtstekeningAsPng = async ({
     inventoryLookup,
     width: 1200,
     activeLineModes: lesson.activeLineModes,
+    floorColor: lesson.floorColor,
   });
   const link = document.createElement('a');
   link.download = `${filename}.png`;

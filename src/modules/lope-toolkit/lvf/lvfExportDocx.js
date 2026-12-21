@@ -495,6 +495,7 @@ const buildOrganisatieRows = async (lesson, sectionKey, venue, venueDimensions, 
         inventoryLookup,
         width: 1000,
         activeLineModes: lesson.activeLineModes,
+        floorColor: lesson.floorColor,
       });
       aspectRatio = normalizeImageAspectRatio(viewBox.height / viewBox.width);
     } catch (error) {

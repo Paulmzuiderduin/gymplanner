@@ -1,6 +1,6 @@
 import { itemGlyphToSvgString } from './svgGlyphStrings.js';
 import { getPlattegrondOverviewModel, renderPlattegrondOverview } from './plattegrondOverview.js';
-import { getVenueBackground, getDefaultActiveLineModes, getVenueViewBox } from './venueLines.js';
+import { getVenueFloorFill, getDefaultActiveLineModes, getVenueViewBox } from './venueLines.js';
 import { getMinSymbolSize, getPlacementCenter, getSymbolPlacementSize, getTextLayout, getTextLinePositions } from './plannerUtils.js';
 
 /**
@@ -71,11 +71,12 @@ export const buildPlattegrondSvgString = ({
   inventoryLookup,
   width = 800,
   activeLineModes = null,
+  floorColor = null,
   includeOverview = false,
   title = '',
 }) => {
   const effectiveLineModes = activeLineModes || getDefaultActiveLineModes(venue, venueDimensions);
-  const bg = getVenueBackground(venue, effectiveLineModes);
+  const floorFill = getVenueFloorFill(venue, effectiveLineModes, floorColor);
   const lineElements = venue.buildLineLayers
     ? venue.buildLineLayers(venueDimensions, effectiveLineModes)
     : [];
@@ -147,7 +148,7 @@ export const buildPlattegrondSvgString = ({
     ? renderPlattegrondOverview(overviewModel, viewBox, viewBox.y + viewBox.height)
     : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox.x} ${viewBox.y} ${viewBox.width} ${totalViewBoxHeight}" width="${width}" height="${height}">
-  <rect x="${viewBox.x}" y="${viewBox.y}" width="${viewBox.width}" height="${viewBox.height}" fill="${bg.fill}" rx="${Math.min(viewBox.width, viewBox.height) * 0.02}" />
+  <rect x="${viewBox.x}" y="${viewBox.y}" width="${viewBox.width}" height="${viewBox.height}" fill="${floorFill}" rx="${Math.min(viewBox.width, viewBox.height) * 0.02}" />
   ${linesSvg}
   ${placementsSvg}
   ${overviewSvg}
@@ -254,6 +255,7 @@ export const renderPlattegrondToPng = async ({
   inventoryLookup,
   width = 800,
   activeLineModes = null,
+  floorColor = null,
   includeOverview = false,
   title = '',
   timeoutMs = SVG_PNG_TIMEOUT_MS,
@@ -272,6 +274,7 @@ export const renderPlattegrondToPng = async ({
     // Supply a 2x intrinsic SVG so the canvas does not upscale a 1x raster.
     width: width * SVG_PNG_SCALE,
     activeLineModes,
+    floorColor,
     includeOverview,
     title,
   });

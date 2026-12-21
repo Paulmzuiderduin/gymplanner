@@ -4,6 +4,7 @@ import PlattegrondCanvas from './PlattegrondCanvas';
 import { PropertiesPanel } from './PropertiesPanel';
 import { InventoryPanel } from './InventoryPanel';
 import BoundedNumberInput from './BoundedNumberInput';
+import FloorColorControl from './FloorColorControl';
 import {
   generateId,
   clampPlacementToVenue as clampPlacement,
@@ -20,7 +21,7 @@ import {
   withTextLayout,
 } from './plannerUtils';
 import { INVENTORY_CATEGORIES, INVENTORY_ITEMS, inventoryLookup } from '../inventory';
-import { VENUE_TEMPLATES, venueLookup, getDefaultActiveLineModes, getLineModesForVenue, hallHint } from './venueLines';
+import { VENUE_TEMPLATES, venueLookup, getDefaultActiveLineModes, getLineModesForVenue, hallHint, normalizeFloorColor } from './venueLines';
 import { linePreferences, DASH_PATTERNS, getDashPatternId } from '../linePreferences';
 import { renderPlattegrondToPng } from './svgExport';
 
@@ -56,6 +57,7 @@ const loadState = () => {
       activeLineModes: Array.isArray(parsed.activeLineModes)
         ? parsed.activeLineModes.filter((id) => typeof id === 'string')
         : defaults.activeLineModes,
+      floorColor: normalizeFloorColor(parsed.floorColor),
       placements: normalizeStandalonePlacements(parsed.placements, venueDimensions, inventoryLookup),
     };
   } catch {
@@ -70,6 +72,7 @@ const defaultState = () => {
     venueTemplateId: venue.id,
     venueDimensions: { ...venue.defaultDimensions },
     activeLineModes: getDefaultActiveLineModes(venue, venue.defaultDimensions),
+    floorColor: null,
     placements: [],
   };
 };
@@ -353,6 +356,7 @@ const StandalonePlanner = ({ showToast }) => {
         inventoryLookup,
         width: 1600,
         activeLineModes,
+        floorColor: state.floorColor,
         includeOverview: true,
         title: state.title,
       });
@@ -436,6 +440,13 @@ const StandalonePlanner = ({ showToast }) => {
             m
           </label>
         )}
+
+        <FloorColorControl
+          venue={venue}
+          activeLineModes={activeLineModes}
+          value={state.floorColor}
+          onChange={(floorColor) => updateState((s) => { s.floorColor = floorColor; })}
+        />
 
         {/* Line mode toggles */}
         {lineModes.length > 0 && (
@@ -716,6 +727,7 @@ const StandalonePlanner = ({ showToast }) => {
               showGrid={showGrid}
               snapToGrid={snapToGrid}
               activeLineModes={activeLineModes}
+              floorColor={state.floorColor}
             />
           </div>
           <p className="mt-2 text-center text-xs text-slate-600">
