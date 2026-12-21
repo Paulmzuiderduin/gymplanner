@@ -13,6 +13,10 @@ export const generateId = () => {
 export const isFiniteNumber = (value) =>
   typeof value === 'number' && Number.isFinite(value);
 
+/** Toon meterwaarden met maximaal twee decimalen, zonder floating-pointruis. */
+export const formatMeters = (value) =>
+  isFiniteNumber(value) ? String(Number(value.toFixed(2))) : '0';
+
 export const MIN_MATERIAL_SCALE = 0.25;
 export const MAX_MATERIAL_SCALE = 4;
 export const DEFAULT_MATERIAL_SCALE = 1;

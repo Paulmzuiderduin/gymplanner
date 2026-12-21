@@ -5,6 +5,7 @@ import BoundedNumberInput from './BoundedNumberInput';
 import {
   MAX_MATERIAL_SCALE,
   MIN_MATERIAL_SCALE,
+  formatMeters,
   getMaterialScale,
   getMinSymbolSize,
   getOriginalMaterialSize,
@@ -160,7 +161,7 @@ const MaterialProperties = ({ placement, item, venueDimensions, onUpdate }) => {
           <p className="truncate text-sm font-semibold text-slate-800">{item.nameNl}</p>
           <p className="text-xs text-slate-500">
             {item.renderMode === 'footprint'
-              ? `${placement.widthM}×${placement.heightM} m`
+              ? `${formatMeters(placement.widthM)}×${formatMeters(placement.heightM)} m`
               : 'Symbool'}
           </p>
         </div>
@@ -217,8 +218,8 @@ const MaterialProperties = ({ placement, item, venueDimensions, onUpdate }) => {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="text-[10px] text-slate-500">
             {item.renderMode === 'footprint'
-              ? `Origineel: ${originalSize.widthM} × ${originalSize.heightM} m`
-              : `Standaard: ${standardSymbolSize} × ${standardSymbolSize} m`}
+              ? `Origineel: ${formatMeters(originalSize.widthM)} × ${formatMeters(originalSize.heightM)} m`
+              : `Standaard: ${formatMeters(standardSymbolSize)} × ${formatMeters(standardSymbolSize)} m`}
           </p>
           <button
             type="button"

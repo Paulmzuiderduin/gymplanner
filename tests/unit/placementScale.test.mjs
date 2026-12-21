@@ -9,6 +9,7 @@ import {
   MIN_MATERIAL_SCALE,
   clampMaterialPlacementToVenue,
   clampPlacementToVenue,
+  formatMeters,
   getMaterialScale,
   getMinSymbolSize,
   getPlacementCenter,
@@ -42,6 +43,14 @@ const assertInsideVenue = (placement, dimensions) => {
 };
 
 describe('materiaal schalen op de plattegrond', () => {
+  it('formatteert zichtbare meterwaarden met maximaal twee decimalen', () => {
+    assert.equal(formatMeters(0.7200000000000001), '0.72');
+    assert.equal(formatMeters(1.92), '1.92');
+    assert.equal(formatMeters(1.234), '1.23');
+    assert.equal(formatMeters(3), '3');
+    assert.equal(formatMeters(Number.NaN), '0');
+  });
+
   it('schaalt een footprint proportioneel rond het midden en reset naar de echte maat', () => {
     const item = inventoryLookup['kleine-mat']; // 1,5 × 1 m
     const dimensions = { width: 24, height: 14 };

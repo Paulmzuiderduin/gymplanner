@@ -1,6 +1,7 @@
 import React from 'react';
 import { Search, ChevronDown, ChevronRight } from 'lucide-react';
 import { ItemLegendIcon } from './svgGlyphs';
+import { formatMeters } from './plannerUtils';
 
 /**
  * Gedeelde inventaris-sidebar voor PlannerTab en StandalonePlanner.
@@ -78,7 +79,7 @@ export const InventoryPanel = ({
                           <p className="truncate text-xs font-semibold text-slate-800">{item.nameNl}</p>
                           <p className="text-[10px] text-slate-600">
                             {item.renderMode === 'footprint'
-                              ? `${item.width}×${item.height} m`
+                              ? `${formatMeters(item.width)}×${formatMeters(item.height)} m`
                               : 'symbool'}
                           </p>
                         </div>
